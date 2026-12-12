@@ -868,6 +868,9 @@ function swg_auth_odb_settings_html( $args ) {
 	$loaded_class    = $oci_loaded ? 'swg-auth-status-success' : 'swg-auth-status-error';
 	$connected_status = $oci_connected ? 'working' : 'NOT working';
 	$connected_class  = $oci_connected ? 'swg-auth-status-success' : 'swg-auth-status-error';
+	if ( $oci_connected ) {
+		oci_close( $oci_connected );
+	}
 	?>
 	<p>
 		<?php esc_html_e( 'Configure Oracle database connection settings for SWG Auth. The OCI8 PHP extension is required.', 'swg-auth' ); ?>

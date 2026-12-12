@@ -234,6 +234,16 @@ function swg_auth_resources_html() {
 }
 
 /**
+ * Render the resources page when the virtual page is viewed.
+ *
+ * @return string Resources page HTML.
+ */
+function swg_auth_resources_shortcode() {
+	return swg_auth_resources_html();
+}
+add_shortcode( 'swg_auth_resources', 'swg_auth_resources_shortcode' );
+
+/**
  * Initialize the virtual resources page
  *
  * @since 1.0.0
@@ -245,7 +255,7 @@ function swg_auth_init_resources_page() {
 			array(
 				'slug'         => 'resources',
 				'post_title'   => 'Resources',
-				'post_content' => swg_auth_resources_html(),
+				'post_content' => '[swg_auth_resources]',
 			)
 		);
 	}
