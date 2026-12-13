@@ -18,7 +18,9 @@ if ( extension_loaded( 'oci8' ) ) {
     // If so, ask Oracle for a list of characters on this account.
     $connection = swg_auth_oci_connect();
     if ( $connection ) {
-      $statement = oci_parse( $connection, "SELECT * FROM PLAYERS WHERE STATION_ID='" . $station_id . "'" );
+      $station_id_number = absint( $station_id );
+      $statement = oci_parse( $connection, "SELECT * FROM PLAYERS WHERE STATION_ID = :station_id" );
+      oci_bind_by_name( $statement, ':station_id', $station_id_number );
       $results = oci_execute( $statement );
       // Create a list of characters.
       $format = get_option( 'date_format' );
@@ -39,6 +41,98 @@ if ( extension_loaded( 'oci8' ) ) {
   }
 }
 ?>
+
+<?php
+$native_station_id = absint( get_user_meta( $user->ID, 'swg-auth-station-id', true ) );
+$native_account = $native_station_id > 0 ? swg_auth_get_native_account_data( $native_station_id ) : array();
+if ( $native_station_id > 0 ) :
+?>
+<h3>Native SWG-Source Account Data</h3>
+<table class="form-table">
+  <?php if ( ! empty( $native_account['account_extract'] ) ) : ?>
+  <tr>
+    <th>Account Extract</th>
+    <td>
+      Subscription ID: <?php echo esc_html( $native_account['account_extract']['SUBSCRIPTION_ID'] ?? '' ); ?><br>
+      Plan: <?php echo esc_html( $native_account['account_extract']['PLAN_DESC'] ?? '' ); ?><br>
+      Status: <?php echo esc_html( $native_account['account_extract']['STATUS_DESC'] ?? '' ); ?><br>
+      Total Entitled Time: <?php echo esc_html( number_format( intval( $native_account['account_extract']['TOTAL_ENTITLED_TIME'] ?? 0 ) ) ); ?> seconds
+    </td>
+  </tr>
+  <?php endif; ?>
+  <tr>
+    <th>Tutorial State</th>
+    <td><?php echo ( ( $native_account['completed_tutorial'] ?? '' ) === 'Y' ) ? 'Completed' : 'Not completed'; ?></td>
+  </tr>
+  <?php if ( ! empty( $native_account['characters'] ) ) : ?>
+  <tr>
+    <th>Login Database Characters</th>
+    <td>
+      <?php foreach ( $native_account['characters'] as $character ) : ?>
+        <?php echo esc_html( $character['CHARACTER_NAME'] ); ?>
+        (Cluster <?php echo esc_html( $character['CLUSTER_ID'] ); ?>,
+        Type <?php echo esc_html( $character['CHARACTER_TYPE'] ); ?>,
+        <?php echo ( $character['ENABLED'] === 'Y' ) ? 'Enabled' : 'Disabled'; ?>)<br>
+      <?php endforeach; ?>
+    </td>
+  </tr>
+  <?php endif; ?>
+  <?php if ( ! empty( $native_account['extra_slots'] ) ) : ?>
+  <tr>
+    <th>Extra Character Slots</th>
+    <td>
+      <?php foreach ( $native_account['extra_slots'] as $slot ) : ?>
+        Cluster <?php echo esc_html( $slot['CLUSTER_ID'] ); ?>,
+        Type <?php echo esc_html( $slot['CHARACTER_TYPE_ID'] ); ?>:
+        <?php echo esc_html( $slot['NUM_EXTRA_SLOTS'] ); ?><br>
+      <?php endforeach; ?>
+    </td>
+  </tr>
+  <?php endif; ?>
+  <?php if ( ! empty( $native_account['reward_events'] ) ) : ?>
+  <tr>
+    <th>Claimed Reward Events</th>
+    <td>
+      <?php foreach ( $native_account['reward_events'] as $event ) : ?>
+        <?php echo esc_html( $event['EVENT_ID'] ); ?><br>
+      <?php endforeach; ?>
+    </td>
+  </tr>
+  <?php endif; ?>
+  <?php if ( ! empty( $native_account['reward_items'] ) ) : ?>
+  <tr>
+    <th>Claimed Reward Items</th>
+    <td>
+      <?php foreach ( $native_account['reward_items'] as $item ) : ?>
+        <?php echo esc_html( $item['ITEM_ID'] ); ?><br>
+      <?php endforeach; ?>
+    </td>
+  </tr>
+  <?php endif; ?>
+  <?php if ( ! empty( $native_account['feature_transactions'] ) ) : ?>
+  <tr>
+    <th>Feature-ID Transactions</th>
+    <td>
+      <?php foreach ( $native_account['feature_transactions'] as $transaction ) : ?>
+        <?php echo esc_html( $transaction['ITEM_ID'] ); ?> =
+        <?php echo esc_html( $transaction['COUNT'] ); ?><br>
+      <?php endforeach; ?>
+    </td>
+  </tr>
+  <?php endif; ?>
+  <?php if ( ! empty( $native_account['account_map'] ) ) : ?>
+  <tr>
+    <th>Mapped Accounts</th>
+    <td>
+      <?php foreach ( $native_account['account_map'] as $mapping ) : ?>
+        Parent <?php echo esc_html( $mapping['PARENT_ID'] ); ?> /
+        Child <?php echo esc_html( $mapping['CHILD_ID'] ); ?><br>
+      <?php endforeach; ?>
+    </td>
+  </tr>
+  <?php endif; ?>
+</table>
+<?php endif; ?>
 
 <?php
 $is_admin = false;
@@ -80,6 +174,22 @@ $admin_level = get_user_meta( $user->ID, 'swg-auth-admin-level', true );
         <input type="checkbox" name="swg-auth-banned" disabled>
       <?php else: ?>
         <input type="checkbox" name="swg-auth-banned" <?php echo ( $banned === 'on' ) ? 'checked' : ''; ?>>
+        <?php
+        $quick_ban_action = ( $banned === 'on' ) ? 'unban' : 'ban';
+        $quick_ban_label = ( $banned === 'on' ) ? 'Unban Player' : 'Ban Player';
+        $quick_ban_url = wp_nonce_url(
+          add_query_arg(
+            array(
+              'swg-auth-user-action' => $quick_ban_action,
+              'user_id' => $user->ID,
+              'return_url' => get_edit_user_link( $user->ID ),
+            ),
+            admin_url( 'users.php' )
+          ),
+          'swg_auth_manage_player_' . $quick_ban_action . '_' . $user->ID
+        );
+        ?>
+        <a class="button" href="<?php echo esc_url( $quick_ban_url ); ?>" onclick="return confirm('<?php echo esc_js( $quick_ban_label . '?' ); ?>');"><?php echo esc_html( $quick_ban_label ); ?></a>
       <?php endif; ?>
     </td>
   </tr>
@@ -108,6 +218,28 @@ $skip_tutorial = get_user_meta( $user->ID, 'swg-auth-skip-tutorial', true );
 $track = get_user_meta( $user->ID, 'swg-auth-track', true );
 $buddy_points = get_user_meta( $user->ID, 'swg-auth-buddy-points', true );
 $subscription_state = get_user_meta( $user->ID, 'swg-auth-subscription-state', true );
+$extract_subscription_id = get_user_meta( $user->ID, 'swg-auth-account-extract-subscription-id', true );
+$extract_plan_id = get_user_meta( $user->ID, 'swg-auth-account-extract-plan-id', true );
+$extract_plan_desc = get_user_meta( $user->ID, 'swg-auth-account-extract-plan-desc', true );
+$extract_status = get_user_meta( $user->ID, 'swg-auth-account-extract-status', true );
+$extract_status_desc = get_user_meta( $user->ID, 'swg-auth-account-extract-status-desc', true );
+$extract_close_date = get_user_meta( $user->ID, 'swg-auth-account-extract-close-date', true );
+
+if ( $extract_subscription_id === '' ) {
+  $extract_subscription_id = $subscription_state === 'freetrial' ? '2' : ( $subscription_state === 'freetrial2' ? '3' : '1' );
+}
+if ( $extract_plan_id === '' ) {
+  $extract_plan_id = $subscription_state === 'freetrial' ? '2' : ( $subscription_state === 'freetrial2' ? '3' : '1' );
+}
+if ( $extract_plan_desc === '' ) {
+  $extract_plan_desc = $subscription_state === 'freetrial' ? 'Free Trial' : ( $subscription_state === 'freetrial2' ? 'Free Trial 2' : 'Base' );
+}
+if ( $extract_status === '' ) {
+  $extract_status = '1';
+}
+if ( $extract_status_desc === '' ) {
+  $extract_status_desc = 'Active';
+}
 
 // Entitlement times - Calculate automatically from account age
 $account_created = strtotime( $user->user_registered );
@@ -116,12 +248,8 @@ $account_age_seconds = $current_time - $account_created;
 $account_age_days = round( $account_age_seconds / 86400 );
 
 $entitlement_override = get_user_meta( $user->ID, 'swg-auth-entitlement-override', true );
+$entitlement_override = $entitlement_override === '' ? 0 : absint( $entitlement_override );
 $entitlement_total = get_user_meta( $user->ID, 'swg-auth-entitlement-total', true );
-
-// If no override set but total exists, use the total as default override
-if ( empty( $entitlement_override ) && ! empty( $entitlement_total ) ) {
-  $entitlement_override = intval( $entitlement_total );
-}
 
 $calculated_entitlement = $account_age_seconds + ( $entitlement_override ? intval( $entitlement_override ) : 0 );
 $calculated_milestones = floor( $calculated_entitlement / 7776000 );
@@ -156,6 +284,62 @@ $feature_ids = get_user_meta( $user->ID, 'swg-auth-feature-ids', true );
         <option value="freetrial2" <?php echo ( $subscription_state === 'freetrial2' ) ? 'selected' : ''; ?>>Free Trial 2 (Converted Trial)</option>
       </select>
       <span class="description">Free trials have restricted access to expansions</span>
+    </td>
+  </tr>
+
+  <tr>
+    <th>
+      <label for="swg-auth-account-extract-subscription-id">Account Extract Subscription ID</label>
+    </th>
+    <td>
+      <input type="number" name="swg-auth-account-extract-subscription-id" min="0" value="<?php echo esc_attr( $extract_subscription_id ); ?>">
+      <span class="description">Written to ACCOUNT_EXTRACT.SUBSCRIPTION_ID on login.</span>
+    </td>
+  </tr>
+
+  <tr>
+    <th>
+      <label for="swg-auth-account-extract-plan-id">Account Extract Plan ID</label>
+    </th>
+    <td>
+      <input type="number" name="swg-auth-account-extract-plan-id" min="0" value="<?php echo esc_attr( $extract_plan_id ); ?>">
+    </td>
+  </tr>
+
+  <tr>
+    <th>
+      <label for="swg-auth-account-extract-plan-desc">Account Extract Plan Description</label>
+    </th>
+    <td>
+      <input type="text" name="swg-auth-account-extract-plan-desc" class="regular-text" value="<?php echo esc_attr( $extract_plan_desc ); ?>">
+    </td>
+  </tr>
+
+  <tr>
+    <th>
+      <label for="swg-auth-account-extract-status">Account Extract Status</label>
+    </th>
+    <td>
+      <input type="number" name="swg-auth-account-extract-status" min="0" value="<?php echo esc_attr( $extract_status ); ?>">
+    </td>
+  </tr>
+
+  <tr>
+    <th>
+      <label for="swg-auth-account-extract-status-desc">Account Extract Status Description</label>
+    </th>
+    <td>
+      <input type="text" name="swg-auth-account-extract-status-desc" class="regular-text" value="<?php echo esc_attr( $extract_status_desc ); ?>">
+    </td>
+  </tr>
+
+  <tr>
+    <th>
+      <label for="swg-auth-account-extract-close-date">Account Extract Close Date</label>
+    </th>
+    <td>
+      <input type="date" name="swg-auth-account-extract-close-date" value="<?php echo esc_attr( $extract_close_date ); ?>">
+      <span class="description">Optional; leave blank for no close date.</span>
     </td>
   </tr>
 
@@ -245,7 +429,7 @@ $feature_ids = get_user_meta( $user->ID, 'swg-auth-feature-ids', true );
     </th>
     <td>
       <input type="number" name="swg-auth-entitlement-entitled" min="0" value="<?php echo ( $entitlement_entitled === '' ) ? '0' : esc_attr( $entitlement_entitled ); ?>">
-      <span class="description">Entitled play time in seconds</span>
+      <span class="description">Entitled play time in seconds. New accounts are initialized to 2,592,000 seconds (30 days) on first login.</span>
     </td>
   </tr>
 
@@ -286,6 +470,7 @@ $feature_ids = get_user_meta( $user->ID, 'swg-auth-feature-ids', true );
 <?php
 $veteran_reward_milestones = get_user_meta( $user->ID, 'swg-auth-veteran-milestones', true );
 $veteran_rewards_claimed = get_user_meta( $user->ID, 'swg-auth-veteran-claimed', true );
+$veteran_rewards_claimed_items = get_user_meta( $user->ID, 'swg-auth-veteran-claimed-items', true );
 ?>
 
 <span class="description">Veteran rewards are based on account age. Each milestone = 90 days.</span>
@@ -309,6 +494,16 @@ $veteran_rewards_claimed = get_user_meta( $user->ID, 'swg-auth-veteran-claimed',
     <td>
       <textarea name="swg-auth-veteran-claimed" rows="3" cols="50" class="large-text"><?php echo esc_textarea( $veteran_rewards_claimed ); ?></textarea>
       <span class="description">List of claimed event names (one per line). Leave empty if none claimed.</span>
+    </td>
+  </tr>
+
+  <tr>
+    <th>
+      <label for="swg-auth-veteran-claimed-items">Claimed Reward Items</label>
+    </th>
+    <td>
+      <textarea name="swg-auth-veteran-claimed-items" rows="3" cols="50" class="large-text"><?php echo esc_textarea( $veteran_rewards_claimed_items ); ?></textarea>
+      <span class="description">List of claimed veteran reward item IDs (one per line).</span>
     </td>
   </tr>
 

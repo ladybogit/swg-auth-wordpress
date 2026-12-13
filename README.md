@@ -50,6 +50,33 @@ Navigate to **SWG Auth → Settings → General** to configure:
 
 ## Changelog
 
+### Version 0.18 (2026-12-13)
+- **Resources Page Layout:** Centered the resource selector, resource tables, and single-resource details.
+- **External Authentication:** Restored expansion, subscription/game bits, tutorial, track, buddy, entitlement, account feature, veteran reward, and admin-level fields.
+- **SWG-Source Integration:** The response preserves the protocol's `message` field and adds data for a matching SWG-Source external-auth server patch.
+- **Account Extract:** Veteran entitled time is synchronized to and read from `ACCOUNT_EXTRACT.TOTAL_ENTITLED_TIME` when the Oracle connection and Station ID are available.
+- **Account Extract Login Fill:** Login/profile saves populate `SUBSCRIPTION_ID`, `PLAN_ID`, `PLAN_DESC`, `STATUS`, `STATUS_DESC`, `CLOSE_DATE`, and `TOTAL_ENTITLED_TIME`.
+- **Thirty-Day Entitlement:** New accounts receive 2,592,000 entitled seconds (30 days) when `TOTAL_ENTITLED_TIME` is zero on first login.
+- **Session API:** Added Session API server, session type, Session Login, consumption, logout, play-time, and update interval configuration.
+- **Account-Bits Bridge:** Added a signed HTTP account-bits endpoint and C++ ConnectionServer bridge for per-account expansion/game/subscription bits.
+- **Native Reward Data:** Claimed veteran events are synchronized to `ACCOUNT_REWARD_EVENTS`.
+- **Claimed Reward Items:** Added a profile field and OCI synchronization for `ACCOUNT_REWARD_ITEMS`.
+- **External Reward Items:** Added `veteranRewardsClaimedItems` to the authentication payload.
+- **Native Account Display:** Added profile views for account extracts, login characters, extra slots, mapped accounts, reward events/items, and feature-ID transactions.
+- **Admin Command Page:** Added an allow-listed, nonce-protected, auditable admin command page with signed bridge support.
+- **Player Bans:** Added Ban/Unban quick actions to Manage Users and individual user profiles.
+- **OCI Account Store:** Added `SWG_AUTH_ACCOUNT_FEATURES` and `SWG_AUTH_ACCOUNT_FEATURE_IDS` Oracle tables for account settings and feature-ID persistence.
+- **Native Tutorial Data:** Tutorial skip settings are synchronized to the SWG-Source `ACCOUNT_INFO.COMPLETED_TUTORIAL` table.
+- **Security:** Login, metrics, and server-utility endpoints now reject missing keys and use constant-time key comparison.
+- **Oracle Queries:** Replaced resource-name and Station-ID SQL concatenation with OCI named binds.
+- **User Settings:** Removed the entitlement override double-counting fallback.
+
+### Version 0.17 (2026)
+- Added per-user expansion flags for Jump to Lightspeed, Episode 3, and Trials of Obi-Wan.
+- Enabled expansions by default for new accounts using an opt-out model.
+- Added profile controls for expansion settings.
+- Added database cleanup for expansion settings during uninstall.
+
 ### Version 0.16 (2026)
 - **PHP 8.4 Compatibility:** Full support for PHP 8.4
 - **WordPress Coding Standards:** Complete refactoring to follow WordPress coding standards

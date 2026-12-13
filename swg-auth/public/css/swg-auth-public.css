@@ -197,6 +197,7 @@ table.swg-auth-resource-page td {
   padding: 12px;
   border: 0;
   vertical-align: middle;
+  text-align: center;
 }
 
 table.swg-auth-resource-page a {
@@ -211,9 +212,18 @@ table.swg-auth-resource-page a:hover {
   text-decoration: underline;
 }
 
+/* Resource Class Selector */
+.swg-auth-resource-selector {
+  text-align: center;
+}
+
+.swg-auth-resource-selector form {
+  display: inline-block;
+}
+
 /* Resource Attribute Table (within resource table) */
 table.swg-auth-resource-page table.swg-auth-resource-attribute-table {
-  margin: 0;
+  margin: 0 auto;
   padding: 0;
   border: 0;
   width: auto;
@@ -256,6 +266,7 @@ div.swg-auth-single-resource-page div.swg-auth-resource-class-breadcrumbs {
   margin-bottom: 20px;
   font-size: 14px;
   color: #666;
+  text-align: center;
 }
 
 div.swg-auth-single-resource-page div.swg-auth-resource-class-breadcrumbs a {
@@ -271,6 +282,8 @@ div.swg-auth-single-resource-page div.swg-auth-resource-icon-and-name {
   width: 50%;
   display: flex;
   align-items: center;
+  justify-content: center;
+  text-align: center;
 }
 
 div.swg-auth-single-resource-page div.swg-auth-resource-icon-and-name img {
@@ -290,7 +303,7 @@ div.swg-auth-single-resource-page div.swg-auth-resource-icon-and-name span.swg-a
 div.swg-auth-single-resource-page div.swg-auth-resource-deplete-time {
   width: 50%;
   margin: auto 0;
-  text-align: right;
+  text-align: center;
   font-size: 14px;
   color: #666;
 }
@@ -298,6 +311,7 @@ div.swg-auth-single-resource-page div.swg-auth-resource-deplete-time {
 div.swg-auth-single-resource-page div.swg-auth-resource-attributes {
   width: 50%;
   margin-top: 20px;
+  text-align: center;
 }
 
 div.swg-auth-single-resource-page div.swg-auth-resource-attributes h3 {
@@ -309,6 +323,7 @@ div.swg-auth-single-resource-page div.swg-auth-resource-attributes h3 {
 div.swg-auth-single-resource-page div.swg-auth-resource-planets {
   width: 50%;
   margin-top: 20px;
+  text-align: center;
 }
 
 div.swg-auth-single-resource-page div.swg-auth-resource-planets h3 {

@@ -29,9 +29,19 @@ $format = get_option( 'date_format' );
 
 // If the user wants to view a single resource, ask Oracle for just that resource
 if ( isset( $_GET['display'] ) && $_GET ['display'] === 'single' && isset( $_GET['resource-name'] ) ) :
-  $statement = oci_parse( $connection, "SELECT * FROM RESOURCE_TYPES WHERE RESOURCE_NAME = '" . $_GET['resource-name'] . "'");
+  $resource_name = sanitize_text_field( wp_unslash( $_GET['resource-name'] ) );
+  $statement = oci_parse( $connection, "SELECT * FROM RESOURCE_TYPES WHERE RESOURCE_NAME = :resource_name" );
+  if ( ! $statement || ! oci_bind_by_name( $statement, ':resource_name', $resource_name ) ) {
+    echo '<div class="swg-auth-error">Unable to load this resource.</div>';
+    return;
+  }
   $results = oci_execute( $statement );
   $result = oci_fetch_array( $statement, OCI_ASSOC + OCI_RETURN_NULLS );
+  if ( ! $result ) {
+    echo '<div class="swg-auth-error">Resource not found.</div>';
+    oci_free_statement( $statement );
+    return;
+  }
 ?>
 
 <div class="swg-auth-single-resource-page">
@@ -92,7 +102,8 @@ if ( isset( $_GET['display'] ) && $_GET ['display'] === 'single' && isset( $_GET
 
 <?php
 // If the user wants to view a resource class...
-elseif ( isset( $_GET['display'] ) && $_GET['display'] === 'class' && isset( $_GET['resource-class'] ) ) :
+elseif ( isset( $_GET['display'] ) && $_GET['display'] === 'class' && isset( $_GET['resource-class'] ) && isset( $resources[ sanitize_text_field( wp_unslash( $_GET['resource-class'] ) ) ] ) ) :
+  $_GET['resource-class'] = sanitize_text_field( wp_unslash( $_GET['resource-class'] ) );
   // Get the readable name of the class
   $class_string = end( $resources[ $_GET['resource-class'] ]['classes'] );
   // Find out which tier this class is in
@@ -168,6 +179,7 @@ elseif ( isset( $_GET['display'] ) && $_GET['display'] === 'class' && isset( $_G
 
 <?php else : ?>
 
+<div class="swg-auth-resource-selector">
 <p>Select a resource class to get started:</p>
 <form method="GET" action="<?php echo site_url(); ?>">
 <input type="hidden" name="page_id" value="resources" /><input type="hidden" name="display" value="class" /><select name="resource-class">
@@ -273,6 +285,7 @@ elseif ( isset( $_GET['display'] ) && $_GET['display'] === 'class' && isset( $_G
 
 <input type="submit"></input>
 </form>
+</div>
 
 <?php endif; ?>
 

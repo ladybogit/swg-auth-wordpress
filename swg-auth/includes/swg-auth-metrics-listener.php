@@ -10,12 +10,27 @@ if ( isset( $_GET['action'] ) && $_GET['action'] === 'swg-auth-metrics' ) {
 
   // Decode the metrics data
   $data = json_decode( file_get_contents( 'php://input' ), true );
+  $data = is_array( $data ) ? $data : array();
 
   // Check the secret key
-  if ( $data['secretKey'] !== get_option( 'swg-auth-centralserver-key', '' ) ) {
+  $configured_key = get_option( 'swg-auth-centralserver-key', '' );
+  $provided_key = isset( $data['secretKey'] ) ? (string) $data['secretKey'] : '';
+  if ( $configured_key === '' || $provided_key === '' || ! hash_equals( (string) $configured_key, $provided_key ) ) {
     // If it's incorrect, stop immediately
+    status_header( 401 );
+    header( 'Content-Type: application/json' );
+    echo wp_json_encode( array( 'message' => 'Invalid metrics key' ) );
     die;
   }
+
+  if ( ! isset( $data['totalPlayerCount'] ) || ! is_numeric( $data['totalPlayerCount'] ) ) {
+    status_header( 400 );
+    header( 'Content-Type: application/json' );
+    echo wp_json_encode( array( 'message' => 'Invalid metrics payload' ) );
+    die;
+  }
+
+  $data['totalPlayerCount'] = absint( $data['totalPlayerCount'] );
 
   // Add our own timestamp so that we know when this data was received
   $data['timestamp'] = time();

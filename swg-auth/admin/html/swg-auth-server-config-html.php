@@ -9,6 +9,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 $loginserver_key = get_option( 'swg-auth-loginserver-key' );
 $serverutility_key = get_option( 'swg-auth-serverutility-key' );
 $centralserver_key = get_option( 'swg-auth-centralserver-key' );
+$admin_command_bridge_key = get_option( 'swg-auth-admin-command-bridge-key', '' );
+$account_bits_key = get_option( 'swg-auth-account-bits-key', '' );
 
 ?>
 
@@ -43,6 +45,22 @@ $centralserver_key = get_option( 'swg-auth-centralserver-key' );
     metricsDataURL=<?php echo get_site_url(); ?>/?action=swg-auth-metrics<br>
     webUpdateIntervalSeconds=5
     <?php echo ( $centralserver_key !== '' ) ? '<br>metricsSecretKey=' . $centralserver_key : ''; ?>
+  </code>
+</p>
+
+<p>
+  <code>
+    [ConnectionServer]<br>
+    accountBitsURL=<?php echo get_site_url(); ?>/?action=swg-auth-account-bits
+    <?php echo ( $account_bits_key !== '' ) ? '<br>accountBitsSecretKey=' . esc_html( $account_bits_key ) : ''; ?>
+  </code>
+</p>
+
+<p>
+  <code>
+    [AdminCommandBridge]<br>
+    adminCommandBridgeURL=<?php echo get_site_url(); ?>/?action=swg-auth-admin-command
+    <?php echo ( $admin_command_bridge_key !== '' ) ? '<br>adminCommandBridgeKey=' . esc_html( $admin_command_bridge_key ) : ''; ?>
   </code>
 </p>
 

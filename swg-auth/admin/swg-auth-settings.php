@@ -283,6 +283,48 @@ function swg_auth_settings() {
     )
   );
 
+  register_setting(
+    'swg-auth-settings-keys',
+    'swg-auth-admin-command-bridge-key',
+    array(
+      'type' => 'string',
+      'description' => 'Admin Command Bridge Key',
+      'sanitize_callback' => 'sanitize_text_field',
+      'show_in_rest' => false,
+      'default' => ''
+    )
+  );
+
+  add_settings_field(
+    'swg-auth-admin-command-bridge-key',
+    'Admin Command Bridge Key',
+    'swg_auth_admin_command_bridge_key_html',
+    'swg-auth-settings-keys',
+    'swg-auth-secret-keys',
+    array()
+  );
+
+  register_setting(
+    'swg-auth-settings-keys',
+    'swg-auth-account-bits-key',
+    array(
+      'type' => 'string',
+      'description' => 'Account Bits Key',
+      'sanitize_callback' => 'sanitize_text_field',
+      'show_in_rest' => false,
+      'default' => ''
+    )
+  );
+
+  add_settings_field(
+    'swg-auth-account-bits-key',
+    'Account Bits Key',
+    'swg_auth_account_bits_key_html',
+    'swg-auth-settings-keys',
+    'swg-auth-secret-keys',
+    array()
+  );
+
   // === CSS SETTINGS TAB ===
   add_settings_section(
     'swg-auth-css-settings',
@@ -1023,6 +1065,18 @@ function swg_auth_serverutility_key_html( $args ) {
 function swg_auth_centralserver_key_html( $args ) {
   ?>
   <input type="text" name="swg-auth-centralserver-key" id="swg-auth-centralserver-key" size="40" value="<?php echo esc_attr( get_option( 'swg-auth-centralserver-key' ) ); ?>"> <button type="button" onClick="swg_auth_generate_secret_key( 'swg-auth-centralserver-key' );">Generate New Key</button>
+  <?php
+}
+
+function swg_auth_admin_command_bridge_key_html( $args ) {
+  ?>
+  <input type="text" name="swg-auth-admin-command-bridge-key" id="swg-auth-admin-command-bridge-key" size="40" value="<?php echo esc_attr( get_option( 'swg-auth-admin-command-bridge-key', '' ) ); ?>"> <button type="button" onClick="swg_auth_generate_secret_key( 'swg-auth-admin-command-bridge-key' );">Generate New Key</button>
+  <?php
+}
+
+function swg_auth_account_bits_key_html( $args ) {
+  ?>
+  <input type="text" name="swg-auth-account-bits-key" id="swg-auth-account-bits-key" size="40" value="<?php echo esc_attr( get_option( 'swg-auth-account-bits-key', '' ) ); ?>"> <button type="button" onClick="swg_auth_generate_secret_key( 'swg-auth-account-bits-key' );">Generate New Key</button>
   <?php
 }
 

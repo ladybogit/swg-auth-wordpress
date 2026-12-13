@@ -9,13 +9,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 if ( isset( $_GET['action'] ) && $_GET['action'] === 'swg-auth-admin-level' && isset( $_POST['user_name'] ) ) {
 
   // Check the secret key
-  if ( $_POST['secretKey'] !== get_option( 'swg-auth-serverutility-key', '' ) ) {
+  $configured_key = get_option( 'swg-auth-serverutility-key', '' );
+  $provided_key = isset( $_POST['secretKey'] ) ? (string) wp_unslash( $_POST['secretKey'] ) : '';
+  if ( $configured_key === '' || $provided_key === '' || ! hash_equals( (string) $configured_key, $provided_key ) ) {
     // If it's incorrect, stop immediately
+    status_header( 401 );
+    header( 'Content-Type: application/json' );
+    echo wp_json_encode( array( 'message' => 'Invalid server utility key' ) );
     die;
   }
 
   // Look up the user
-  $user = get_user_by( 'login', $_POST['user_name'] );
+  $username = sanitize_text_field( wp_unslash( $_POST['user_name'] ) );
+  $user = $username !== '' ? get_user_by( 'login', $username ) : false;
 	// If user not found, return 0
 	if ( ! $user ) {
 		$response['message'] = '0';
@@ -30,8 +36,8 @@ if ( isset( $_GET['action'] ) && $_GET['action'] === 'swg-auth-admin-level' && i
     $response['message'] = '50';
 
   // If an Admin Level exists in the user's metadata, send that value
-  } elseif( $level !== null ) {
-    $response['message'] = $level;
+  } elseif ( $level !== '' ) {
+    $response['message'] = strval( absint( $level ) );
 
   // Not an Admin
   } else {

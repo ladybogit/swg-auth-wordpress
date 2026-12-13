@@ -49,6 +49,16 @@ function swg_auth_admin_menus() {
     10
   );
 
+  add_submenu_page(
+    'swg-auth-settings',
+    'Run Admin Commands',
+    'Admin Commands',
+    'manage_options',
+    'swg-auth-admin-commands',
+    'swg_auth_admin_commands_html',
+    11
+  );
+
 }
 
 // Include the Admin Menu HTML files
@@ -71,6 +81,13 @@ function swg_auth_server_config_html() {
     return;
   }
   include( plugin_dir_path( __FILE__ ) . 'html/swg-auth-server-config-html.php' );
+}
+
+function swg_auth_admin_commands_html() {
+  if ( ! current_user_can( 'manage_options' ) ) {
+    wp_die( esc_html__( 'You do not have permission to run SWG admin commands.', 'swg-auth' ) );
+  }
+  include( plugin_dir_path( __FILE__ ) . 'html/swg-auth-admin-commands-html.php' );
 }
 
 // Include the Admin CSS

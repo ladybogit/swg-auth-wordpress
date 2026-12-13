@@ -3,7 +3,7 @@ Contributors: tekaoh
 Tags: admin, integration, star wars galaxies, swg, oracle, oci8
 Requires at least: 5.0
 Tested up to: 6.9
-Stable tag: 0.17
+Stable tag: 0.18
 Requires PHP: 7.4
 License: The Unlicense
 License URI: https://unlicense.org
@@ -24,17 +24,27 @@ If you're running a Star Wars Galaxies server, now you can use WordPress to mana
 == Changelog ==
 
 = 0.18 =
-* Added complete account features system (subscription bits, game bits, tutorial skip)
-* Veteran Rewards support with milestone tracking
-* Entitlement time fields for veteran reward calculations
-* Account Feature IDs system for TCG and special rewards
-* Buddy points and track (station account) settings
-* Admin level override system (0-50 scale)
-* Enhanced authentication response with all account feature data
-* Database integration for ACCOUNT_EXTRACT table (veteran rewards)
-* Automatic JSON encoding fixes for accountFeatureIds object format
-* User profile interface for all account feature settings
-* Diagnostic tools for debugging authentication and rewards
+* Centered the resource selector, resource tables, and single-resource details
+* Restored account feature fields in the external authentication response
+* Reads veteran entitled time from ACCOUNT_EXTRACT when available
+* Added an integration contract for matching SWG-Source external-auth server patches
+* Added OCI account tables for account settings and account feature IDs
+* Synchronized tutorial skip settings with the native ACCOUNT_INFO table
+* Synchronized entitled time with ACCOUNT_EXTRACT
+* Synchronized claimed veteran events with ACCOUNT_REWARD_EVENTS
+* Added claimed veteran reward item synchronization with ACCOUNT_REWARD_ITEMS
+* Added native account data views for extracts, characters, slots, mappings, rewards, and feature transactions
+* Account Extract fields are populated on login from subscription, plan, status, close-date, and entitlement settings
+* Added Session API configuration fields for per-account game/subscription feature delivery
+* Added a signed Account-Bits HTTP bridge for per-account expansion/game/subscription features
+* Added SWG-Source C++ patches for external-auth game/subscription/entitlement propagation
+* Account Extract fields are populated on login from subscription, plan, status, close-date, and entitlement settings
+* Added an allow-listed admin command page with signed bridge support and command history
+* Added Ban Player and Unban Player quick actions to the WordPress Manage Users page and user profile
+* Added constant-time validation for login, metrics, and server-utility keys
+* Rejects authentication endpoints with missing secret keys
+* Replaced resource-name and Station-ID Oracle SQL concatenation with named binds
+* Removed entitlement override fallback that could double-count total entitlement
 
 = 0.17 =
 * Added expansion feature flags for user accounts
@@ -42,7 +52,7 @@ If you're running a Star Wars Galaxies server, now you can use WordPress to mana
 * Episode 3: Revenge of the Sith expansion access control
 * Trials of Obi-Wan expansion access control
 * All expansions enabled by default for new users (opt-out model)
-* Expansion flags included in authentication response to game server
+* Profile controls added for expansion settings
 * Admin interface for managing per-user expansion access
 * Database cleanup on plugin uninstall for expansion settings
 
@@ -128,7 +138,7 @@ If you're running a Star Wars Galaxies server, now you can use WordPress to mana
 == Upgrade Notice ==
 
 = 0.18 =
-* Major update: Full account features system including veteran rewards, entitlement times, feature IDs, and admin level override. IMPORTANT: Veteran rewards require server-side configuration - set veteranDebugTriggerAll=1 in server config if database integration doesn't work with your server build.
+* Security and compatibility update: external authentication now follows the SWG-Source protocol and requires configured secret keys. Oracle resource lookups use bound parameters.
 
 = 0.17 =
 * New expansion access control features - JTL, Episode 3, and Trials of Obi-Wan flags now available per user

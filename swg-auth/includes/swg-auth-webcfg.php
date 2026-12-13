@@ -109,6 +109,14 @@ clientOverflowLimit=<?php echo get_option( 'swg-auth-clientOverflowLimit', '5242
 customerServiceBindInterface=<?php echo get_option( 'swg-auth-customerServiceBindInterface', 'eth0' ) . PHP_EOL; ?>
 disableWorldSnapshot=<?php echo get_option( 'swg-auth-disableWorldSnapshot', '' ) === 'on' ? 'true' : 'false'; echo PHP_EOL; ?>
 pingPort=<?php echo get_option( 'swg-auth-pingPort', '44462' ) . PHP_EOL; ?>
+<?php echo 'accountBitsURL=' . get_site_url() . '/?action=swg-auth-account-bits' . PHP_EOL; ?>
+<?php echo get_option( 'swg-auth-account-bits-key', '' ) !== '' ? 'accountBitsSecretKey=' . get_option( 'swg-auth-account-bits-key', '' ) . PHP_EOL : ''; ?>
+<?php echo get_option( 'swg-auth-sessionURL', '' ) !== '' ? 'sessionURL=' . get_option( 'swg-auth-sessionURL', '' ) . PHP_EOL : ''; ?>
+<?php echo get_option( 'swg-auth-sessionServers', '' ) !== '' ? 'sessionServers=' . get_option( 'swg-auth-sessionServers', '' ) . PHP_EOL : ''; ?>
+sessionType=<?php echo absint( get_option( 'swg-auth-sessionType', '7' ) ) . PHP_EOL; ?>
+disableSessionLogout=<?php echo get_option( 'swg-auth-disableSessionLogout', '' ) === 'on' ? 'true' : 'false'; echo PHP_EOL; ?>
+sessionRecordPlayTime=<?php echo get_option( 'swg-auth-sessionRecordPlayTime', 'on' ) === 'on' ? 'true' : 'false'; echo PHP_EOL; ?>
+timeBetweenSessionUpdates=<?php echo absint( get_option( 'swg-auth-timeBetweenSessionUpdates', '300' ) ) . PHP_EOL; ?>
 validateClientVersion=<?php echo get_option( 'swg-auth-validateClientVersion', '' ) === 'on' ? 'true' : 'false'; echo PHP_EOL; ?>
 validateStationKey=<?php echo get_option( 'swg-auth-validateStationKey', '' ) === 'on' ? 'true' : 'false'; echo PHP_EOL; ?>
 
@@ -281,6 +289,10 @@ databaseUID=<?php echo get_option( 'swg-auth-odb-username', 'swg' ) . PHP_EOL; ?
 developmentMode=<?php echo get_option( 'swg-auth-developmentMode', 'on' ) === 'on' ? 'true' : 'false'; echo PHP_EOL; ?>
 DSN=<?php echo get_option( 'swg-auth-DSN', '//127.0.0.1/swg' ) . PHP_EOL; ?>
 easyExternalAccess=<?php echo get_option( 'swg-auth-easyExternalAccess', '' ) === 'on' ? 'true' : 'false'; echo PHP_EOL; ?>
+<?php echo get_option( 'swg-auth-sessionServers', '' ) !== '' ? 'sessionServers=' . get_option( 'swg-auth-sessionServers', '' ) . PHP_EOL : ''; ?>
+sessionType=<?php echo absint( get_option( 'swg-auth-sessionType', '7' ) ) . PHP_EOL; ?>
+doSessionLogin=<?php echo get_option( 'swg-auth-doSessionLogin', '' ) === 'on' ? 'true' : 'false'; echo PHP_EOL; ?>
+doConsumption=<?php echo get_option( 'swg-auth-doConsumption', '' ) === 'on' ? 'true' : 'false'; echo PHP_EOL; ?>
 <?php echo ( get_option( 'swg-auth-loginserver-key' ) !== '' ) ? 'externalAuthSecretKey=' . get_option( 'swg-auth-loginserver-key' ) . PHP_EOL : ''; ?>
 <?php echo ( get_option( 'swg-auth-useExternalAuth', 'on' ) === 'on' ) ? 'externalAuthURL=' . get_site_url() . '/?action=swg-auth' . PHP_EOL : ''; ?>
 <?php echo ( get_option( 'swg-auth-auth-type' ) === 'JsonWebAPI' ) ? "useJsonWebApi=true" . PHP_EOL : ''; ?>

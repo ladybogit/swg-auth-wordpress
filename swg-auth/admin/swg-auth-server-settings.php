@@ -2806,6 +2806,158 @@ function swg_auth_server_settings() {
 
   register_setting(
     'swg-auth-advanced-server-settings',
+    'swg-auth-sessionURL',
+    array(
+      'type' => 'string',
+      'description' => 'Session API URL',
+      'sanitize_callback' => 'esc_url_raw',
+      'show_in_rest' => false,
+      'default' => ''
+    )
+  );
+  add_settings_field(
+    'swg-auth-sessionURL',
+    'Session API URL',
+    'swg_auth_sessionURL_html',
+    'swg-auth-advanced-server-settings',
+    'swg-auth-advanced-server-settings'
+  );
+
+  register_setting(
+    'swg-auth-advanced-server-settings',
+    'swg-auth-sessionServers',
+    array(
+      'type' => 'string',
+      'description' => 'Session API server list',
+      'sanitize_callback' => 'sanitize_text_field',
+      'show_in_rest' => false,
+      'default' => ''
+    )
+  );
+  add_settings_field(
+    'swg-auth-sessionServers',
+    'Session Servers',
+    'swg_auth_sessionServers_html',
+    'swg-auth-advanced-server-settings',
+    'swg-auth-advanced-server-settings'
+  );
+
+  register_setting(
+    'swg-auth-advanced-server-settings',
+    'swg-auth-sessionType',
+    array(
+      'type' => 'integer',
+      'description' => 'Session type',
+      'sanitize_callback' => 'absint',
+      'show_in_rest' => false,
+      'default' => 7
+    )
+  );
+  add_settings_field(
+    'swg-auth-sessionType',
+    'Session Type',
+    'swg_auth_sessionType_html',
+    'swg-auth-advanced-server-settings',
+    'swg-auth-advanced-server-settings'
+  );
+
+  register_setting(
+    'swg-auth-advanced-server-settings',
+    'swg-auth-doSessionLogin',
+    array(
+      'type' => 'boolean',
+      'description' => 'Login through Session API',
+      'sanitize_callback' => 'swg_auth_sanitize_checkbox',
+      'show_in_rest' => false,
+      'default' => ''
+    )
+  );
+  add_settings_field(
+    'swg-auth-doSessionLogin',
+    'doSessionLogin',
+    'swg_auth_doSessionLogin_html',
+    'swg-auth-advanced-server-settings',
+    'swg-auth-advanced-server-settings'
+  );
+
+  register_setting(
+    'swg-auth-advanced-server-settings',
+    'swg-auth-doConsumption',
+    array(
+      'type' => 'boolean',
+      'description' => 'Track Session API consumption',
+      'sanitize_callback' => 'swg_auth_sanitize_checkbox',
+      'show_in_rest' => false,
+      'default' => ''
+    )
+  );
+  add_settings_field(
+    'swg-auth-doConsumption',
+    'doConsumption',
+    'swg_auth_doConsumption_html',
+    'swg-auth-advanced-server-settings',
+    'swg-auth-advanced-server-settings'
+  );
+
+  register_setting(
+    'swg-auth-advanced-server-settings',
+    'swg-auth-disableSessionLogout',
+    array(
+      'type' => 'boolean',
+      'description' => 'Disable Session API logout',
+      'sanitize_callback' => 'swg_auth_sanitize_checkbox',
+      'show_in_rest' => false,
+      'default' => ''
+    )
+  );
+  add_settings_field(
+    'swg-auth-disableSessionLogout',
+    'disableSessionLogout',
+    'swg_auth_disableSessionLogout_html',
+    'swg-auth-advanced-server-settings',
+    'swg-auth-advanced-server-settings'
+  );
+
+  register_setting(
+    'swg-auth-advanced-server-settings',
+    'swg-auth-sessionRecordPlayTime',
+    array(
+      'type' => 'boolean',
+      'description' => 'Record Session API play time',
+      'sanitize_callback' => 'swg_auth_sanitize_checkbox',
+      'show_in_rest' => false,
+      'default' => 'on'
+    )
+  );
+  add_settings_field(
+    'swg-auth-sessionRecordPlayTime',
+    'sessionRecordPlayTime',
+    'swg_auth_sessionRecordPlayTime_html',
+    'swg-auth-advanced-server-settings',
+    'swg-auth-advanced-server-settings'
+  );
+
+  register_setting(
+    'swg-auth-advanced-server-settings',
+    'swg-auth-timeBetweenSessionUpdates',
+    array(
+      'type' => 'integer',
+      'description' => 'Seconds between Session API updates',
+      'sanitize_callback' => 'absint',
+      'show_in_rest' => false,
+      'default' => 300
+    )
+  );
+  add_settings_field(
+    'swg-auth-timeBetweenSessionUpdates',
+    'timeBetweenSessionUpdates',
+    'swg_auth_timeBetweenSessionUpdates_html',
+    'swg-auth-advanced-server-settings',
+    'swg-auth-advanced-server-settings'
+  );
+
+  register_setting(
+    'swg-auth-advanced-server-settings',
     'swg-auth-dailyMissionXpLimit',
     array(
       'type' => 'integer',
@@ -7740,6 +7892,57 @@ function swg_auth_validateClientVersion_html( $args ) {
 function swg_auth_validateStationKey_html( $args ) {
   ?>
   <input type="checkbox" name="swg-auth-validateStationKey" <?php echo ( get_option( 'swg-auth-validateStationKey' ) === 'on' ) ? 'checked' : ''; ?>>
+  <?php
+}
+
+function swg_auth_sessionURL_html( $args ) {
+  ?>
+  <input type="url" name="swg-auth-sessionURL" class="regular-text" value="<?php echo esc_attr( get_option( 'swg-auth-sessionURL', '' ) ); ?>">
+  <p class="description">ConnectionServer session API URL. The Session API is a binary service, not a WordPress HTTP endpoint.</p>
+  <?php
+}
+
+function swg_auth_sessionServers_html( $args ) {
+  ?>
+  <input type="text" name="swg-auth-sessionServers" class="regular-text" value="<?php echo esc_attr( get_option( 'swg-auth-sessionServers', '' ) ); ?>">
+  <p class="description">Space-separated Session API server addresses.</p>
+  <?php
+}
+
+function swg_auth_sessionType_html( $args ) {
+  ?>
+  <input type="number" name="swg-auth-sessionType" min="0" value="<?php echo esc_attr( get_option( 'swg-auth-sessionType', '7' ) ); ?>">
+  <p class="description">Session type. Use 7 (SESSION_TYPE_STARWARS) unless your API defines another value.</p>
+  <?php
+}
+
+function swg_auth_doSessionLogin_html( $args ) {
+  ?>
+  <input type="checkbox" name="swg-auth-doSessionLogin" <?php echo ( get_option( 'swg-auth-doSessionLogin' ) === 'on' ) ? 'checked' : ''; ?>>
+  <?php
+}
+
+function swg_auth_doConsumption_html( $args ) {
+  ?>
+  <input type="checkbox" name="swg-auth-doConsumption" <?php echo ( get_option( 'swg-auth-doConsumption' ) === 'on' ) ? 'checked' : ''; ?>>
+  <?php
+}
+
+function swg_auth_disableSessionLogout_html( $args ) {
+  ?>
+  <input type="checkbox" name="swg-auth-disableSessionLogout" <?php echo ( get_option( 'swg-auth-disableSessionLogout' ) === 'on' ) ? 'checked' : ''; ?>>
+  <?php
+}
+
+function swg_auth_sessionRecordPlayTime_html( $args ) {
+  ?>
+  <input type="checkbox" name="swg-auth-sessionRecordPlayTime" <?php echo ( get_option( 'swg-auth-sessionRecordPlayTime', 'on' ) === 'on' ) ? 'checked' : ''; ?>>
+  <?php
+}
+
+function swg_auth_timeBetweenSessionUpdates_html( $args ) {
+  ?>
+  <input type="number" name="swg-auth-timeBetweenSessionUpdates" min="1" value="<?php echo esc_attr( get_option( 'swg-auth-timeBetweenSessionUpdates', '300' ) ); ?>">
   <?php
 }
 

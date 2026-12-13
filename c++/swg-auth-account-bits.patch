@@ -1,0 +1,78 @@
+diff --git a/engine/server/application/ConnectionServer/src/shared/ConfigConnectionServer.h b/engine/server/application/ConnectionServer/src/shared/ConfigConnectionServer.h
+--- a/engine/server/application/ConnectionServer/src/shared/ConfigConnectionServer.h
++++ b/engine/server/application/ConnectionServer/src/shared/ConfigConnectionServer.h
+@@
+         const char *sessionURL;
++        const char *accountBitsURL;
++        const char *accountBitsSecretKey;
+@@
+     static const char *getSessionURL();
++    static const char *getAccountBitsURL();
++    static const char *getAccountBitsSecretKey();
+@@
+ inline const char *ConfigConnectionServer::getSessionURL() {
+     return data->sessionURL;
+ }
++
++inline const char *ConfigConnectionServer::getAccountBitsURL() {
++    return data->accountBitsURL;
++}
++
++inline const char *ConfigConnectionServer::getAccountBitsSecretKey() {
++    return data->accountBitsSecretKey;
++}
+
+diff --git a/engine/server/application/ConnectionServer/src/shared/ConfigConnectionServer.cpp b/engine/server/application/ConnectionServer/src/shared/ConfigConnectionServer.cpp
+--- a/engine/server/application/ConnectionServer/src/shared/ConfigConnectionServer.cpp
++++ b/engine/server/application/ConnectionServer/src/shared/ConfigConnectionServer.cpp
+@@
+	KEY_STRING  (sessionURL, "");
++	KEY_STRING  (accountBitsURL, "");
++	KEY_STRING  (accountBitsSecretKey, "");
+
+diff --git a/engine/server/application/ConnectionServer/src/shared/ClientConnection.cpp b/engine/server/application/ConnectionServer/src/shared/ClientConnection.cpp
+--- a/engine/server/application/ConnectionServer/src/shared/ClientConnection.cpp
++++ b/engine/server/application/ConnectionServer/src/shared/ClientConnection.cpp
+@@
+ #include "webAPI.h"
++#include "jsonWebAPI.h"
+@@
+-			onValidateClient(m_suid, m_accountName, m_isSecure, nullptr, ConfigConnectionServer::getDefaultGameFeatures(), ConfigConnectionServer::getDefaultSubscriptionFeatures(), 0, 0, 0, 0, ConfigConnectionServer::getFakeBuddyPoints());
++			uint32 gameFeatures = ConfigConnectionServer::getDefaultGameFeatures();
++			uint32 subscriptionFeatures = ConfigConnectionServer::getDefaultSubscriptionFeatures();
++			unsigned int entitlementTotalTime = 0;
++			unsigned int entitlementEntitledTime = 0;
++			unsigned int entitlementTotalTimeSinceLogin = 0;
++			unsigned int entitlementEntitledTimeSinceLogin = 0;
++			int buddyPoints = ConfigConnectionServer::getFakeBuddyPoints();
++
++			const char * accountBitsURL = ConfigConnectionServer::getAccountBitsURL();
++			const char * accountBitsSecretKey = ConfigConnectionServer::getAccountBitsSecretKey();
++			if (accountBitsURL && *accountBitsURL && accountBitsSecretKey && *accountBitsSecretKey)
++			{
++				StellaBellum::webAPI api(accountBitsURL);
++				api.addJsonData<int>("stationID", static_cast<int32>(m_suid));
++				api.addJsonData<std::string>("ip", getRemoteAddress());
++				api.addJsonData<std::string>("secretKey", accountBitsSecretKey);
++
++				if (api.submit())
++				{
++					gameFeatures = api.getNullableValue<uint32>("gameBits");
++					subscriptionFeatures = api.getNullableValue<uint32>("subscriptionBits");
++					entitlementTotalTime = api.getNullableValue<unsigned int>("entitlementTotalTime");
++					entitlementEntitledTime = api.getNullableValue<unsigned int>("entitlementEntitledTime");
++					entitlementTotalTimeSinceLogin = api.getNullableValue<unsigned int>("entitlementTotalTimeSinceLastLogin");
++					entitlementEntitledTimeSinceLogin = api.getNullableValue<unsigned int>("entitlementEntitledTimeSinceLastLogin");
++					buddyPoints = api.getNullableValue<int>("buddyPoints");
++					if (gameFeatures == 0)
++						gameFeatures = ConfigConnectionServer::getDefaultGameFeatures();
++					if (subscriptionFeatures == 0)
++						subscriptionFeatures = ConfigConnectionServer::getDefaultSubscriptionFeatures();
++				}
++			}
++
++			onValidateClient(m_suid, m_accountName, m_isSecure, nullptr,
++			                 gameFeatures, subscriptionFeatures,
++			                 entitlementTotalTime, entitlementEntitledTime,
++			                 entitlementTotalTimeSinceLogin, entitlementEntitledTimeSinceLogin,
++			                 buddyPoints);

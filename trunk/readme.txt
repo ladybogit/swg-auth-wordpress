@@ -3,7 +3,7 @@ Contributors: tekaoh
 Tags: admin, integration
 Requires at least: 2.8
 Tested up to: 5.5
-Stable tag: 0.13
+Stable tag: 0.18
 Requires PHP: 4.3
 License: The Unlicense
 License URI: https://unlicense.org

@@ -16,6 +16,9 @@ delete_option( 'swg-auth-odb-port' );
 delete_option( 'swg-auth-loginserver-key' );
 delete_option( 'swg-auth-serverutility-key' );
 delete_option( 'swg-auth-centralserver-key' );
+delete_option( 'swg-auth-admin-command-bridge-key' );
+delete_option( 'swg-auth-admin-command-history' );
+delete_option( 'swg-auth-account-bits-key' );
 
 // Delete user settings
 swg_auth_delete_user_meta();
@@ -42,6 +45,13 @@ function swg_auth_delete_user_meta() {
     delete_user_meta( $user->ID, 'swg-auth-feature-ids' );
     delete_user_meta( $user->ID, 'swg-auth-veteran-milestones' );
     delete_user_meta( $user->ID, 'swg-auth-veteran-claimed' );
+    delete_user_meta( $user->ID, 'swg-auth-veteran-claimed-items' );
+    delete_user_meta( $user->ID, 'swg-auth-account-extract-subscription-id' );
+    delete_user_meta( $user->ID, 'swg-auth-account-extract-plan-id' );
+    delete_user_meta( $user->ID, 'swg-auth-account-extract-plan-desc' );
+    delete_user_meta( $user->ID, 'swg-auth-account-extract-status' );
+    delete_user_meta( $user->ID, 'swg-auth-account-extract-status-desc' );
+    delete_user_meta( $user->ID, 'swg-auth-account-extract-close-date' );
   }
 }
 
@@ -332,6 +342,14 @@ delete_option( 'swg-auth-useExternalAuth' );
 delete_option( 'swg-auth-useTemplates' );
 delete_option( 'swg-auth-validateClientVersion' );
 delete_option( 'swg-auth-validateStationKey' );
+delete_option( 'swg-auth-sessionURL' );
+delete_option( 'swg-auth-sessionServers' );
+delete_option( 'swg-auth-sessionType' );
+delete_option( 'swg-auth-doSessionLogin' );
+delete_option( 'swg-auth-doConsumption' );
+delete_option( 'swg-auth-disableSessionLogout' );
+delete_option( 'swg-auth-sessionRecordPlayTime' );
+delete_option( 'swg-auth-timeBetweenSessionUpdates' );
 delete_option( 'swg-auth-vehiclesEnabled' );
 delete_option( 'swg-auth-veteranDebugEnableOverrideAccountAge' );
 delete_option( 'swg-auth-veteranDebugTriggerAll' );
