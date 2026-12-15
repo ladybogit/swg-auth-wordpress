@@ -230,17 +230,14 @@ function swg_auth_entitlement_override_update( $user_id ) {
   // Save the override
   update_user_meta( $user_id, 'swg-auth-entitlement-override', $time );
   
-  // Recalculate total entitlement and milestones
+  // Recalculate total entitlement
   $user = get_userdata( $user_id );
   $account_created = strtotime( $user->user_registered );
   $current_time = time();
   $account_age_seconds = $current_time - $account_created;
   $total_entitlement = $account_age_seconds + $time;
-  $milestones = floor( $total_entitlement / 7776000 );
-  
   // Update the calculated values
   update_user_meta( $user_id, 'swg-auth-entitlement-total', $total_entitlement );
-  update_user_meta( $user_id, 'swg-auth-veteran-milestones', $milestones );
   
   return true;
 }
@@ -301,38 +298,6 @@ function swg_auth_feature_ids_update( $user_id ) {
   return update_user_meta( $user_id, 'swg-auth-feature-ids', $feature_ids );
 }
 
-add_action( 'edit_user_profile_update', 'swg_auth_veteran_milestones_update' );
-function swg_auth_veteran_milestones_update( $user_id ) {
-  if ( ! current_user_can( 'edit_user', $user_id ) ) {
-    return false;
-  }
-  $milestones = intval( $_POST['swg-auth-veteran-milestones'] );
-  if ( $milestones < 0 ) {
-    $milestones = 0;
-  }
-  if ( $milestones > 40 ) {
-    $milestones = 40;
-  }
-  return update_user_meta( $user_id, 'swg-auth-veteran-milestones', $milestones );
-}
-
-add_action( 'edit_user_profile_update', 'swg_auth_veteran_claimed_update' );
-function swg_auth_veteran_claimed_update( $user_id ) {
-  if ( ! current_user_can( 'edit_user', $user_id ) ) {
-    return false;
-  }
-  $claimed = sanitize_textarea_field( $_POST['swg-auth-veteran-claimed'] );
-  return update_user_meta( $user_id, 'swg-auth-veteran-claimed', $claimed );
-}
-
-add_action( 'edit_user_profile_update', 'swg_auth_veteran_claimed_items_update' );
-function swg_auth_veteran_claimed_items_update( $user_id ) {
-  if ( ! current_user_can( 'edit_user', $user_id ) ) {
-    return false;
-  }
-  $claimed_items = sanitize_textarea_field( isset( $_POST['swg-auth-veteran-claimed-items'] ) ? $_POST['swg-auth-veteran-claimed-items'] : '' );
-  return update_user_meta( $user_id, 'swg-auth-veteran-claimed-items', $claimed_items );
-}
 
 // User Settings Errors
 add_filter( 'user_profile_update_errors', 'swg_auth_user_settings_errors' );
@@ -354,9 +319,7 @@ function swg_auth_sync_profile_account_features( $user_id ) {
   if ( $station_id > 0 ) {
     swg_auth_sync_account_features_to_oci( $user_id, $station_id );
     $entitled = absint( get_user_meta( $user_id, 'swg-auth-entitlement-entitled', true ) );
-    $claimed = array_filter( array_map( 'trim', preg_split( '/\R/', (string) get_user_meta( $user_id, 'swg-auth-veteran-claimed', true ) ) ) );
-    $claimed_items = array_filter( array_map( 'trim', preg_split( '/\R/', (string) get_user_meta( $user_id, 'swg-auth-veteran-claimed-items', true ) ) ) );
-    swg_auth_sync_native_account_tables( $station_id, $entitled, $claimed, $claimed_items, $user_id );
+    swg_auth_sync_native_account_tables( $station_id, $entitled, array(), array(), $user_id );
   }
 }
 
@@ -451,9 +414,7 @@ function swg_auth_handle_manage_user_ban_action() {
 	if ( $station_id > 0 ) {
 		swg_auth_sync_account_features_to_oci( $user_id, $station_id );
 		$entitled = absint( get_user_meta( $user_id, 'swg-auth-entitlement-entitled', true ) );
-		$claimed = array_filter( array_map( 'trim', preg_split( '/\R/', (string) get_user_meta( $user_id, 'swg-auth-veteran-claimed', true ) ) ) );
-		$claimed_items = array_filter( array_map( 'trim', preg_split( '/\R/', (string) get_user_meta( $user_id, 'swg-auth-veteran-claimed-items', true ) ) ) );
-		swg_auth_sync_native_account_tables( $station_id, $entitled, $claimed, $claimed_items, $user_id );
+		swg_auth_sync_native_account_tables( $station_id, $entitled, array(), array(), $user_id );
 	}
 
 	if ( function_exists( 'swg_auth_admin_command_history_add' ) ) {

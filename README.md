@@ -52,16 +52,15 @@ Navigate to **SWG Auth → Settings → General** to configure:
 
 ### Version 0.18 (2026-12-13)
 - **Resources Page Layout:** Centered the resource selector, resource tables, and single-resource details.
-- **External Authentication:** Restored expansion, subscription/game bits, tutorial, track, buddy, entitlement, account feature, veteran reward, and admin-level fields.
+- **External Authentication:** Restored expansion, subscription/game bits, tutorial, track, buddy, entitlement, account feature, and admin-level fields.
 - **SWG-Source Integration:** The response preserves the protocol's `message` field and adds data for a matching SWG-Source external-auth server patch.
 - **Account Extract:** Veteran entitled time is synchronized to and read from `ACCOUNT_EXTRACT.TOTAL_ENTITLED_TIME` when the Oracle connection and Station ID are available.
 - **Account Extract Login Fill:** Login/profile saves populate `SUBSCRIPTION_ID`, `PLAN_ID`, `PLAN_DESC`, `STATUS`, `STATUS_DESC`, `CLOSE_DATE`, and `TOTAL_ENTITLED_TIME`.
 - **Thirty-Day Entitlement:** New accounts receive 2,592,000 entitled seconds (30 days) when `TOTAL_ENTITLED_TIME` is zero on first login.
 - **Session API:** Added Session API server, session type, Session Login, consumption, logout, play-time, and update interval configuration.
 - **Account-Bits Bridge:** Added a signed HTTP account-bits endpoint and C++ ConnectionServer bridge for per-account expansion/game/subscription bits.
-- **Native Reward Data:** Claimed veteran events are synchronized to `ACCOUNT_REWARD_EVENTS`.
-- **Claimed Reward Items:** Added a profile field and OCI synchronization for `ACCOUNT_REWARD_ITEMS`.
-- **External Reward Items:** Added `veteranRewardsClaimedItems` to the authentication payload.
+- **Veteran Reward Authority:** Veteran events and claimed items are read from the native SWG-Source login tables; WordPress no longer writes synthetic milestone or claim records.
+- **Veteran Eligibility:** Reward eligibility remains controlled by SWG-Source reward datatables using entitlement time, character age, game/subscription bits, buddy points, feature IDs, and dates.
 - **Native Account Display:** Added profile views for account extracts, login characters, extra slots, mapped accounts, reward events/items, and feature-ID transactions.
 - **Admin Command Page:** Added an allow-listed, nonce-protected, auditable admin command page with signed bridge support.
 - **Player Bans:** Added Ban/Unban quick actions to Manage Users and individual user profiles.

@@ -375,6 +375,10 @@ void ClientConnection::handleClientIdMessage(const ClientIdMsg& msg)
 				}
 			}
 
+			LOG("CustomerService", ("AccountBits: Suid %u account %s game=0x%x sub=0x%x entitlement=%u buddy=%d",
+			                        m_suid, m_accountName.c_str(), gameFeatures, subscriptionFeatures,
+			                        entitlementEntitledTime, buddyPoints));
+
 			onValidateClient(m_suid, m_accountName, m_isSecure, nullptr,
 			                 gameFeatures, subscriptionFeatures,
 			                 entitlementTotalTime, entitlementEntitledTime,

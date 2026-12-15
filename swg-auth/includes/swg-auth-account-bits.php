@@ -93,22 +93,49 @@ function swg_auth_account_bits_listener() {
 	$game_bits = 0xFFFFFFFF;
 	if ( ! $jtl_enabled || ! $ep3_enabled || ! $tow_enabled || ! $cu_enabled || ! $nge_enabled || ! $coa_enabled ) {
 		$game_bits = 0x00000001;
-		if ( $jtl_enabled ) $game_bits |= 0x00000002;
-		if ( $ep3_enabled ) $game_bits |= 0x00000004;
-		if ( $tow_enabled ) $game_bits |= 0x00000008;
+		if ( $jtl_enabled ) $game_bits |= 0x00000010;
+		if ( $ep3_enabled ) $game_bits |= 0x00000200;
+		if ( $tow_enabled ) $game_bits |= 0x00008000;
 		if ( $cu_enabled ) $game_bits |= 0x00000400;
-		if ( $nge_enabled ) $game_bits |= 0x00040000;
 		if ( $coa_enabled ) $game_bits |= 0x00080000;
 	}
 	if ( $subscription_state === 'freetrial2' ) {
-		$game_bits &= ~0x00000004;
-		$game_bits &= ~0x00000008;
+		$game_bits &= ~0x00000200;
+		$game_bits &= ~0x00008000;
+		$game_bits |= 0x00040000;
 	}
 
 	$entitlement_entitled = absint( get_user_meta( $user->ID, 'swg-auth-entitlement-entitled', true ) );
-	$entitlement_total = absint( get_user_meta( $user->ID, 'swg-auth-entitlement-total', true ) );
+	if ( $entitlement_entitled === 0 && extension_loaded( 'oci8' ) ) {
+		$connection = swg_auth_oci_connect();
+		if ( $connection ) {
+			$statement = oci_parse( $connection, 'SELECT TOTAL_ENTITLED_TIME FROM ACCOUNT_EXTRACT WHERE USER_ID = :station_id' );
+			if ( $statement && oci_bind_by_name( $statement, ':station_id', $station_id ) ) {
+				if ( oci_execute( $statement ) ) {
+					$row = oci_fetch_array( $statement, OCI_ASSOC + OCI_RETURN_NULLS );
+					if ( $row && is_numeric( $row['TOTAL_ENTITLED_TIME'] ) ) {
+						$entitlement_entitled = min( 4294967295, absint( $row['TOTAL_ENTITLED_TIME'] ) );
+					}
+				}
+				oci_free_statement( $statement );
+			}
+			oci_close( $connection );
+		}
+	}
+	if ( $entitlement_entitled === 0 ) {
+		$entitlement_entitled = 2592000;
+		update_user_meta( $user->ID, 'swg-auth-entitlement-entitled', $entitlement_entitled );
+	}
+
+	$account_created = strtotime( $user->user_registered );
+	$entitlement_override = absint( get_user_meta( $user->ID, 'swg-auth-entitlement-override', true ) );
+	$entitlement_total = min( 4294967295, max( 0, time() - $account_created ) + $entitlement_override );
+	update_user_meta( $user->ID, 'swg-auth-entitlement-total', $entitlement_total );
 	$entitlement_total_since_login = absint( get_user_meta( $user->ID, 'swg-auth-entitlement-total-since-login', true ) );
 	$entitlement_entitled_since_login = absint( get_user_meta( $user->ID, 'swg-auth-entitlement-entitled-since-login', true ) );
+
+	swg_auth_sync_account_features_to_oci( $user->ID, $station_id );
+	swg_auth_sync_native_account_tables( $station_id, $entitlement_entitled, array(), array(), $user->ID );
 
 	header( 'Content-Type: application/json' );
 	echo wp_json_encode(

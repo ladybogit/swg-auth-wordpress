@@ -252,8 +252,6 @@ $entitlement_override = $entitlement_override === '' ? 0 : absint( $entitlement_
 $entitlement_total = get_user_meta( $user->ID, 'swg-auth-entitlement-total', true );
 
 $calculated_entitlement = $account_age_seconds + ( $entitlement_override ? intval( $entitlement_override ) : 0 );
-$calculated_milestones = floor( $calculated_entitlement / 7776000 );
-
 $entitlement_entitled = get_user_meta( $user->ID, 'swg-auth-entitlement-entitled', true );
 $entitlement_total_since_login = get_user_meta( $user->ID, 'swg-auth-entitlement-total-since-login', true );
 $entitlement_entitled_since_login = get_user_meta( $user->ID, 'swg-auth-entitlement-entitled-since-login', true );
@@ -376,7 +374,6 @@ $feature_ids = get_user_meta( $user->ID, 'swg-auth-feature-ids', true );
       <strong>Account Age:</strong> <?php echo $account_age_days; ?> days (<?php echo number_format($account_age_seconds); ?> seconds)<br>
       <strong>Override Value:</strong> <span id="override-display"><?php echo number_format($entitlement_override ? intval($entitlement_override) : 0); ?></span> seconds<br>
       <strong style="color: green;">Total Entitlement:</strong> <span id="calculated-display" style="color: green; font-weight: bold;"><?php echo number_format($calculated_entitlement); ?></span> seconds (<span id="days-display"><?php echo round($calculated_entitlement/86400); ?></span> days)<br>
-      <strong>Current Milestones:</strong> <span id="milestones-display"><?php echo $calculated_milestones; ?></span>
     </td>
   </tr>
 
@@ -386,7 +383,7 @@ $feature_ids = get_user_meta( $user->ID, 'swg-auth-feature-ids', true );
     </th>
     <td>
       <input type="number" id="swg-auth-entitlement-override" name="swg-auth-entitlement-override" min="0" value="<?php echo ( $entitlement_override === '' ) ? '0' : esc_attr( $entitlement_override ); ?>">
-      <span class="description">Additional seconds to add to account age (77760000 = 900 days = 10 milestones)</span>
+      <span class="description">Additional entitled seconds to add to account age.</span>
     </td>
   </tr>
   
@@ -397,18 +394,14 @@ $feature_ids = get_user_meta( $user->ID, 'swg-auth-feature-ids', true );
     const overrideDisplay = document.getElementById('override-display');
     const calculatedDisplay = document.getElementById('calculated-display');
     const daysDisplay = document.getElementById('days-display');
-    const milestonesDisplay = document.getElementById('milestones-display');
     
     overrideInput.addEventListener('input', function() {
       const override = parseInt(this.value) || 0;
       const total = accountAge + override;
       const days = Math.round(total / 86400);
-      const milestones = Math.floor(total / 7776000);
-      
       overrideDisplay.textContent = override.toLocaleString();
       calculatedDisplay.textContent = total.toLocaleString();
       daysDisplay.textContent = days;
-      milestonesDisplay.textContent = milestones;
     });
   });
   </script>
@@ -468,47 +461,7 @@ $feature_ids = get_user_meta( $user->ID, 'swg-auth-feature-ids', true );
 <h3>Veteran Rewards</h3>
 
 <?php
-$veteran_reward_milestones = get_user_meta( $user->ID, 'swg-auth-veteran-milestones', true );
-$veteran_rewards_claimed = get_user_meta( $user->ID, 'swg-auth-veteran-claimed', true );
-$veteran_rewards_claimed_items = get_user_meta( $user->ID, 'swg-auth-veteran-claimed-items', true );
 ?>
-
-<span class="description">Veteran rewards are based on account age. Each milestone = 90 days.</span>
-
-<table class="form-table">
-
-  <tr>
-    <th>
-      <label for="swg-auth-veteran-milestones">Veteran Reward Milestones</label>
-    </th>
-    <td>
-      <input type="number" name="swg-auth-veteran-milestones" min="0" max="40" value="<?php echo ( $veteran_reward_milestones === '' ) ? '0' : esc_attr( $veteran_reward_milestones ); ?>">
-      <span class="description">Number of 90-day milestones earned (0-40). Milestone 2 = 180 days, etc.</span>
-    </td>
-  </tr>
-
-  <tr>
-    <th>
-      <label for="swg-auth-veteran-claimed">Claimed Reward Events</label>
-    </th>
-    <td>
-      <textarea name="swg-auth-veteran-claimed" rows="3" cols="50" class="large-text"><?php echo esc_textarea( $veteran_rewards_claimed ); ?></textarea>
-      <span class="description">List of claimed event names (one per line). Leave empty if none claimed.</span>
-    </td>
-  </tr>
-
-  <tr>
-    <th>
-      <label for="swg-auth-veteran-claimed-items">Claimed Reward Items</label>
-    </th>
-    <td>
-      <textarea name="swg-auth-veteran-claimed-items" rows="3" cols="50" class="large-text"><?php echo esc_textarea( $veteran_rewards_claimed_items ); ?></textarea>
-      <span class="description">List of claimed veteran reward item IDs (one per line).</span>
-    </td>
-  </tr>
-
-</table>
-
 <h3>Expansion Access</h3>
 
 <?php

@@ -49,8 +49,6 @@ function swg_auth_ensure_account_tables( $connection ) {
 			ENTITLEMENT_TOTAL_SINCE_LOGIN NUMBER,
 			ENTITLEMENT_ENTITLED_SINCE_LOGIN NUMBER,
 			ADMIN_LEVEL NUMBER,
-			VETERAN_REWARD_MILESTONES NUMBER,
-			VETERAN_CLAIMED VARCHAR2(4000),
 			UPDATED_AT DATE DEFAULT SYSDATE
 		)";
 
@@ -151,8 +149,6 @@ function swg_auth_sync_account_features_to_oci( $user_id, $station_id ) {
 	$entitlement_entitled = min( 4294967295, absint( get_user_meta( $user_id, 'swg-auth-entitlement-entitled', true ) ) );
 	$entitlement_total_since_login = min( 4294967295, absint( get_user_meta( $user_id, 'swg-auth-entitlement-total-since-login', true ) ) );
 	$entitlement_entitled_since_login = min( 4294967295, absint( get_user_meta( $user_id, 'swg-auth-entitlement-entitled-since-login', true ) ) );
-	$veteran_milestones = min( 40, absint( get_user_meta( $user_id, 'swg-auth-veteran-milestones', true ) ) );
-	$veteran_claimed = substr( sanitize_textarea_field( get_user_meta( $user_id, 'swg-auth-veteran-claimed', true ) ), 0, 4000 );
 	$admin_level = user_can( $user, 'administrator' ) ? 50 : min( 50, absint( get_user_meta( $user_id, 'swg-auth-admin-level', true ) ) );
 
 	$account_sql = "
@@ -175,21 +171,17 @@ function swg_auth_sync_account_features_to_oci( $user_id, $station_id ) {
 			ENTITLEMENT_TOTAL_SINCE_LOGIN = :entitlement_total_since_login,
 			ENTITLEMENT_ENTITLED_SINCE_LOGIN = :entitlement_entitled_since_login,
 			ADMIN_LEVEL = :admin_level,
-			VETERAN_REWARD_MILESTONES = :veteran_milestones,
-			VETERAN_CLAIMED = :veteran_claimed,
 			UPDATED_AT = SYSDATE
 		WHEN NOT MATCHED THEN INSERT (
 			STATION_ID, SUBSCRIPTION_STATE, JTL, EP3, TOW, CU, NGE, COA,
 			CAN_SKIP_TUTORIAL, TRACK, BUDDY_POINTS, ENTITLEMENT_OVERRIDE,
 			ENTITLEMENT_ENTITLED, ENTITLEMENT_TOTAL_SINCE_LOGIN,
-			ENTITLEMENT_ENTITLED_SINCE_LOGIN, ADMIN_LEVEL,
-			VETERAN_REWARD_MILESTONES, VETERAN_CLAIMED
+			ENTITLEMENT_ENTITLED_SINCE_LOGIN, ADMIN_LEVEL
 		) VALUES (
 			:station_id, :subscription_state, :jtl, :ep3, :tow, :cu, :nge, :coa,
 			:can_skip_tutorial, :track, :buddy_points, :entitlement_override,
 			:entitlement_entitled, :entitlement_total_since_login,
-			:entitlement_entitled_since_login, :admin_level,
-			:veteran_milestones, :veteran_claimed
+			:entitlement_entitled_since_login, :admin_level
 		)";
 
 	$statement = oci_parse( $connection, $account_sql );
@@ -210,8 +202,6 @@ function swg_auth_sync_account_features_to_oci( $user_id, $station_id ) {
 		':entitlement_total_since_login' => $entitlement_total_since_login,
 		':entitlement_entitled_since_login' => $entitlement_entitled_since_login,
 		':admin_level' => $admin_level,
-		':veteran_milestones' => $veteran_milestones,
-		':veteran_claimed' => $veteran_claimed,
 	);
 
 	foreach ( $binds as $name => &$value ) {
@@ -396,67 +386,6 @@ function swg_auth_sync_native_account_tables( $station_id, $entitlement_entitled
 		$success = false;
 	}
 
-	$event_sql = "
-		MERGE INTO ACCOUNT_REWARD_EVENTS target
-		USING (
-			SELECT :station_id STATION_ID,
-			       :event_id EVENT_ID,
-			       0 CLUSTER_ID,
-			       0 CHARACTER_ID
-			FROM DUAL
-		) source
-		ON (target.STATION_ID = source.STATION_ID AND target.EVENT_ID = source.EVENT_ID)
-		WHEN NOT MATCHED THEN INSERT (STATION_ID, EVENT_ID, DATE_CONSUMED, CLUSTER_ID, CHARACTER_ID)
-		VALUES (source.STATION_ID, source.EVENT_ID, SYSDATE, source.CLUSTER_ID, source.CHARACTER_ID)";
-
-	foreach ( $claimed_events as $event_id ) {
-		$event_id = substr( sanitize_text_field( $event_id ), 0, 255 );
-		if ( $event_id === '' ) {
-			continue;
-		}
-		$statement = oci_parse( $connection, $event_sql );
-		if ( ! $statement ) {
-			$success = false;
-			continue;
-		}
-		oci_bind_by_name( $statement, ':station_id', $station_id );
-		oci_bind_by_name( $statement, ':event_id', $event_id );
-		if ( ! oci_execute( $statement, OCI_DEFAULT ) ) {
-			$success = false;
-		}
-		oci_free_statement( $statement );
-	}
-
-	$item_sql = "
-		MERGE INTO ACCOUNT_REWARD_ITEMS target
-		USING (
-			SELECT :station_id STATION_ID,
-			       :item_id ITEM_ID,
-			       0 CLUSTER_ID,
-			       0 CHARACTER_ID
-			FROM DUAL
-		) source
-		ON (target.STATION_ID = source.STATION_ID AND target.ITEM_ID = source.ITEM_ID)
-		WHEN NOT MATCHED THEN INSERT (STATION_ID, ITEM_ID, DATE_CLAIMED, CLUSTER_ID, CHARACTER_ID)
-		VALUES (source.STATION_ID, source.ITEM_ID, SYSDATE, source.CLUSTER_ID, source.CHARACTER_ID)";
-
-	foreach ( $claimed_items as $item_id ) {
-		$item_id = substr( sanitize_text_field( $item_id ), 0, 255 );
-		if ( $item_id === '' ) {
-			continue;
-		}
-		$statement = oci_parse( $connection, $item_sql );
-		if ( ! $statement ) {
-			$success = false;
-			continue;
-		}
-		oci_bind_by_name( $statement, ':station_id', $station_id );
-		oci_bind_by_name( $statement, ':item_id', $item_id );
-		if ( ! oci_execute( $statement, OCI_DEFAULT ) ) {
-			$success = false;
-		}
-		oci_free_statement( $statement );
-	}
 
 	if ( $success ) {
 		oci_commit( $connection );

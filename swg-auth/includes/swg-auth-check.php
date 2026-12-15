@@ -111,16 +111,17 @@ if ( isset( $_GET['action'] ) && $_GET['action'] === 'swg-auth' ) {
     $game_bits = 0xFFFFFFFF;
     if ( ! $jtl_enabled || ! $ep3_enabled || ! $tow_enabled || ! $cu_enabled || ! $nge_enabled || ! $coa_enabled ) {
       $game_bits = 0x00000001;
-      if ( $jtl_enabled ) $game_bits |= 0x00000002;
-      if ( $ep3_enabled ) $game_bits |= 0x00000004;
-      if ( $tow_enabled ) $game_bits |= 0x00000008;
+      if ( $jtl_enabled ) $game_bits |= 0x00000010;
+      if ( $ep3_enabled ) $game_bits |= 0x00000200;
+      if ( $tow_enabled ) $game_bits |= 0x00008000;
       if ( $cu_enabled ) $game_bits |= 0x00000400;
-      if ( $nge_enabled ) $game_bits |= 0x00040000;
       if ( $coa_enabled ) $game_bits |= 0x00080000;
+      // NGE has no separate PlatformFeatureBits constant in SWG-Source.
     }
     if ( $subscription_state === 'freetrial2' ) {
-      $game_bits &= ~0x00000004;
-      $game_bits &= ~0x00000008;
+      $game_bits &= ~0x00000200;
+      $game_bits &= ~0x00008000;
+      $game_bits |= 0x00040000;
     }
 
     $account_created = strtotime( $user->user_registered );
@@ -159,8 +160,6 @@ if ( isset( $_GET['action'] ) && $_GET['action'] === 'swg-auth' ) {
     }
 
     update_user_meta( $user->ID, 'swg-auth-entitlement-total', $entitlement_total );
-    $veteran_milestones = min( 40, floor( $entitlement_total / 7776000 ) );
-    update_user_meta( $user->ID, 'swg-auth-veteran-milestones', $veteran_milestones );
 
     $feature_ids_text = get_user_meta( $user->ID, 'swg-auth-feature-ids', true );
     $account_feature_ids = new stdClass();
@@ -175,21 +174,7 @@ if ( isset( $_GET['action'] ) && $_GET['action'] === 'swg-auth' ) {
       }
     }
 
-    $claimed_events = array();
-    $veteran_claimed = get_user_meta( $user->ID, 'swg-auth-veteran-claimed', true );
-    foreach ( preg_split( '/\R/', (string) $veteran_claimed ) as $line ) {
-      $line = trim( $line );
-      if ( $line !== '' ) $claimed_events[] = $line;
-    }
-
-    $claimed_items = array();
-    $veteran_claimed_items = get_user_meta( $user->ID, 'swg-auth-veteran-claimed-items', true );
-    foreach ( preg_split( '/\R/', (string) $veteran_claimed_items ) as $line ) {
-      $line = trim( $line );
-      if ( $line !== '' ) $claimed_items[] = $line;
-    }
-
-    swg_auth_sync_native_account_tables( $station_id, $entitlement_entitled, $claimed_events, $claimed_items, $user->ID );
+    swg_auth_sync_native_account_tables( $station_id, $entitlement_entitled, array(), array(), $user->ID );
 
     $response['subscriptionBits'] = $subscription_bits;
     $response['gameBits'] = $game_bits;
@@ -201,9 +186,6 @@ if ( isset( $_GET['action'] ) && $_GET['action'] === 'swg-auth' ) {
     $response['entitlementTotalTimeSinceLastLogin'] = min( 4294967295, $entitlement_total_since_login );
     $response['entitlementEntitledTimeSinceLastLogin'] = min( 4294967295, $entitlement_entitled_since_login );
     $response['accountFeatureIds'] = $account_feature_ids;
-    $response['veteranRewardMilestones'] = $veteran_milestones;
-    $response['veteranRewardsClaimed'] = $claimed_events;
-    $response['veteranRewardsClaimedItems'] = $claimed_items;
 
     $is_admin = user_can( $user, 'administrator' );
     $admin_level = absint( get_user_meta( $user->ID, 'swg-auth-admin-level', true ) );

@@ -31,8 +31,7 @@ If you're running a Star Wars Galaxies server, now you can use WordPress to mana
 * Added OCI account tables for account settings and account feature IDs
 * Synchronized tutorial skip settings with the native ACCOUNT_INFO table
 * Synchronized entitled time with ACCOUNT_EXTRACT
-* Synchronized claimed veteran events with ACCOUNT_REWARD_EVENTS
-* Added claimed veteran reward item synchronization with ACCOUNT_REWARD_ITEMS
+* Removed synthetic veteran milestone and claim metadata; native ACCOUNT_REWARD_EVENTS and ACCOUNT_REWARD_ITEMS remain server-authoritative
 * Added native account data views for extracts, characters, slots, mappings, rewards, and feature transactions
 * Account Extract fields are populated on login from subscription, plan, status, close-date, and entitlement settings
 * Added Session API configuration fields for per-account game/subscription feature delivery
