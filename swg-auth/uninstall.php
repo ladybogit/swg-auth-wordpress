@@ -7,6 +7,7 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 
 // Delete installation settings
 delete_option( 'swg_user_defaults' );
+delete_metadata( 'user', 0, 'swg-auth-last-bits-report', '', true );
 delete_option( 'swg_buddy_award' );
 foreach (array('swg-buddy-code','swg-buddy-referrer','swg-buddy-status') as $key) {
   delete_metadata('user', 0, $key, '', true);

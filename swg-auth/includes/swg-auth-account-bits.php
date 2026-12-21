@@ -5,6 +5,17 @@ if ( ! defined( 'ABSPATH' ) ) {
 	die;
 }
 
+// LoginServer form posts use uint32, while the C++ JSON bridge sends int32.
+// Preserve the same 32 bits in both representations. Zero is not a Station ID.
+function swg_auth_station_id_from_wire( $raw ) {
+	if ( ! is_int( $raw ) && ! is_string( $raw ) ) return 0;
+	$id = filter_var( $raw, FILTER_VALIDATE_INT, array(
+		'options' => array( 'min_range' => -2147483648, 'max_range' => 4294967295 ),
+	) );
+	if ( false === $id ) return 0;
+	return $id < 0 ? $id + 4294967296 : $id;
+}
+
 /**
  * Return per-account game and subscription feature bits.
  *
@@ -37,7 +48,7 @@ function swg_auth_account_bits_listener() {
 		die;
 	}
 
-	$station_id = isset( $data['stationID'] ) ? absint( $data['stationID'] ) : 0;
+	$station_id = swg_auth_station_id_from_wire( $data['stationID'] ?? null );
 	if ( $station_id < 1 ) {
 		status_header( 400 );
 		header( 'Content-Type: application/json' );
@@ -59,8 +70,6 @@ function swg_auth_account_bits_listener() {
 		echo wp_json_encode(
 			array(
 				'message' => 'Unknown account',
-				'gameBits' => 0xFFFFFFFF,
-				'subscriptionBits' => 0xFFFFFFFF,
 			)
 		);
 		die;
@@ -136,6 +145,7 @@ function swg_auth_account_bits_listener() {
 
 	swg_auth_sync_account_features_to_oci( $user->ID, $station_id );
 	swg_auth_sync_native_account_tables( $station_id, $entitlement_entitled, array(), array(), $user->ID );
+	update_user_meta( $user->ID, 'swg-auth-last-bits-report', array( 'time' => time(), 'bits' => $game_bits ) );
 
 	header( 'Content-Type: application/json' );
 	echo wp_json_encode(

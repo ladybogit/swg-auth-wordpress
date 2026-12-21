@@ -482,7 +482,19 @@ $nge_checked = ( $expansion_nge === '' || $expansion_nge === 'on' );
 $coa_checked = ( $expansion_coa === '' || $expansion_coa === 'on' );
 ?>
 
-<span class="description">All expansions are enabled by default. Uncheck to disable access.</span>
+<p class="description">Save changes, fully exit the game and sign back in to refresh expansion access.</p>
+<?php $report = get_user_meta( $user->ID, 'swg-auth-last-bits-report', true ); ?>
+<?php if ( isset( $report['bits'], $report['time'] ) ) : ?>
+<p>Last ConnectionServer lookup
+    <code><?php echo esc_html( sprintf( '0x%08X', $report['bits'] ) ); ?></code>
+    on <?php echo esc_html( wp_date( 'Y-m-d H:i:s T', $report['time'] ) ); ?>.
+    <?php foreach ( array( 'JTL'=>16, 'RoW'=>512, 'ToOW'=>32768, 'CoA'=>524288 ) as $label=>$mask ) {
+        echo esc_html( $label . ( ($report['bits'] & $mask) ? ' on' : ' off' ) ) . ' ';
+    } ?>
+</p>
+<?php else : ?>
+<p>No successful account-bits lookup recorded since this update.</p>
+<?php endif; ?>
 
 <table class="form-table">
 

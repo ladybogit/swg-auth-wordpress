@@ -29,9 +29,7 @@ if ( isset( $_GET['action'] ) && $_GET['action'] === 'swg-auth' ) {
   $password = $data['user_password'];
   $key = $data['secretKey'];
   $ip = is_string( $data['ip'] ?? null ) ? $data['ip'] : '';
-  $station_id = (int) filter_var( $data['stationID'] ?? 0, FILTER_VALIDATE_INT, array(
-    'options' => array( 'min_range' => 1, 'max_range' => 4294967295 ),
-  ) );
+  $station_id = swg_auth_station_id_from_wire( $data['stationID'] ?? null );
   // Check the secret key
   $configured_key = get_option( 'swg-auth-loginserver-key', '' );
   if ( $configured_key === '' || $key === '' || ! hash_equals( (string) $configured_key, $key ) ) {

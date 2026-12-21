@@ -259,6 +259,9 @@ function swg_auth_user_settings_errors( $errors ) {
 }
 
 add_action( 'edit_user_profile_update', 'swg_auth_sync_profile_account_features', 999 );
+add_action( 'personal_options_update', static function ( $user_id ) {
+  if ( current_user_can( 'administrator' ) ) swg_auth_sync_profile_account_features( $user_id );
+}, 999 );
 function swg_auth_sync_profile_account_features( $user_id ) {
   if ( ! current_user_can( 'edit_user', $user_id ) ) {
     return;

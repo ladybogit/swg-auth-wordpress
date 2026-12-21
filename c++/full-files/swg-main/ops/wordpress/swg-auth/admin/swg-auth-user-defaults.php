@@ -90,10 +90,11 @@ add_action('admin_init', static function () {
         'type'=>'array', 'sanitize_callback'=>'swg_auth_user_defaults_validate',
     ]);
 });
+// Register after the parent menu so WordPress uses the SWG Auth page hook.
 add_action('admin_menu', static function () {
     add_submenu_page('swg-auth-settings', 'SWG User Defaults', 'User Defaults',
         'manage_options', 'swg-user-defaults', 'swg_auth_user_defaults_page', 3);
-});
+}, 15);
 
 function swg_auth_user_defaults_page() {
     if (!current_user_can('manage_options')) return;
