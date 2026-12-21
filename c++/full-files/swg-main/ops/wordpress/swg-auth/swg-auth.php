@@ -59,6 +59,8 @@ function swg_auth_get_theme_font() {
 }
 
 // Include some includes
+require_once __DIR__ . '/includes/swg-auth-veteran-time.php';
+require_once __DIR__ . '/includes/swg-auth-email.php';
 require_once __DIR__ . '/admin/swg-auth-user-defaults.php';
 require_once __DIR__ . '/includes/swg-auth-referrals.php';
 include( plugin_dir_path( __FILE__ ) . 'includes/swg-auth-oci.php' );

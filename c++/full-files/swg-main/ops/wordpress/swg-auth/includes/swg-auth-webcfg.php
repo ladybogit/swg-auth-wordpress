@@ -283,7 +283,7 @@ startY=<?php echo get_option( 'swg-auth-startY', '10.0' ) . PHP_EOL; ?>
 startZ=<?php echo get_option( 'swg-auth-startZ', '2578.0' ) . PHP_EOL; ?>
 suiListLimit=<?php echo get_option( 'swg-auth-suiListLimit', '50' ) . PHP_EOL; ?>
 useTemplates=<?php echo get_option( 'swg-auth-useTemplates', 'on' ) === 'on' ? 'true' : 'false'; echo PHP_EOL; ?>
-veteranDebugEnableOverrideAccountAge=<?php echo get_option( 'swg-auth-veteranDebugEnableOverrideAccountAge', '9999' ) . PHP_EOL; ?>
+veteranDebugEnableOverrideAccountAge=<?php echo in_array( get_option( 'swg-auth-veteranDebugEnableOverrideAccountAge', '0' ), array('true','on','1',1,true), true ) ? 'true' : 'false'; echo PHP_EOL; ?>
 veteranDebugTriggerAll=<?php echo get_option( 'swg-auth-veteranDebugTriggerAll', '' ) === 'on' ? 'true' : 'false'; echo PHP_EOL; ?>
 
 [LoginPing]

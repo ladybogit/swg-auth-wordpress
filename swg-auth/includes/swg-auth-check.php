@@ -76,18 +76,19 @@ if ( isset( $_GET['action'] ) && $_GET['action'] === 'swg-auth' ) {
   // read these fields and propagate them into the Connection/Game servers.
   if ( 'success' === $response['message'] ) {
     swg_buddy_credit($user->ID);
+    $entitlement_entitled = swg_auth_refresh_veteran_time( $user );
     if ( $station_id > 0 ) {
       update_user_meta( $user->ID, 'swg-auth-station-id', $station_id );
       swg_auth_sync_account_features_to_oci( $user->ID, $station_id );
     }
 
-    $jtl_setting = get_user_meta( $user->ID, 'swg-auth-expansion-jtl', true );
-    $ep3_setting = get_user_meta( $user->ID, 'swg-auth-expansion-ep3', true );
-    $tow_setting = get_user_meta( $user->ID, 'swg-auth-expansion-tow', true );
-    $cu_setting = get_user_meta( $user->ID, 'swg-auth-expansion-cu', true );
-    $nge_setting = get_user_meta( $user->ID, 'swg-auth-expansion-nge', true );
-    $coa_setting = get_user_meta( $user->ID, 'swg-auth-expansion-coa', true );
-    $subscription_state = get_user_meta( $user->ID, 'swg-auth-subscription-state', true );
+    $jtl_setting = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-jtl' );
+    $ep3_setting = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-ep3' );
+    $tow_setting = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-tow' );
+    $cu_setting = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-cu' );
+    $nge_setting = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-nge' );
+    $coa_setting = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-coa' );
+    $subscription_state = swg_auth_game_setting( $user->ID, 'swg-auth-subscription-state' );
     $skip_tutorial = get_user_meta( $user->ID, 'swg-auth-skip-tutorial', true );
     $track = absint( get_user_meta( $user->ID, 'swg-auth-track', true ) );
     $buddy_points = intval( get_user_meta( $user->ID, 'swg-auth-buddy-points', true ) );
@@ -130,42 +131,9 @@ if ( isset( $_GET['action'] ) && $_GET['action'] === 'swg-auth' ) {
       $game_bits |= 0x00040000;
     }
 
-    $account_created = strtotime( $user->user_registered );
-    $account_age_seconds = max( 0, time() - $account_created );
-    $entitlement_override = absint( get_user_meta( $user->ID, 'swg-auth-entitlement-override', true ) );
-    $entitlement_total = min( 4294967295, $account_age_seconds + $entitlement_override );
-
-    $entitlement_entitled = 0;
+    $entitlement_total = $entitlement_entitled;
     $entitlement_total_since_login = absint( get_user_meta( $user->ID, 'swg-auth-entitlement-total-since-login', true ) );
     $entitlement_entitled_since_login = absint( get_user_meta( $user->ID, 'swg-auth-entitlement-entitled-since-login', true ) );
-
-    if ( extension_loaded( 'oci8' ) && $station_id > 0 ) {
-      $connection = swg_auth_oci_connect();
-      if ( $connection ) {
-        $statement = oci_parse( $connection, 'SELECT TOTAL_ENTITLED_TIME FROM ACCOUNT_EXTRACT WHERE USER_ID = :station_id' );
-        if ( $statement && oci_bind_by_name( $statement, ':station_id', $station_id ) ) {
-          if ( oci_execute( $statement ) ) {
-            $row = oci_fetch_array( $statement, OCI_ASSOC + OCI_RETURN_NULLS );
-            if ( $row && is_numeric( $row['TOTAL_ENTITLED_TIME'] ) ) {
-              $entitlement_entitled = min( 4294967295, absint( $row['TOTAL_ENTITLED_TIME'] ) );
-            }
-          }
-        }
-        if ( $statement ) oci_free_statement( $statement );
-        oci_close( $connection );
-      }
-    }
-
-    $entitled_meta = absint( get_user_meta( $user->ID, 'swg-auth-entitlement-entitled', true ) );
-    if ( $entitlement_entitled === 0 && $entitled_meta > 0 ) {
-      $entitlement_entitled = min( 4294967295, $entitled_meta );
-    }
-    if ( $entitlement_entitled === 0 ) {
-      $entitlement_entitled = 2592000; // 30 days of entitled time for a first login.
-      update_user_meta( $user->ID, 'swg-auth-entitlement-entitled', $entitlement_entitled );
-    }
-
-    update_user_meta( $user->ID, 'swg-auth-entitlement-total', $entitlement_total );
 
     $feature_ids_text = get_user_meta( $user->ID, 'swg-auth-feature-ids', true );
     $account_feature_ids = new stdClass();
@@ -190,7 +158,7 @@ if ( isset( $_GET['action'] ) && $_GET['action'] === 'swg-auth' ) {
     $response['track'] = min( 4294967295, $track );
     $response['buddyPoints'] = min( 2147483647, max( -2147483648, $buddy_points ) );
     $response['entitlementTotalTime'] = $entitlement_total;
-    $response['entitlementEntitledTime'] = $entitlement_entitled;
+    $response['entitlementEntitledTime'] = swg_auth_veteran_days( $entitlement_entitled );
     $response['entitlementTotalTimeSinceLastLogin'] = min( 4294967295, $entitlement_total_since_login );
     $response['entitlementEntitledTimeSinceLastLogin'] = min( 4294967295, $entitlement_entitled_since_login );
     $response['accountFeatureIds'] = $account_feature_ids;

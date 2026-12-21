@@ -351,6 +351,13 @@ void ClientConnection::handleClientIdMessage(const ClientIdMsg& msg)
 
 			const char * accountBitsURL = ConfigConnectionServer::getAccountBitsURL();
 			const char * accountBitsSecretKey = ConfigConnectionServer::getAccountBitsSecretKey();
+			// A configured WordPress bridge must confirm access before granting expansions.
+			// An unavailable or incomplete bridge can only grant base game + Free Trial.
+			if ((accountBitsURL && *accountBitsURL) || (accountBitsSecretKey && *accountBitsSecretKey))
+			{
+				gameFeatures = 0x00000001u;
+				subscriptionFeatures = 0x00000002u;
+			}
 			if (accountBitsURL && *accountBitsURL && accountBitsSecretKey && *accountBitsSecretKey)
 			{
 				StellaBellum::webAPI api(accountBitsURL);
@@ -368,10 +375,11 @@ void ClientConnection::handleClientIdMessage(const ClientIdMsg& msg)
 					entitlementEntitledTimeSinceLogin = api.getNullableValue<unsigned int>("entitlementEntitledTimeSinceLastLogin");
 					buddyPoints = api.getNullableValue<int>("buddyPoints");
 
-					if (gameFeatures == 0)
-						gameFeatures = ConfigConnectionServer::getDefaultGameFeatures();
-					if (subscriptionFeatures == 0)
-						subscriptionFeatures = ConfigConnectionServer::getDefaultSubscriptionFeatures();
+					if (gameFeatures == 0 || subscriptionFeatures == 0)
+					{
+						gameFeatures = 0x00000001u;
+						subscriptionFeatures = 0x00000002u;
+					}
 				}
 			}
 

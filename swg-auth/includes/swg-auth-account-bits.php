@@ -76,13 +76,13 @@ function swg_auth_account_bits_listener() {
 	}
 
 	$user = $users[0];
-	$jtl = get_user_meta( $user->ID, 'swg-auth-expansion-jtl', true );
-	$ep3 = get_user_meta( $user->ID, 'swg-auth-expansion-ep3', true );
-	$tow = get_user_meta( $user->ID, 'swg-auth-expansion-tow', true );
-	$cu = get_user_meta( $user->ID, 'swg-auth-expansion-cu', true );
-	$nge = get_user_meta( $user->ID, 'swg-auth-expansion-nge', true );
-	$coa = get_user_meta( $user->ID, 'swg-auth-expansion-coa', true );
-	$subscription_state = get_user_meta( $user->ID, 'swg-auth-subscription-state', true );
+	$jtl = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-jtl' );
+	$ep3 = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-ep3' );
+	$tow = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-tow' );
+	$cu = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-cu' );
+	$nge = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-nge' );
+	$coa = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-coa' );
+	$subscription_state = swg_auth_game_setting( $user->ID, 'swg-auth-subscription-state' );
 
 	$jtl_enabled = $jtl === '' || $jtl === 'on';
 	$ep3_enabled = $ep3 === '' || $ep3 === 'on';
@@ -114,38 +114,16 @@ function swg_auth_account_bits_listener() {
 		$game_bits |= 0x00040000;
 	}
 
-	$entitlement_entitled = absint( get_user_meta( $user->ID, 'swg-auth-entitlement-entitled', true ) );
-	if ( $entitlement_entitled === 0 && extension_loaded( 'oci8' ) ) {
-		$connection = swg_auth_oci_connect();
-		if ( $connection ) {
-			$statement = oci_parse( $connection, 'SELECT TOTAL_ENTITLED_TIME FROM ACCOUNT_EXTRACT WHERE USER_ID = :station_id' );
-			if ( $statement && oci_bind_by_name( $statement, ':station_id', $station_id ) ) {
-				if ( oci_execute( $statement ) ) {
-					$row = oci_fetch_array( $statement, OCI_ASSOC + OCI_RETURN_NULLS );
-					if ( $row && is_numeric( $row['TOTAL_ENTITLED_TIME'] ) ) {
-						$entitlement_entitled = min( 4294967295, absint( $row['TOTAL_ENTITLED_TIME'] ) );
-					}
-				}
-				oci_free_statement( $statement );
-			}
-			oci_close( $connection );
-		}
-	}
-	if ( $entitlement_entitled === 0 ) {
-		$entitlement_entitled = 2592000;
-		update_user_meta( $user->ID, 'swg-auth-entitlement-entitled', $entitlement_entitled );
-	}
-
-	$account_created = strtotime( $user->user_registered );
-	$entitlement_override = absint( get_user_meta( $user->ID, 'swg-auth-entitlement-override', true ) );
-	$entitlement_total = min( 4294967295, max( 0, time() - $account_created ) + $entitlement_override );
-	update_user_meta( $user->ID, 'swg-auth-entitlement-total', $entitlement_total );
+	$entitlement_entitled = swg_auth_refresh_veteran_time( $user );
+	$entitlement_total = $entitlement_entitled;
 	$entitlement_total_since_login = absint( get_user_meta( $user->ID, 'swg-auth-entitlement-total-since-login', true ) );
 	$entitlement_entitled_since_login = absint( get_user_meta( $user->ID, 'swg-auth-entitlement-entitled-since-login', true ) );
 
 	swg_auth_sync_account_features_to_oci( $user->ID, $station_id );
 	swg_auth_sync_native_account_tables( $station_id, $entitlement_entitled, array(), array(), $user->ID );
-	update_user_meta( $user->ID, 'swg-auth-last-bits-report', array( 'time' => time(), 'bits' => $game_bits ) );
+	update_user_meta( $user->ID, 'swg-auth-last-bits-report', array(
+		'time' => time(), 'bits' => $game_bits, 'veteran_days' => swg_auth_veteran_days($entitlement_entitled),
+	) );
 
 	header( 'Content-Type: application/json' );
 	echo wp_json_encode(
@@ -154,7 +132,7 @@ function swg_auth_account_bits_listener() {
 			'gameBits' => $game_bits,
 			'subscriptionBits' => $subscription_bits,
 			'entitlementTotalTime' => min( 4294967295, $entitlement_total ),
-			'entitlementEntitledTime' => min( 4294967295, $entitlement_entitled ),
+			'entitlementEntitledTime' => swg_auth_veteran_days( $entitlement_entitled ),
 			'entitlementTotalTimeSinceLastLogin' => min( 4294967295, $entitlement_total_since_login ),
 			'entitlementEntitledTimeSinceLastLogin' => min( 4294967295, $entitlement_entitled_since_login ),
 			'buddyPoints' => min( 2147483647, max( -2147483648, intval( get_user_meta( $user->ID, 'swg-auth-buddy-points', true ) ) ) ),

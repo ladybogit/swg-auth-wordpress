@@ -242,17 +242,12 @@ if ( $extract_status_desc === '' ) {
 }
 
 // Entitlement times - Calculate automatically from account age
-$account_created = strtotime( $user->user_registered );
-$current_time = time();
-$account_age_seconds = $current_time - $account_created;
-$account_age_days = round( $account_age_seconds / 86400 );
-
-$entitlement_override = get_user_meta( $user->ID, 'swg-auth-entitlement-override', true );
-$entitlement_override = $entitlement_override === '' ? 0 : absint( $entitlement_override );
-$entitlement_total = get_user_meta( $user->ID, 'swg-auth-entitlement-total', true );
-
-$calculated_entitlement = $account_age_seconds + ( $entitlement_override ? intval( $entitlement_override ) : 0 );
-$entitlement_entitled = get_user_meta( $user->ID, 'swg-auth-entitlement-entitled', true );
+$account_created = strtotime( $user->user_registered . ' UTC' );
+$account_age_seconds = $account_created === false ? 0 : max(0, time() - $account_created);
+$account_age_days = swg_auth_veteran_days($account_age_seconds);
+$entitlement_override = max(0, (int)get_user_meta($user->ID, 'swg-auth-entitlement-override', true));
+$calculated_entitlement = swg_auth_veteran_seconds($user);
+$entitlement_total = $calculated_entitlement;
 $entitlement_total_since_login = get_user_meta( $user->ID, 'swg-auth-entitlement-total-since-login', true );
 $entitlement_entitled_since_login = get_user_meta( $user->ID, 'swg-auth-entitlement-entitled-since-login', true );
 
@@ -276,6 +271,7 @@ $feature_ids = get_user_meta( $user->ID, 'swg-auth-feature-ids', true );
       <label for="swg-auth-subscription-state">Subscription State</label>
     </th>
     <td>
+      <p><?php echo swg_auth_email_verified($user->ID) ? 'Email verified' : 'Email unverified. Free Trial and base game only until verified.'; ?></p>
       <select name="swg-auth-subscription-state">
         <option value="base" <?php echo ( $subscription_state === '' || $subscription_state === 'base' ) ? 'selected' : ''; ?>>Base (Paid Subscription)</option>
         <option value="freetrial" <?php echo ( $subscription_state === 'freetrial' ) ? 'selected' : ''; ?>>Free Trial (14-day)</option>
@@ -374,7 +370,7 @@ $feature_ids = get_user_meta( $user->ID, 'swg-auth-feature-ids', true );
       <strong>Created:</strong> <?php echo date('Y-m-d H:i:s', $account_created); ?><br>
       <strong>Account Age:</strong> <?php echo $account_age_days; ?> days (<?php echo number_format($account_age_seconds); ?> seconds)<br>
       <strong>Override Value:</strong> <span id="override-display"><?php echo number_format($entitlement_override ? intval($entitlement_override) : 0); ?></span> seconds<br>
-      <strong style="color: green;">Total Entitlement:</strong> <span id="calculated-display" style="color: green; font-weight: bold;"><?php echo number_format($calculated_entitlement); ?></span> seconds (<span id="days-display"><?php echo round($calculated_entitlement/86400); ?></span> days)<br>
+      <strong style="color: green;">Total Entitlement:</strong> <span id="calculated-display" style="color: green; font-weight: bold;"><?php echo number_format($calculated_entitlement); ?></span> seconds (<span id="days-display"><?php echo swg_auth_veteran_days($calculated_entitlement); ?></span> days)<br>
     </td>
   </tr>
 
@@ -399,7 +395,7 @@ $feature_ids = get_user_meta( $user->ID, 'swg-auth-feature-ids', true );
     overrideInput.addEventListener('input', function() {
       const override = parseInt(this.value) || 0;
       const total = accountAge + override;
-      const days = Math.round(total / 86400);
+      const days = Math.floor(total / 86400);
       overrideDisplay.textContent = override.toLocaleString();
       calculatedDisplay.textContent = total.toLocaleString();
       daysDisplay.textContent = days;
@@ -419,11 +415,11 @@ $feature_ids = get_user_meta( $user->ID, 'swg-auth-feature-ids', true );
 
   <tr>
     <th>
-      <label for="swg-auth-entitlement-entitled">Entitled Time</label>
+      Veteran reward age
     </th>
     <td>
-      <input type="number" name="swg-auth-entitlement-entitled" min="0" value="<?php echo ( $entitlement_entitled === '' ) ? '0' : esc_attr( $entitlement_entitled ); ?>">
-      <span class="description">Entitled play time in seconds. New accounts are initialized to 2,592,000 seconds (30 days) on first login.</span>
+      <strong><?php echo swg_auth_veteran_days($calculated_entitlement); ?> completed days</strong>
+      <p class="description">Recalculated at login from registration time plus extra seconds. The first veteran milestone is 90 days. Server buddy point bonuses and debug settings can change eligibility.</p>
     </td>
   </tr>
 
@@ -488,6 +484,7 @@ $coa_checked = ( $expansion_coa === '' || $expansion_coa === 'on' );
 <p>Last ConnectionServer lookup
     <code><?php echo esc_html( sprintf( '0x%08X', $report['bits'] ) ); ?></code>
     on <?php echo esc_html( wp_date( 'Y-m-d H:i:s T', $report['time'] ) ); ?>.
+    <?php if (isset($report['veteran_days'])) echo 'Veteran days sent: '.(int)$report['veteran_days'].'. '; ?>
     <?php foreach ( array( 'JTL'=>16, 'RoW'=>512, 'ToOW'=>32768, 'CoA'=>524288 ) as $label=>$mask ) {
         echo esc_html( $label . ( ($report['bits'] & $mask) ? ' on' : ' off' ) ) . ' ';
     } ?>

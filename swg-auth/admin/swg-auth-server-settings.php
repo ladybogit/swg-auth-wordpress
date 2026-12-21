@@ -5772,7 +5772,7 @@ function swg_auth_server_settings() {
       'description' => 'veteranDebugEnableOverrideAccountAge',
       'sanitize_callback' => '', // TODO: A callback function that sanitizes the option's value.
       'show_in_rest' => false,
-      'default' => '9999'
+      'default' => '0'
     )
   );
 

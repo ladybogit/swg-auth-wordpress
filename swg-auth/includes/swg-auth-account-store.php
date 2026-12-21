@@ -126,13 +126,13 @@ function swg_auth_sync_account_features_to_oci( $user_id, $station_id ) {
 		return false;
 	}
 
-	$subscription_state = sanitize_text_field( get_user_meta( $user_id, 'swg-auth-subscription-state', true ) );
+	$subscription_state = sanitize_text_field( swg_auth_game_setting( $user_id, 'swg-auth-subscription-state' ) );
 	if ( ! in_array( $subscription_state, array( 'base', 'freetrial', 'freetrial2' ), true ) ) {
 		$subscription_state = 'base';
 	}
 
 	$meta_flag = static function ( $key ) use ( $user_id ) {
-		$value = get_user_meta( $user_id, $key, true );
+		$value = swg_auth_game_setting( $user_id, $key );
 		return ( $value === '' || $value === 'on' ) ? 1 : 0;
 	};
 
@@ -312,7 +312,7 @@ function swg_auth_sync_native_account_tables( $station_id, $entitlement_entitled
 	$account_extract_close_date = '';
 
 	if ( $user_id > 0 ) {
-		$subscription_state = sanitize_text_field( get_user_meta( $user_id, 'swg-auth-subscription-state', true ) );
+		$subscription_state = sanitize_text_field( swg_auth_game_setting( $user_id, 'swg-auth-subscription-state' ) );
 		if ( $subscription_state === 'freetrial' ) {
 			$account_extract_subscription_id = 2;
 			$account_extract_plan_id = 2;
@@ -325,13 +325,13 @@ function swg_auth_sync_native_account_tables( $station_id, $entitlement_entitled
 
 		$subscription_id_override = get_user_meta( $user_id, 'swg-auth-account-extract-subscription-id', true );
 		$plan_id_override = get_user_meta( $user_id, 'swg-auth-account-extract-plan-id', true );
-		if ( $subscription_id_override !== '' ) $account_extract_subscription_id = absint( $subscription_id_override );
-		if ( $plan_id_override !== '' ) $account_extract_plan_id = absint( $plan_id_override );
+		if ( swg_auth_email_verified( $user_id ) && $subscription_id_override !== '' ) $account_extract_subscription_id = absint( $subscription_id_override );
+		if ( swg_auth_email_verified( $user_id ) && $plan_id_override !== '' ) $account_extract_plan_id = absint( $plan_id_override );
 		$plan_desc_override = sanitize_text_field( get_user_meta( $user_id, 'swg-auth-account-extract-plan-desc', true ) );
 		$status_override = get_user_meta( $user_id, 'swg-auth-account-extract-status', true );
 		$status_desc_override = sanitize_text_field( get_user_meta( $user_id, 'swg-auth-account-extract-status-desc', true ) );
 		$close_date_override = sanitize_text_field( get_user_meta( $user_id, 'swg-auth-account-extract-close-date', true ) );
-		if ( $plan_desc_override !== '' ) $account_extract_plan_desc = $plan_desc_override;
+		if ( swg_auth_email_verified( $user_id ) && $plan_desc_override !== '' ) $account_extract_plan_desc = $plan_desc_override;
 		if ( $status_override !== '' ) $account_extract_status = absint( $status_override );
 		if ( $status_desc_override !== '' ) $account_extract_status_desc = $status_desc_override;
 		if ( $close_date_override !== '' && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $close_date_override ) ) {

@@ -117,6 +117,7 @@ function swg_auth_user_defaults_page() {
     <?php endforeach; ?>
     </div>
     <h2>Account settings</h2>
+    <p>Until players verify their email on My Profile, they receive Free Trial and base game access only. Verification restores the subscription and expansion flags saved for that player.</p>
     <table class="form-table" role="presentation">
     <tr><th><label for="swg-plan">Subscription</label></th><td>
     <select id="swg-plan" name="swg_user_defaults[subscription-state]">

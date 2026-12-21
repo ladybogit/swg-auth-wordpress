@@ -1,5 +1,11 @@
 # SWG Authentication for WordPress v1.0.0
 
+### Email verification
+
+Set up WordPress mail delivery before rollout. All accounts without a verified email receive Free Trial (subscription 2) and base game only (game bits 1) through the WordPress bridge. This includes existing users. Verification leaves the assigned plan and expansion flags intact. New accounts and email changes trigger a message. Existing players can request one at `/user/`. Codes expire after 30 minutes or five failed attempts. Sign back into the game after verification. WordPress login and roles are unaffected.
+
+Use the configured ConnectionServer account-bits bridge. Rebuild and deploy ConnectionServer with the updated `ClientConnection.cpp` in `c++/full-files` for the Free Trial fallback during bridge outages. Hosts without the bridge or using a separate session provider do not receive this policy from WordPress.
+
 ### Refer a friend
 
 Signed-in players can copy an invitation link or code from **My profile** at `/user/`. The link fills the optional **Who referred you?** field on WordPress registration. Enable public registration to accept invites. Under **SWG Auth → User Defaults**, set **Points per referral** (initially 1). Zero closes new invitations. Pending referrals keep their original award. The inviting player earns points once when the friend first authenticates through the SWG game login. The balance is sent with the inviter's next game login. Inspect the friend's referral status under **Users → Edit User → Buddy Points**.
@@ -121,7 +127,7 @@ Use separate credentials for the support relay and monitor. Live message deliver
 - **SWG-Source Integration:** The response preserves the protocol's `message` field and adds data for a matching SWG-Source external-auth server patch.
 - **Account Extract:** Veteran entitled time is synchronized to and read from `ACCOUNT_EXTRACT.TOTAL_ENTITLED_TIME` when the Oracle connection and Station ID are available.
 - **Account Extract Login Fill:** Login/profile saves populate `SUBSCRIPTION_ID`, `PLAN_ID`, `PLAN_DESC`, `STATUS`, `STATUS_DESC`, `CLOSE_DATE`, and `TOTAL_ENTITLED_TIME`.
-- **Thirty-Day Entitlement:** New accounts receive 2,592,000 entitled seconds (30 days) when `TOTAL_ENTITLED_TIME` is zero on first login.
+- **Veteran rewards** use completed days since WordPress registration plus the configured extra account age. Login refreshes the WordPress and Oracle snapshots in seconds and sends completed days in `entitlementEntitledTime`. Legacy first-login grants and manually stored entitled time are replaced on login. Use the extra age override for intentional credits. The first milestone is 90 days before server bonuses.
 - **Session API:** Added Session API server, session type, Session Login, consumption, logout, play-time, and update interval configuration.
 - **Account-Bits Bridge:** Added a signed HTTP account-bits endpoint and C++ ConnectionServer bridge for per-account expansion/game/subscription bits.
 - **Veteran Reward Authority:** Veteran events and claimed items are read from the native SWG-Source login tables; WordPress no longer writes synthetic milestone or claim records.

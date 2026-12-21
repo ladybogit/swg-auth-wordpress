@@ -179,33 +179,8 @@ function swg_auth_entitlement_override_update( $user_id ) {
   // Save the override
   update_user_meta( $user_id, 'swg-auth-entitlement-override', $time );
   
-  // Recalculate total entitlement
-  $user = get_userdata( $user_id );
-  $account_created = strtotime( $user->user_registered );
-  $current_time = time();
-  $account_age_seconds = $current_time - $account_created;
-  $total_entitlement = $account_age_seconds + $time;
-  // Update the calculated values
-  update_user_meta( $user_id, 'swg-auth-entitlement-total', $total_entitlement );
-  
+  swg_auth_refresh_veteran_time( get_userdata( $user_id ) );
   return true;
-}
-
-// Removed swg_auth_entitlement_total_update - it was overwriting the auto-calculated value
-
-add_action( 'edit_user_profile_update', 'swg_auth_entitlement_entitled_update' );
-function swg_auth_entitlement_entitled_update( $user_id ) {
-  if ( ! current_user_can( 'edit_user', $user_id ) ) {
-    return false;
-  }
-  $time = intval( $_POST['swg-auth-entitlement-entitled'] );
-  if ( $time < 0 ) {
-    $time = 0;
-  }
-  if ( $time > 4294967295 ) {
-    $time = 4294967295;
-  }
-  return update_user_meta( $user_id, 'swg-auth-entitlement-entitled', $time );
 }
 
 add_action( 'edit_user_profile_update', 'swg_auth_entitlement_total_since_login_update' );
@@ -269,8 +244,8 @@ function swg_auth_sync_profile_account_features( $user_id ) {
 
   $station_id = absint( get_user_meta( $user_id, 'swg-auth-station-id', true ) );
   if ( $station_id > 0 ) {
+    $entitled = swg_auth_refresh_veteran_time( get_userdata( $user_id ) );
     swg_auth_sync_account_features_to_oci( $user_id, $station_id );
-    $entitled = absint( get_user_meta( $user_id, 'swg-auth-entitlement-entitled', true ) );
     swg_auth_sync_native_account_tables( $station_id, $entitled, array(), array(), $user_id );
   }
 }
@@ -364,8 +339,8 @@ function swg_auth_handle_manage_user_ban_action() {
 
 	$station_id = absint( get_user_meta( $user_id, 'swg-auth-station-id', true ) );
 	if ( $station_id > 0 ) {
+		$entitled = swg_auth_refresh_veteran_time( get_userdata( $user_id ) );
 		swg_auth_sync_account_features_to_oci( $user_id, $station_id );
-		$entitled = absint( get_user_meta( $user_id, 'swg-auth-entitlement-entitled', true ) );
 		swg_auth_sync_native_account_tables( $station_id, $entitled, array(), array(), $user_id );
 	}
 
