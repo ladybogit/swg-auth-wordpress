@@ -1,4 +1,20 @@
 /* Reset theme form decorations only inside the resource browser. */
+body.swg-profile {
+  margin:0; min-height:100vh; box-sizing:border-box; padding:clamp(16px,8vh,96px) 14px;
+  background:radial-gradient(ellipse at top,#17383e,#06151b 70%);
+}
+.swg-profile .swg-crate {max-width:520px; margin:0 auto; overflow-wrap:anywhere;}
+.swg-profile .crate-bar,.swg-profile dd {margin:0;}
+.swg-profile dt {flex:0 0 32%; color:var(--ice);}
+.swg-profile dd {min-width:0;}
+.swg-profile .swg-crate label {display:block; margin:14px 0; color:var(--ice);}
+.swg-profile input[type=text] {
+  box-sizing:border-box; display:block; width:100%; margin-top:5px; padding:10px;
+  font:16px Arial,sans-serif; border:1px solid var(--rim); border-radius:3px;
+  background:#091f25; color:#eef9f8;
+}
+.swg-profile :focus-visible {outline:2px solid #a6fffa; outline-offset:2px;}
+.swg-profile .swg-crate [role=alert] {color:#ffb9af;}
 .swg-crate :where(button, select, label, input[type=radio], form, table, td, tr, tbody) {
   all: revert;
   box-sizing: border-box;

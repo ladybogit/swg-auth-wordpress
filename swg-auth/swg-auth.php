@@ -3,7 +3,7 @@
   * Plugin Name: SWG Auth
   * Plugin URI: https://tekaohswg.github.io/swg-auth-wordpress.html
   * Description: Star Wars Galaxies Authentication for WordPress
-  * Version: 0.18
+  * Version: 1.0.0
   * Author: Tekaoh
   * Author URI: https://tekaohswg.github.io
   * Requires at least: 5.0
@@ -82,8 +82,10 @@ include( plugin_dir_path( __FILE__ ) . 'admin/swg-auth-server-settings.php' );
 include( plugin_dir_path( __FILE__ ) . 'admin/swg-auth-user-settings.php' );
 
 // Run Public Stuff
+require_once plugin_dir_path( __FILE__ ) . 'includes/swg-auth-login.php';
 include( plugin_dir_path( __FILE__ ) . 'public/swg-auth-virtual-page.php' );
 include( plugin_dir_path( __FILE__ ) . 'public/swg-auth-resources.php' );
+require_once plugin_dir_path( __FILE__ ) . 'public/swg-auth-profile.php';
 include( plugin_dir_path( __FILE__ ) . 'public/swg-auth-metrics-widget.php' );
 
 // Prevent null post errors when checking virtual page URLs in menus
@@ -219,7 +221,7 @@ function swg_auth_enqueue_public_styles() {
       'swg-auth-public', 
       plugin_dir_url( __FILE__ ) . 'public/css/swg-auth-public.css',
       array(),
-      '0.18'
+      '1.0.0'
     );
   }
 }

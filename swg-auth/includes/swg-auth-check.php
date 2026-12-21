@@ -11,29 +11,27 @@ if ( isset( $_GET['action'] ) && $_GET['action'] === 'swg-auth' ) {
   // What type of auth are we using?
   $auth_type = get_option( 'swg-auth-auth-type', 'WebAPI' );
 
-  // Parse for the data we need
-  if ( $auth_type === 'WebAPI' ) {
-    $username = isset( $_POST['user_name'] ) ? sanitize_text_field( wp_unslash( $_POST['user_name'] ) ) : '';
-    $password = isset( $_POST['user_password'] ) ? (string) wp_unslash( $_POST['user_password'] ) : '';
-    $station_id = isset( $_POST['stationID'] ) ? absint( wp_unslash( $_POST['stationID'] ) ) : 0;
-    $ip = isset( $_POST['ip'] ) ? sanitize_text_field( wp_unslash( $_POST['ip'] ) ) : '';
-    $key = isset( $_POST['secretKey'] ) ? (string) wp_unslash( $_POST['secretKey'] ) : '';
-  } elseif ( $auth_type === 'JsonWebAPI' ) {
+  nocache_headers();
+  if ( 'POST' !== $_SERVER['REQUEST_METHOD'] ) {
+    wp_send_json( array( 'message' => 'POST required' ), 405 );
+  }
+  if ( 'WebAPI' === $auth_type ) {
+    $data = wp_unslash( $_POST );
+  } elseif ( 'JsonWebAPI' === $auth_type ) {
     $data = json_decode( file_get_contents( 'php://input' ), true );
-    $data = is_array( $data ) ? $data : array();
-    $username = isset( $data['user_name'] ) ? sanitize_text_field( $data['user_name'] ) : '';
-    $password = isset( $data['user_password'] ) ? (string) $data['user_password'] : '';
-    $station_id = isset( $data['stationID'] ) ? absint( $data['stationID'] ) : 0;
-    $ip = isset( $data['ip'] ) ? sanitize_text_field( $data['ip'] ) : '';
-    $key = isset( $data['secretKey'] ) ? (string) $data['secretKey'] : '';
   }
-
-  // Do we have everything we need continue?
-  if ( $username === '' || $password === '' ) {
-    // If not, abort the auth check and return to WordPress
-    return;
+  if ( ! isset( $data ) || ! is_array( $data ) || ! is_string( $data['user_name'] ?? null )
+      || ! is_string( $data['user_password'] ?? null ) || ! is_string( $data['secretKey'] ?? null )
+      || '' === $data['user_name'] || '' === $data['user_password'] ) {
+    wp_send_json( array( 'message' => 'Invalid authentication request' ), 400 );
   }
-
+  $username = $data['user_name'];
+  $password = $data['user_password'];
+  $key = $data['secretKey'];
+  $ip = is_string( $data['ip'] ?? null ) ? $data['ip'] : '';
+  $station_id = (int) filter_var( $data['stationID'] ?? 0, FILTER_VALIDATE_INT, array(
+    'options' => array( 'min_range' => 1, 'max_range' => 4294967295 ),
+  ) );
   // Check the secret key
   $configured_key = get_option( 'swg-auth-loginserver-key', '' );
   if ( $configured_key === '' || $key === '' || ! hash_equals( (string) $configured_key, $key ) ) {
@@ -44,12 +42,19 @@ if ( isset( $_GET['action'] ) && $_GET['action'] === 'swg-auth' ) {
     die;
   }
 
-  // Ask WordPress to authenticate the username and userpassword
+  // Only the authenticated LoginServer can supply a player address.
+  $source = filter_var( $ip, FILTER_VALIDATE_IP ) ? $ip : strtolower( $username );
+  $attempt_key = swg_auth_attempt_key( 'game', $source );
+  if ( get_transient( $attempt_key ) >= 10 ) {
+    wp_send_json( array( 'message' => swg_auth_wait_error()->get_error_message() ) );
+  }
+  // Keep game authentication username-only and independent of browser cookies.
   $user = wp_authenticate_username_password( null, $username, $password );
 
   // Check if the authentication request returned an error
-  if ( is_wp_error( $user ) ) {
-    $response['message'] = 'Match your user or password douse not. says Yoda';
+  if ( ! ( $user instanceof WP_User ) || 0 !== strcasecmp( $username, $user->user_login ) ) {
+    swg_auth_record_attempt( $attempt_key );
+    $response['message'] = 'Incorrect username or password';
 
   // WordPress Administrators are always let in
   } elseif ( user_can( $user, 'administrator' ) ) {
@@ -71,9 +76,11 @@ if ( isset( $_GET['action'] ) && $_GET['action'] === 'swg-auth' ) {
   // Extend the external-auth response. The pinned SWG-Source external-auth
   // parser currently consumes only "message"; a matching server patch can
   // read these fields and propagate them into the Connection/Game servers.
-  if ( isset( $user ) && ! is_wp_error( $user ) ) {
-    update_user_meta( $user->ID, 'swg-auth-station-id', $station_id );
-    swg_auth_sync_account_features_to_oci( $user->ID, $station_id );
+  if ( 'success' === $response['message'] ) {
+    if ( $station_id > 0 ) {
+      update_user_meta( $user->ID, 'swg-auth-station-id', $station_id );
+      swg_auth_sync_account_features_to_oci( $user->ID, $station_id );
+    }
 
     $jtl_setting = get_user_meta( $user->ID, 'swg-auth-expansion-jtl', true );
     $ep3_setting = get_user_meta( $user->ID, 'swg-auth-expansion-ep3', true );
@@ -174,7 +181,9 @@ if ( isset( $_GET['action'] ) && $_GET['action'] === 'swg-auth' ) {
       }
     }
 
-    swg_auth_sync_native_account_tables( $station_id, $entitlement_entitled, array(), array(), $user->ID );
+    if ( $station_id > 0 ) {
+      swg_auth_sync_native_account_tables( $station_id, $entitlement_entitled, array(), array(), $user->ID );
+    }
 
     $response['subscriptionBits'] = $subscription_bits;
     $response['gameBits'] = $game_bits;

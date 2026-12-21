@@ -3,7 +3,7 @@ Contributors: tekaoh
 Tags: admin, integration, star wars galaxies, swg, oracle, oci8
 Requires at least: 5.0
 Tested up to: 6.9
-Stable tag: 0.18
+Stable tag: 1.0.0
 Requires PHP: 7.4
 License: The Unlicense
 License URI: https://unlicense.org
@@ -22,6 +22,11 @@ If you're running a Star Wars Galaxies server, now you can use WordPress to mana
 4. Done!
 
 == Changelog ==
+
+= 1.0.0 =
+* Added Resources-style login, registration, recovery and private profile pages without a membership plugin.
+* Added login and registration limits and prevented account sync after denied game logins.
+* Updated the resource browser, server metrics, command reference and Oracle connection settings.
 
 = 0.18 =
 * Centered the resource selector, resource tables, and single-resource details
@@ -135,6 +140,9 @@ If you're running a Star Wars Galaxies server, now you can use WordPress to mana
 * Authentication is functional
 
 == Upgrade Notice ==
+
+= 1.0.0 =
+Check Settings > General for membership and default role settings. With pretty permalinks enabled, reserve /login/, /register/, /user/ and /user-edit/ for SWG Auth.
 
 = 0.18 =
 * Security and compatibility update: external authentication now follows the SWG-Source protocol and requires configured secret keys. Oracle resource lookups use bound parameters.

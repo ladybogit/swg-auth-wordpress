@@ -1,4 +1,23 @@
-# SWG Authentication for WordPress
+# SWG Authentication for WordPress v1.0.0
+
+## Account pages
+
+Under **Appearance → Menus → Custom Links**, add the following links. Use pretty permalinks and check that no existing pages occupy these paths.
+
+| Menu label | URL | What players can do |
+|---|---|---|
+| Login | `/login/` | Sign in or recover a password |
+| Register | `/register/` | Request a password setup email when registration is open |
+| My profile | `/user/` | View account details and Station ID, edit the profile or sign out |
+| Edit profile | `/user-edit/` | Change display name, first name and last name |
+
+Visitors who open a profile link return to that page after signing in. Players can edit only their own profile. Username, email and Station ID are read-only.
+
+Use `/login/` and `/register/` with pretty permalinks. SWG Auth directs these paths and the aliases `/swg-login/` and `/swg-register/` to the styled WordPress screens unless an existing page owns the path. Direct links are `/wp-login.php` and `/wp-login.php?action=register`. No membership plugin is required.
+
+To open registration, check that the default role is Subscriber and enable **Anyone can register** under **Settings → General**. WordPress emails new users a password setup link. When registration is disabled, visitors see a closed notice.
+
+Use HTTPS before accepting public logins. Web login failures and registration submissions have separate limits of ten per client IP, with a ten-minute cooldown. Clients behind the same proxy share a limit unless the web server restores trusted client IPs. Game authentication uses the LoginServer-provided IP, falling back to the username. Game access still requires the existing SWG approval and ban checks for non-administrators.
 
 ## Requirements
 - **WordPress:** 5.0 or higher
@@ -25,7 +44,7 @@
 2. Activate the plugin through the WordPress Admin Panel.
 3. Configure database settings in SWG Auth -> Settings -> Database tab.
 4. Get the SWG Server Config you need from SWG Auth -> Server Config.
-5. See [the latest changes](#unreleased-2026-12-21) for optional game-server integrations.
+5. See [the latest changes](#version-100-2026-12-21) for optional game-server integrations.
 
 ## Configuration
 
@@ -48,9 +67,12 @@ Navigate to **SWG Auth → Settings → General** to configure:
 
 ## Changelog
 
-### Unreleased (2026-12-21)
+### Version 1.0.0 (2026-12-21)
 
 #### WordPress changes
+
+- Added Resources-style login, registration, password recovery and private profile pages. Ultimate Member is no longer required. See [Account pages](#account-pages) for menu links and registration settings.
+- Added separate limits for login failures and registration submissions. Denied game logins no longer update Station IDs or sync account features.
 
 - **Resources** — Open `/resources/` or use `[swg_auth_resources]`. The [crate-style browser](c++/full-files/resource-crate-preview.png) covers 825 classes and subtypes. Choose a row and press **OK** or double-click to open it. **Back** moves up one level. **View all** lists an entire branch. Sort available stats from high to low or low to high. The browser keeps its in-game appearance regardless of **Match Theme**.
 - **SWG Server Metrics** — Under **Appearance → Widgets**, choose Card or Compact and a color scheme. The Resources window is the new default. Widgets previously set to Match theme use this new default until you reselect Match theme. **Hide title** removes the title bar. Other options control the server name, LED, population, capacity bar, status time, uptime, tutorial count, population record and last update.
