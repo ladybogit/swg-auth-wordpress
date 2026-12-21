@@ -1,5 +1,7 @@
 # SWG Authentication for WordPress v1.0.0
 
+[Setup and operations guide](SWG-Auth-Guide.html) — Open the downloaded HTML file in a browser for WordPress installation, game server configuration, openSUSE monitoring and troubleshooting.
+
 ## Account pages
 
 Under **Appearance → Menus → Custom Links**, add the following links. Use pretty permalinks and check that no existing pages occupy these paths.

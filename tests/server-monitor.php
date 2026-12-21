@@ -19,6 +19,8 @@ function verify_ops( $condition ) {
 }
 require __DIR__ . '/../swg-auth/admin/swg-auth-server-monitor.php';
 require __DIR__ . '/../c++/full-files/swg-main/ops/monitor.php';
+verify_ops(!ops_command(array('monitorOnly'=>true),array('name'=>'PlanetServer','scene'=>'naboo')));
+verify_ops(ops_tls_options(array())===array('verify_peer'=>true,'verify_peer_name'=>true));
 $dir = sys_get_temp_dir() . '/swg-ops-' . bin2hex(random_bytes(8));
 mkdir($dir,0700);
 chdir($dir);

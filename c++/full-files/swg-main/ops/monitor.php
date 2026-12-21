@@ -9,6 +9,7 @@ function ops_atomic( $path, $value ) {
 }
 
 function ops_command( $cfg, $node ) {
+    if ( ! empty( $cfg['monitorOnly'] ) ) return array();
     $name = $node['name'];
     if ( $name === 'PlanetServer' && $node['scene'] !== '' ) return array( 'native' );
     if ( ( 'SwgGameServer' !== $name || '' !== $node['scene'] ) &&
@@ -77,9 +78,27 @@ function ops_inventory( $cfg, $proc = '/proc' ) {
     return $rows;
 }
 
+// For private XAMPP deployments only. Pin the exact public certificate in
+// addition to checking the certificate chain and the configured TLS name.
+function ops_tls_options( $cfg ) {
+    $ssl = array( 'verify_peer'=>true, 'verify_peer_name'=>true );
+    if ( ! array_key_exists( 'tlsCertificate', $cfg ) ) return $ssl;
+    $path = $cfg['tlsCertificate'];
+    if ( ! is_string( $path ) || ! is_file( $path ) || ! is_readable( $path ) )
+        throw new RuntimeException( 'Cannot read tlsCertificate. Check the absolute certificate path in monitor.json.' );
+    if ( ! function_exists( 'openssl_x509_fingerprint' ) )
+        throw new RuntimeException( 'PHP CLI needs the OpenSSL extension.' );
+    $pin = openssl_x509_fingerprint( file_get_contents( $path ), 'sha256' );
+    if ( ! $pin ) throw new RuntimeException( 'Invalid monitor TLS certificate.' );
+    $ssl['cafile'] = $path;
+    $ssl['peer_fingerprint'] = array( 'sha256'=>$pin );
+    if ( ! empty( $cfg['tlsPeerName'] ) ) $ssl['peer_name'] = $cfg['tlsPeerName'];
+    return $ssl;
+}
+
 function ops_heartbeat( $cfg, $nodes, $job, $timeout ) {
     $data = array( 'nodes'=>$nodes, 'status'=>array_intersect_key( $job, array_flip( array( 'id','phase','due' ) ) ) );
-    $ctx = stream_context_create( array( 'http'=>array(
+    $ctx = stream_context_create( array( 'ssl'=>ops_tls_options( $cfg ), 'http'=>array(
         'method'=>'POST', 'timeout'=>$timeout, 'follow_location'=>0,
         'header'=>"Content-Type: application/json\r\nX-SWG-Ops: " . getenv( 'SWG_OPS_KEY' ) . "\r\nX-SWG-Galaxy: " . $cfg['galaxy'] . "\r\n",
         'content'=>json_encode( $data, JSON_THROW_ON_ERROR ),
@@ -87,7 +106,8 @@ function ops_heartbeat( $cfg, $nodes, $job, $timeout ) {
     $raw = @file_get_contents( $cfg['url'], false, $ctx );
     $headers = function_exists( 'http_get_last_response_headers' ) ? http_get_last_response_headers() : ( $http_response_header ?? array() );
     if ( false === $raw || ! preg_match( '~^HTTP/\S+ 200\b~', $headers[0] ?? '' ) ) {
-        throw new RuntimeException( 'Heartbeat rejected or unreachable.' );
+        $status = (int) ( explode( ' ', $headers[0] ?? '' )[1] ?? 0 );
+        throw new RuntimeException( $status ? 'Heartbeat returned HTTP ' . $status : 'Cannot connect to WordPress. Check LAN access, TLS certificate and HTTPS URL.' );
     }
     $response = json_decode( $raw, true, 32, JSON_THROW_ON_ERROR );
     if ( ! is_array( $response ) || ! array_key_exists( 'job', $response ) ) throw new RuntimeException( 'Invalid heartbeat.' );
@@ -238,15 +258,23 @@ function ops_run( $path ) {
     $cfg = json_decode( file_get_contents( $path ), true, 32, JSON_THROW_ON_ERROR );
     $key = getenv( 'SWG_OPS_KEY' );
     $dir = getenv( 'SWG_OPS_DIR' );
-    if ( ! $dir || $dir[0] !== '/' || ! chdir( $dir ) || ! is_dir( $cfg['root'] ) || ! $cfg['bins'] ||
-         ! preg_match( '/^[A-Za-z0-9_.-]{1,64}$/D', $cfg['galaxy'] ) ||
-         ! preg_match( '/^[A-Za-z0-9_-]{32,}$/D', $key ) || parse_url( $cfg['url'], PHP_URL_SCHEME ) !== 'https' ) {
-        throw new RuntimeException( 'Invalid server monitor configuration.' );
-    }
+    if ( parse_url( $cfg['url'] ?? '', PHP_URL_SCHEME ) !== 'https' )
+        throw new RuntimeException( 'Set url in monitor.json to an HTTPS heartbeat endpoint.' );
+    if ( ! $dir || $dir[0] !== '/' || ! chdir( $dir ) || ! is_writable( $dir ) )
+        throw new RuntimeException( 'SWG_OPS_DIR must point to a writable absolute directory.' );
+    if ( ! is_dir( $cfg['root'] ?? '' ) || empty( $cfg['bins'] ) )
+        throw new RuntimeException( 'Check root and bins in monitor.json.' );
+    if ( ! preg_match( '/^[A-Za-z0-9_.-]{1,64}$/D', $cfg['galaxy'] ?? '' ) )
+        throw new RuntimeException( 'Invalid galaxy in monitor.json.' );
+    if ( ! preg_match( '/^[A-Za-z0-9_-]{32,}$/D', $key ) )
+        throw new RuntimeException( 'SWG_OPS_KEY missing or invalid in swg-monitor.env.' );
+    ops_tls_options( $cfg );
     umask( 0077 );
     $lock = fopen( 'agent.lock', 'c' );
     if ( ! flock( $lock, LOCK_EX | LOCK_NB ) ) throw new RuntimeException( 'Agent already running.' );
     $job = is_file( 'state.json' ) ? json_decode( file_get_contents( 'state.json' ), true, 32, JSON_THROW_ON_ERROR ) : array();
+    if ( ! empty( $cfg['monitorOnly'] ) && $job && ! ops_terminal( $job ) )
+        throw new RuntimeException( 'Pending restart state found. Review state.json before switching to monitoring only.' );
     $next = 0;
     while ( true ) {
         $now = time();

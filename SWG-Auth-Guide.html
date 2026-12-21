@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SWG Auth 1.0.0 | Setup and operations</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ice:#8de4d9;--line:#33565e;--dim:#b0cbd0}
+body{margin:0;background:#08151d;color:#e8f5f6;font:16px/1.6 system-ui,sans-serif}
+.layout{max-width:1170px;margin:auto;display:grid;grid-template-columns:245px minmax(0,1fr);gap:4vw;padding:32px 4% 80px}
+aside{align-self:start;position:sticky;top:28px}
+.brand,small,h3{font:700 13px/1.5 monospace;letter-spacing:1.4px;text-transform:uppercase;color:var(--ice)}
+.brand{border-top:5px solid var(--ice);padding:14px 0;font-size:19px}
+nav a{display:block;padding:9px 8px;border-bottom:1px solid var(--line);color:var(--dim);text-decoration:none}
+nav a:hover,nav a.active{color:white;background:#193941;box-shadow:inset 3px 0 var(--ice)}
+a{color:var(--ice);text-underline-offset:3px}
+button{font:inherit;font-size:14px;background:#153942;color:white;border:1px solid #559397;border-radius:5px;padding:6px 13px;cursor:pointer}
+button:hover{background:#245760}
+header,section{border:1px solid var(--line);border-radius:15px 3px;padding:clamp(16px,3vw,32px);margin-bottom:22px;background:#10252e;scroll-margin:20px}
+header{background:radial-gradient(ellipse at top right,#28575b,transparent 80%),#10252e;border-color:#549fa3}
+h1,h2{line-height:1.15;letter-spacing:-.03em;margin:10px 0 18px}
+h1{font-size:clamp(32px,5vw,52px)}
+h2{font-size:27px}
+h3{margin:24px 0 8px}
+p{margin:10px 0}
+ul,ol{padding-left:22px}li{margin:9px 0}
+code,pre{font:14px/1.6 Consolas,monospace;color:#a9eee1;overflow-wrap:anywhere}
+pre{position:relative;background:#07181f;border:1px solid var(--line);border-radius:6px;padding:16px;white-space:pre-wrap}
+pre button{float:right;margin:0 0 6px 8px;font:13px system-ui}
+.note{background:#2d3029;border-left:3px solid #e5b86a;padding:12px 16px;color:#ffe8be}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{border-bottom:1px solid var(--line);padding:10px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th{color:var(--ice)}
+label{display:block;cursor:pointer;padding:7px 0}
+input{accent-color:var(--ice);width:18px;height:18px;vertical-align:middle;margin:0 8px 0 0}
+progress{width:100%;accent-color:var(--ice)}
+summary{cursor:pointer;font-weight:650;color:var(--ice)}
+details{border-bottom:1px solid var(--line);padding:12px 0}
+footer,aside p{color:var(--dim);font-size:14px}
+@media(max-width:790px){.layout{display:block;padding:16px 4%}aside{position:static;margin-bottom:24px}nav{display:grid;grid-template-columns:1fr 1fr;font-size:14px}td,th{padding:8px 4px}aside p{margin:8px 0}}
+@media print{*{background:white!important;color:black!important;box-shadow:none!important}aside,button,progress{display:none!important}.layout{display:block;padding:0}header,section{border:0;padding:0}h2,h3,summary{break-after:avoid}pre,tr,li{break-inside:avoid}body{font-size:11pt}}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside>
+<div class="brand">SWG AUTH / 1.0.0</div>
+<nav aria-label="Guide">
+<a href="#start">01 &nbsp; Before you start</a>
+<a href="#install">02 &nbsp; WordPress</a>
+<a href="#connect">03 &nbsp; Game server</a>
+<a href="#players">04 &nbsp; Player pages</a>
+<a href="#ops">05 &nbsp; openSUSE monitor</a>
+<a href="#run">06 &nbsp; Daily operations</a>
+<a href="#fix">07 &nbsp; Troubleshooting</a>
+<a href="#verify">08 &nbsp; Final checks</a>
+</nav>
+<p id="count" aria-live="polite">Installation checklist</p>
+<progress id="bar" aria-label="Setup progress" value="0" max="6"></progress>
+<p><button onclick="window.print()">Print / Save PDF</button></p>
+</aside>
+<main>
+<header><small>Operator guide &nbsp; / &nbsp; Windows + openSUSE</small>
+<h1>Set up and run SWG Auth</h1>
+<p>Connect WordPress accounts to your galaxy, publish player pages and check server status from the WordPress dashboard.</p>
+<p>Already seeing <strong>Monitor offline</strong>? Go straight to <a href="#ops">the openSUSE setup</a>. If the service is installed, start with <a href="#fix">troubleshooting</a>.</p>
+</header>
+<section id="start"><small>01 / Overview</small><h2>Before you start</h2>
+<table><tr><th>Where</th><th>What runs there</th></tr>
+<tr><td>Windows / XAMPP</td><td>Apache, WordPress, SWG Auth and the PHP OCI8 extension for Oracle data.</td></tr>
+<tr><td>Game server</td><td>SWG-Source processes and the game configuration. The game authenticates players through WordPress.</td></tr>
+<tr><td>openSUSE / optional</td><td>The monitor reads local processes and sends status updates to WordPress over HTTPS.</td></tr></table>
+<p>Back up WordPress files, the WordPress database and your game configuration. Record how the current galaxy starts. Use a staging galaxy for initial tests.</p>
+<p class="note">The WordPress ZIP installs only the plugin. The Linux monitor and game-server source changes are separate. Keep private keys out of public downloads, screenshots and Git.</p>
+</section>
+<section id="install"><small>02 / Windows</small><h2>Install the WordPress plugin</h2>
+<ol>
+<li>Start Apache and the WordPress database in XAMPP, or confirm their Windows services are already running. Open the WordPress dashboard as an administrator.</li>
+<li>Choose <strong>Plugins → Add New Plugin → Upload Plugin</strong>. Select <code>c++/full-files/swg-auth-v1.0.0.zip</code> from the project. Click <strong>Install Now</strong>, then <strong>Activate</strong>. If the plugin is already installed, back it up and use the replacement option.</li>
+<li>For a manual installation, extract the single <code>swg-auth</code> directory into <code>C:/xampp/htdocs/wp-content/plugins/</code>. Verify the main file is <code>swg-auth/swg-auth.php</code>. Activate it under Installed Plugins. Choose one installation method.</li>
+<li>Confirm <strong>SWG Auth</strong> appears in the dashboard. WordPress loads it automatically on requests. There is no separate WordPress plugin service to start.</li>
+</ol>
+<h3>Connect Oracle</h3>
+<p>Under <strong>SWG Auth → Settings → Database</strong>, enter the Oracle host, port (usually 1521), username and password. Select <strong>SID</strong> for an instance identifier or <strong>Service name</strong> for a named service. Use the value supplied by your database administrator.</p>
+<p>Click <strong>Save Settings</strong>, then <strong>Test saved connection</strong>. A successful result confirms the saved connection can run <code>SELECT 1 FROM DUAL</code>. Check the Resources page separately to verify access to game data.</p>
+</section>
+<section id="connect"><small>03 / WordPress + game host</small><h2>Connect the game server</h2>
+<ol>
+<li>Open <strong>SWG Auth → Settings → General</strong>. Select WebAPI or JsonWebAPI to match your LoginServer build. Decide whether non-admin players need manual approval for game access. Save.</li>
+<li>Under <strong>Settings → Secret Keys</strong> in SWG Auth, generate a separate key for each component you use. Click <strong>Save Settings</strong>. When upgrading, retain existing working keys unless you plan to update the corresponding service too.</li>
+<li>Open <strong>SWG Auth → Server Config</strong>. Copy the generated game sections into the matching sections of <code>localOptions.cfg</code>. Replace old values and avoid duplicate settings. Verify each URL is reachable from the game host and uses HTTPS before sending credentials.</li>
+<li>Apply the configuration during a maintenance window using your existing startup method. Test with a non-administrator account. Existing players should use their original game usernames. Confirm the intended characters appear.</li>
+</ol>
+<table><tr><th>Section</th><th>Purpose</th></tr>
+<tr><td>LoginServer</td><td>External WordPress authentication and the chosen request format.</td></tr>
+<tr><td>ServerUtility</td><td>Administrator level lookup.</td></tr>
+<tr><td>CentralServer</td><td>Game metrics sent to WordPress.</td></tr>
+<tr><td>ConnectionServer / AdminCommandBridge</td><td>Optional features for compatible server builds.</td></tr></table>
+<p class="note">Keep <code>SWG_OPS_KEY</code> in the monitor environment file. The monitor’s HTTPS configuration applies only to its heartbeat. It does not change the WordPress site URL or secure other HTTP endpoints.</p>
+</section>
+<section id="players"><small>04 / Website</small><h2>Publish player pages</h2>
+<p>Choose a non-Plain structure under <strong>Settings → Permalinks</strong> and save. Use <strong>Appearance → Menus → Custom Links</strong> or the Navigation block in the Site Editor. These paths assume WordPress is installed at the website root. Remove conflicting page slugs before using the account shortcuts.</p>
+<table><tr><th>Menu label</th><th>Path</th><th>What to check</th></tr>
+<tr><td>Login</td><td><code>/login/</code></td><td>Sign in and password recovery.</td></tr>
+<tr><td>Register</td><td><code>/register/</code></td><td>Email setup link or closed notice.</td></tr>
+<tr><td>My profile</td><td><code>/user/</code></td><td>Private account details and Station ID.</td></tr>
+<tr><td>Edit profile</td><td><code>/user-edit/</code></td><td>Display name, first name and last name.</td></tr>
+<tr><td>Resources</td><td><code>/resources/</code></td><td>Browse subtypes and sort stats. Shortcode <code>[swg_auth_resources]</code>.</td></tr>
+<tr><td>Support</td><td><code>/swg-support/</code></td><td>Choose a linked character and open a ticket. Shortcode <code>[swg_support]</code>.</td></tr></table>
+<h3>Registration and approval</h3>
+<p>For public signup, check that the default role is <strong>Subscriber</strong> before enabling <strong>Settings → General → Anyone can register</strong>. Test password setup mail. If migrating existing characters, verify ownership before opening registration. Game approval is separate from website registration. Review the player’s SWG options in <strong>Users → All Users → Edit</strong>.</p>
+<p>Ultimate Member is optional. The direct WordPress screens are <code>/wp-login.php</code> and <code>/wp-login.php?action=register</code>.</p>
+</section>
+<section id="ops"><small>05 / Optional Linux service</small><h2>Bring the monitor online</h2>
+<p>These steps use the prepared <strong>Shadhowfire</strong> package. They assume the Linux account is <code>swg</code>, the game is in <code>/home/swg/swg-main</code> and XAMPP is reachable at <code>192.168.1.152</code> on port 443. The package uses the public XAMPP certificate and checks its fingerprint. It contains no operations key.</p>
+<h3>1 &nbsp; Confirm the WordPress settings</h3>
+<p>Go to <strong>SWG Auth → Settings → Secret Keys</strong>. Check that the galaxy matches <code>Shadhowfire</code> exactly. Generate a separate <strong>SWG_OPS_KEY</strong> only if needed and save. Find the saved environment line under <strong>SWG Auth → Server Config → Server monitor</strong>. A galaxy configured in <code>SWG_OPS_KEYS</code> in <code>wp-config.php</code> takes precedence.</p>
+<h3>2 &nbsp; Prepare openSUSE</h3>
+<p>Log in directly as <code>swg</code>. Run these commands in the Linux terminal. PHP CLI 7.4 or later with JSON, OpenSSL and HTTPS streams is required. Prefer a supported PHP release. The monitor uses <code>/usr/bin/php</code>.</p>
+<pre><code>whoami
+/usr/bin/php -v
+/usr/bin/php -m | grep -Ei 'openssl|json'
+mkdir -p ~/.config/systemd/user ~/swg-main/ops ~/swg-main/swg-ops
+chmod 700 ~/swg-main/swg-ops</code></pre>
+<p>If PHP is missing, run <code>zypper search php</code> and install the CLI and OpenSSL packages for your openSUSE release. Confirm the executable path before continuing.</p>
+<h3>3 &nbsp; Transfer the files</h3>
+<p>On Windows open <code>C:&#92;Users&#92;goron&#92;SWG-Monitor-Transfer&#92;</code>. Copy <code>swg-https.tar.gz</code> to <code>/home/swg/</code> using a private transfer method. If the matching key is already installed, keep it. Otherwise copy <code>swg-monitor.env</code> separately to <code>/home/swg/.config/</code>, or create it with the commands below.</p>
+<pre><code>umask 077
+touch ~/.config/swg-monitor.env
+chmod 600 ~/.config/swg-monitor.env
+nano ~/.config/swg-monitor.env</code></pre>
+<p>Keep one line in the file, formatted as <code>SWG_OPS_KEY=YOUR_SAVED_VALUE</code>. Replace the placeholder with the saved key. In nano use Ctrl+O, Enter, then Ctrl+X. Avoid pasting the key into a shell command.</p>
+<h3>4 &nbsp; Install the prepared monitor</h3>
+<p>Run from your home directory as <code>swg</code>. The installer expects the existing service from the original setup. If this is your first install, follow the first-install note below before running <code>sh install.sh</code>.</p>
+<pre><code>cd /home/swg
+mkdir -p swg-https
+tar -xzf swg-https.tar.gz -C swg-https
+cd swg-https
+/usr/bin/php check.php</code></pre>
+<p>Expect <strong>Verified XAMPP certificate and WordPress monitor route.</strong> This checks HTTPS and route discovery. The running monitor checks the saved key.</p>
+<details><summary>First install only · service file missing</summary>
+<p>If <code>systemctl --user status swg-monitor.service</code> says the unit cannot be found, register the sample unit from the extracted folder first. Leave it stopped until installation finishes.</p>
+<pre><code>cd ~/swg-https
+install -m 644 swg-monitor.service ~/.config/systemd/user/
+systemctl --user daemon-reload</code></pre></details>
+<pre><code>cd ~/swg-https
+sh install.sh</code></pre>
+<p>The installer checks PHP and HTTPS, backs up existing files under <code>~/swg-monitor-backup.*</code>, installs the unit and starts only the monitor. It replaces the installed monitor configuration. Keep any custom paths for comparison.</p>
+<h3>5 &nbsp; Confirm the first heartbeat</h3>
+<pre><code>systemctl --user is-enabled swg-monitor.service
+systemctl --user status swg-monitor.service --no-pager --full</code></pre>
+<p>Look for <strong>enabled</strong> and <strong>active (running)</strong>. Open <strong>SWG Auth → Server monitor</strong> and wait up to 20 seconds. The agent normally sends an update every four seconds. WordPress refreshes the display every ten seconds and marks data stale after twenty seconds.</p>
+<p>If this user service should run after logout and at boot, an administrator can enable lingering with <code>sudo loginctl enable-linger swg</code>.</p>
+<details><summary>Different galaxy, server paths or certificate</summary>
+<p>Edit the extracted <code>~/swg-https/monitor.json</code> before installation. Set <code>galaxy</code>, <code>root</code>, <code>bins</code> and the full HTTPS URL ending in <code>/wp-json/swg-ops/v1/heartbeat</code>. For another private certificate, obtain its verified public PEM file from the server administrator, replace <code>xampp-public.crt</code> and match <code>tlsPeerName</code> to the certificate name. Never transfer a private key. Keep verification enabled.</p>
+<p>For other layouts or a publicly trusted HTTPS site, use the source package’s <code>c++/full-files/swg-main/ops/SETUP.md</code> and <code>monitor.example.json</code>. The site-specific installer and check script assume the prepared layout. The sample units use <code>%h/.swg-ops</code> by default. The prepared installer uses <code>%h/swg-main/swg-ops</code>.</p></details>
+</section>
+<section id="run"><small>06 / Operations</small><h2>Run and maintain the site</h2>
+<p>After a reboot, check Apache, the WordPress database, Oracle and the existing galaxy startup process. Verify the website and the monitor independently.</p>
+<h3>Monitor service commands</h3>
+<p>Choose the command for the task. Run as <code>swg</code>.</p>
+<pre><code># Check status
+systemctl --user status swg-monitor.service --no-pager
+# Apply changes to monitor.json or the environment file
+systemctl --user restart swg-monitor.service
+# Stop monitoring
+systemctl --user stop swg-monitor.service
+# Resume monitoring
+systemctl --user start swg-monitor.service</code></pre>
+<p>After editing the service unit, run <code>systemctl --user daemon-reload</code> before restarting. To rotate the key, save a new one in WordPress, replace the matching line in the Linux environment file and restart the monitor.</p>
+<h3>Dashboard tools</h3>
+<ul><li><strong>Server Metrics</strong> under Appearance → Widgets displays the CentralServer feed. Select the Resources style and use Hide title if desired.</li>
+<li><strong>Support tickets</strong> lets agents reply, close or reopen tickets. StationChat delivery requires the relay described in <code>swg-main/stationapi/CRS-SETUP.md</code>.</li>
+<li><strong>Admin Commands</strong> is a searchable reference. Copy syntax from the catalogue for use in the appropriate game console.</li></ul>
+<p class="note"><strong>Restart controls are disabled in the prepared package.</strong> Automated restarts require additional setup, including the CentralServer hook, a shared private operations directory and tested service definitions. Review <code>ops/SETUP.md</code> on a staging galaxy first. Never start a second game stack alongside a running galaxy.</p>
+</section>
+<section id="fix"><small>07 / Diagnostics</small><h2>Troubleshooting</h2>
+<p>Start with the service log. Share only redacted error messages. Keep the environment file private.</p>
+<pre><code>systemctl --user status swg-monitor.service --no-pager --full
+journalctl --user -u swg-monitor.service -n 30 --no-pager</code></pre>
+<details open><summary>Journal access denied</summary><p>With administrator permission, use the system journal filter below.</p>
+<pre><code>sudo journalctl _SYSTEMD_USER_UNIT=swg-monitor.service -n 30 --no-pager</code></pre></details>
+<details><summary>Exit 255 or repeated automatic restarts</summary><p>Stop the loop with <code>systemctl --user stop swg-monitor.service</code>. Read the first exception. Check the HTTPS URL, JSON syntax, writable operations directory and environment file. A successful PHP syntax check alone does not validate configuration.</p>
+<pre><code>php -l ~/swg-main/ops/monitor.php
+php -r 'json_decode(file_get_contents($argv[1]),true,32,JSON_THROW_ON_ERROR); echo "JSON OK",PHP_EOL;' ~/swg-main/ops/monitor.json</code></pre></details>
+<details><summary>HTTPS check failed</summary><p>Check that the Windows LAN address is still correct and openSUSE can reach Apache on TCP 443. Confirm the certificate is current and matches the installed public certificate. Run <code>php ~/swg-https/check.php</code> to test the extracted configuration. If Apache renewed its certificate, update the trusted copy from Windows. Do not disable certificate verification.</p></details>
+<details><summary>HTTP 401, 403 or 404</summary><p>For 401 or 403, check the exact galaxy spelling, saved key, configuration overrides and access restrictions. For 404, check the WordPress installation path, REST route and plugin activation. Save permalinks again if routes are missing.</p></details>
+<details><summary>Monitor online but game processes missing</summary><p>Compare <code>root</code> and <code>bins</code> in the installed JSON with the actual executable directories. Run the monitor as the game service user. The monitor sees only processes on its own Linux host.</p></details>
+<details><summary>OCI8 warning or database connection failure</summary><p>The Linux monitor does not use OCI8. A missing <code>libclntsh.so</code> warning concerns the Oracle client on the machine reporting it. For WordPress database issues, check that XAMPP’s Apache PHP has OCI8 and a compatible Oracle client, then repeat Test saved connection.</p></details>
+<details><summary>Player cannot register or log in</summary><p>Check Membership, mail delivery and the default role. Check manual game approval, ban status and the LoginServer key separately. After ten failed web logins from one address, wait ten minutes. Registration submissions have a separate limit.</p></details>
+</section>
+<section id="verify"><small>08 / Sign-off</small><h2>Final checks</h2>
+<p>Tick each item you have verified. Progress stays in this browser when local storage is available.</p>
+<label><input type="checkbox">SWG Auth is active and its dashboard opens.</label>
+<label><input type="checkbox">Oracle connection passes and game data loads.</label>
+<label><input type="checkbox">A test player reaches the intended characters.</label>
+<label><input type="checkbox">Registration policy, recovery mail and profile access work.</label>
+<label><input type="checkbox">The optional monitor is active and sends fresh updates.</label>
+<label><input type="checkbox">Backups are available and private keys are stored separately.</label>
+</section>
+<footer>SWG Auth v1.0.0 · Offline operator guide · No external assets or credentials required to read this document.</footer>
+</main></div>
+<script>
+const boxes=[...document.querySelectorAll('input[type=checkbox]')];
+function refresh(){
+ const n=boxes.filter(b=>b.checked).length;
+ document.getElementById('count').textContent=n+' of '+boxes.length+' checks complete';
+ document.getElementById('bar').value=n;
+}
+boxes.forEach((box,i)=>{
+ const k='swg-guide-v1-'+i;
+ try{box.checked=localStorage.getItem(k)==='1'}catch(e){}
+ box.onchange=()=>{refresh();try{localStorage.setItem(k,box.checked?'1':'0')}catch(e){}};
+});
+refresh();
+document.querySelectorAll('pre').forEach(pre=>{
+ const b=document.createElement('button'),code=pre.querySelector('code');
+ b.textContent='Copy';
+ b.onclick=async()=>{try{await navigator.clipboard.writeText(code.textContent);b.textContent='Copied'}catch(e){
+ const range=document.createRange();range.selectNodeContents(code);const s=getSelection();s.removeAllRanges();s.addRange(range);b.textContent='Press Ctrl+C'}
+ setTimeout(()=>b.textContent='Copy',2400)};
+ pre.prepend(b);
+});
+const links=[...document.querySelectorAll('nav a')];
+function highlight(){let active=links[0];for(const a of links)if(document.querySelector(a.hash).getBoundingClientRect().top<innerHeight*.4)active=a;links.forEach(a=>a.classList.toggle('active',a===active))}
+window.addEventListener('scroll',highlight);highlight();
+let closed=[];
+window.addEventListener('beforeprint',()=>{closed=[...document.querySelectorAll('details:not([open])')];closed.forEach(d=>d.open=true)});
+window.addEventListener('afterprint',()=>closed.forEach(d=>d.open=false));
+</script>
+</body></html>
