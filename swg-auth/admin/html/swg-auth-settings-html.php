@@ -88,4 +88,23 @@ $active_css_subtab = isset( $_GET['css_subtab'] ) ? sanitize_text_field( $_GET['
     ?>
   </form>
 
+  <?php if ( 'database' === $active_tab && current_user_can( 'manage_options' ) ) : ?>
+    <hr>
+    <h2>Oracle connection</h2>
+    <p><?php echo esc_html( swg_auth_has_oci8() ? 'OCI8 ' . phpversion( 'oci8' ) . ' · Oracle Client ' . oci_client_version() : 'OCI8 is unavailable.' ); ?></p>
+    <?php
+    if ( isset( $_POST['swg_auth_test_oci'] ) ) {
+        check_admin_referer( 'swg_auth_test_oci' );
+        $failure = swg_auth_oci_test_connection();
+        printf( '<div class="notice notice-%s inline"><p>%s</p></div>', $failure ? 'error' : 'success',
+            esc_html( $failure ?: 'Connection successful. Oracle returned the expected test result.' ) );
+    }
+    ?>
+    <form method="post">
+      <?php wp_nonce_field( 'swg_auth_test_oci' ); ?>
+      <p>Save changes before testing. This check uses the saved database settings.</p>
+      <?php submit_button( 'Test saved connection', 'secondary', 'swg_auth_test_oci' ); ?>
+    </form>
+  <?php endif; ?>
+
 </div>

@@ -61,6 +61,8 @@ function swg_auth_get_theme_font() {
 // Include some includes
 include( plugin_dir_path( __FILE__ ) . 'includes/swg-auth-oci.php' );
 include( plugin_dir_path( __FILE__ ) . 'includes/swg-auth-account-store.php' );
+require_once plugin_dir_path( __FILE__ ) . 'includes/swg-auth-tickets.php';
+require_once plugin_dir_path( __FILE__ ) . 'admin/swg-auth-server-monitor.php';
 include( plugin_dir_path( __FILE__ ) . 'includes/swg-auth-admin-commands.php' );
 include( plugin_dir_path( __FILE__ ) . 'includes/swg-auth-account-bits.php' );
 
@@ -149,6 +151,14 @@ function swg_auth_menu_meta_box_content() {
   
   // Define available SWG Auth virtual pages
   $swg_pages = array();
+  $swg_pages[] = (object) array(
+    'ID' => 0, 'db_id' => 0, 'menu_item_parent' => 0,
+    'object_id' => $_nav_menu_placeholder--, 'post_parent' => 0,
+    'type' => 'custom', 'object' => 'custom', 'type_label' => 'Custom Link',
+    'title' => 'Player support', 'url' => home_url( '/swg-support/' ),
+    'target' => '', 'attr_title' => '', 'description' => '',
+    'classes' => array( 'swg-auth-support' ), 'xfn' => '',
+  );
   
   // Only add Resources page if OCI8 is loaded
   if ( extension_loaded( 'oci8' ) ) {

@@ -18,52 +18,40 @@ function swg_auth_has_oci8() {
     return extension_loaded('oci8') && function_exists('oci_connect');
 }
 
-/**
- * Establish Oracle connection
- *
- * @return resource|false
- */
-function swg_auth_oci_connect() {
+function swg_auth_oci_descriptor( $host, $port, $identifier, $mode = 'sid' ) {
+    $host = trim( $host );
+    $identifier = trim( $identifier );
+    $port = filter_var( $port, FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1, 'max_range' => 65535 ) ) );
+    if ( ! $port || ! preg_match( '/^[a-zA-Z0-9_.:#$-]+$/D', $identifier ) ||
+        ( ! filter_var( $host, FILTER_VALIDATE_IP ) && ! preg_match( '/^[a-zA-Z0-9_.-]+$/D', $host ) ) ) {
+        return false;
+    }
+    return sprintf(
+        '(DESCRIPTION=(CONNECT_TIMEOUT=5)(TRANSPORT_CONNECT_TIMEOUT=3)(RETRY_COUNT=0)(ADDRESS=(PROTOCOL=TCP)(HOST=%s)(PORT=%d))(CONNECT_DATA=(%s=%s)))',
+        $host, $port, 'service' === $mode ? 'SERVICE_NAME' : 'SID', $identifier
+    );
+}
+
+/** Connect using the saved settings. Diagnostics never include credentials. */
+function swg_auth_oci_connect( &$diagnostic = null ) {
+    $diagnostic = '';
 
     if ( ! swg_auth_has_oci8() ) {
-        error_log('SWG Auth: OCI8 extension not loaded or oci_connect missing');
+        $diagnostic = 'OCI8 is unavailable in this PHP installation.';
         return false;
     }
 
     $username = get_option( 'swg-auth-odb-username', 'swg' );
     $password = get_option( 'swg-auth-odb-password', 'swg' );
     $host     = get_option( 'swg-auth-odb-ip', 'localhost' );
-    $port     = intval( get_option( 'swg-auth-odb-port', '1521' ) );
+    $port     = get_option( 'swg-auth-odb-port', '1521' );
     $sid      = get_option( 'swg-auth-odb-sid', 'swg' );
 
-    if ( $port < 1 || $port > 65535 ) {
-        $port = 1521;
-    }
-
-    $host = str_replace( array( ')', '(' ), '', trim( $host ) );
-    $sid  = str_replace( array( ')', '(' ), '', trim( $sid ) );
-
-    if ( '' === $host || '' === $sid ) {
-        error_log( 'SWG Auth OCI error: Oracle host or SID is empty' );
+    $conn_str = swg_auth_oci_descriptor( $host, $port, $sid, get_option( 'swg-auth-odb-mode', 'sid' ) );
+    if ( ! $conn_str || '' === trim( $username ) ) {
+        $diagnostic = 'Check the Oracle host, port, username and database identifier.';
         return false;
     }
-
-    $conn_str = sprintf(
-        '(DESCRIPTION=
-            (ADDRESS=
-                (PROTOCOL=TCP)
-                (HOST=%s)
-                (PORT=%d)
-                (CONNECT_TIMEOUT=3)
-                (RETRY_COUNT=1)
-                (RETRY_DELAY=1)
-            )
-            (CONNECT_DATA=(SID=%s))
-        )',
-        $host,
-        $port,
-        $sid
-    );
 
     $max_attempts = 2;
     for ( $attempt = 1; $attempt <= $max_attempts; $attempt++ ) {
@@ -74,17 +62,7 @@ function swg_auth_oci_connect() {
         }
 
         $error = oci_error();
-        $message = $error['message'] ?? 'unknown';
         $code = isset( $error['code'] ) ? intval( $error['code'] ) : 0;
-
-        error_log(
-            sprintf(
-                'SWG Auth OCI error (attempt %d/%d): %s',
-                $attempt,
-                $max_attempts,
-                $message
-            )
-        );
 
         $transient_codes = array( 12170, 12541, 12152, 12156, 12537, 3113, 3114, 3135 );
         $can_retry = in_array( $code, $transient_codes, true ) && $attempt < $max_attempts;
@@ -92,9 +70,26 @@ function swg_auth_oci_connect() {
         if ( $can_retry ) {
             usleep( 250000 );
         } else {
+            $diagnostic = $code ? sprintf( 'Oracle connection failed (ORA-%05d).', $code ) : 'Oracle connection failed.';
+            error_log( 'SWG Auth: ' . $diagnostic );
             break;
         }
     }
 
     return false;
+}
+
+/** Run a read-only query to confirm Oracle can execute SQL. */
+function swg_auth_oci_test_connection() {
+    $connection = swg_auth_oci_connect( $diagnostic );
+    if ( ! $connection ) {
+        return $diagnostic;
+    }
+    $statement = @oci_parse( $connection, 'SELECT 1 FROM DUAL' );
+    $row = $statement && @oci_execute( $statement, OCI_NO_AUTO_COMMIT ) ? @oci_fetch_row( $statement ) : false;
+    if ( $statement ) {
+        oci_free_statement( $statement );
+    }
+    oci_close( $connection );
+    return isset( $row[0] ) && 1 === (int) $row[0] ? '' : 'Connected, but the Oracle test query failed.';
 }

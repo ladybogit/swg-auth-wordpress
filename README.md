@@ -10,8 +10,10 @@
 - WordPress-based authentication for Star Wars Galaxies servers
 - Oracle database integration via OCI8
 - User account management and approval system
-- Server metrics dashboard widget
-- Resources browser with live data from game database
+- Customisable SWG Server Metrics widget and optional server restart monitor
+- Crate-style Resources browser with live game data and stat sorting
+- Player support tickets with optional StationChat delivery
+- Searchable admin command reference
 - Admin level management
 - Secret key authentication support
 - Comprehensive CSS customization system
@@ -23,19 +25,15 @@
 2. Activate the plugin through the WordPress Admin Panel.
 3. Configure database settings in SWG Auth -> Settings -> Database tab.
 4. Get the SWG Server Config you need from SWG Auth -> Server Config.
-5. Done!
+5. See [the latest changes](#unreleased-2026-12-21) for optional game-server integrations.
 
 ## Configuration
 
 ### Database Settings
-Navigate to **SWG Auth → Settings → Database** to configure your Oracle database connection:
-- **Oracle Username:** Database username for connection
-- **Oracle Password:** Database password (stored securely)
-- **Oracle SID:** System identifier for your Oracle instance
-- **Oracle IP Address:** Hostname or IP address of Oracle server
-- **Oracle Port:** Database port (default: 1521)
 
-The settings page will display connection status to help troubleshoot any issues.
+Open **SWG Auth → Settings → Database**. Enter the Oracle username, password, host and port (default `1521`). Choose **SID** for an instance identifier or **Service name** for a named service. Existing installations default to SID.
+
+Save changes before clicking **Test saved connection**. The test runs `SELECT 1 FROM DUAL` with the saved credentials. The page also shows the OCI8 and Oracle Client versions. A successful test confirms connectivity. Access to the SWG tables still depends on the Oracle user's permissions.
 
 ### Authentication Settings
 Navigate to **SWG Auth → Settings → General** to configure:
@@ -49,6 +47,27 @@ Navigate to **SWG Auth → Settings → General** to configure:
 - Password fields use proper security attributes
 
 ## Changelog
+
+### Unreleased (2026-12-21)
+
+#### WordPress changes
+
+- **Resources** — Open `/resources/` or use `[swg_auth_resources]`. The [crate-style browser](c++/full-files/resource-crate-preview.png) covers 825 classes and subtypes. Choose a row and press **OK** or double-click to open it. **Back** moves up one level. **View all** lists an entire branch. Sort available stats from high to low or low to high. The browser keeps its in-game appearance regardless of **Match Theme**.
+- **SWG Server Metrics** — Under **Appearance → Widgets**, choose Card or Compact and a color scheme. The Resources window is the new default. Widgets previously set to Match theme use this new default until you reselect Match theme. **Hide title** removes the title bar. Other options control the server name, LED, population, capacity bar, status time, uptime, tutorial count, population record and last update.
+- **Admin Commands** — Replaced the execution form with a read-only reference containing 570 unique commands in 22 groups. Search descriptions and syntax, filter by group or source, and copy individual variants. The catalogue combines `MasterCommandsListing1.txt` with the [command spreadsheet](https://docs.google.com/spreadsheets/d/1rHqi61nJEi5LHdSn1xkm0SlZH_AbzneeiU0WM72xS3Y/edit?gid=7441440#gid=7441440).
+- **Oracle** — Added service-name connections, saved-connection testing, driver version details and clearer error reporting. Updated connection timeouts and limited retries to transient failures.
+
+#### Optional game-server integrations
+
+Installing the WordPress plugin alone does not deploy the following server components. Merge the relevant files into your SWG-Source checkout and test on a staging galaxy first.
+
+| Feature | Behaviour and setup |
+| --- | --- |
+| [CRS support tickets](c++/full-files/swg-main/stationapi/CRS-SETUP.md) | Players choose a linked character at `/swg-support/` or through `[swg_support]`. Agents reply, close and reopen tickets under **Support tickets**. The StationChat relay verifies the Station ID, sends online replies in game and stores a generic mail for an offline character. The full reply stays on the ticket. |
+| [Server Monitor](c++/full-files/swg-main/ops/SETUP.md) | **SWG Auth → Server monitor** groups Linux processes by galaxy, service and planet. Configured restart actions issue an in-game warning before a five-minute countdown. CentralServer initiates a graceful shutdown and save for the entire selected galaxy. The monitor requires a host agent, the CentralServer changes and appropriate local restart handlers. |
+| [Player rewards](c++/full-files/PLAYER-REWARDS.md) | Preserved 30 veteran milestones, reopened 18 historical events and added 52 once-per-account events. The tables contain 100 events and 149 items. The guide covers runtime files, eligibility, missing rewards and rollback. Existing claim history is preserved. |
+
+Use separate credentials for the support relay and monitor. Live message delivery, production restarts and individual reward grants still require in-game verification.
 
 ### Version 0.18 (2026-12-13)
 - **Resources Page Layout:** Centered the resource selector, resource tables, and single-resource details.

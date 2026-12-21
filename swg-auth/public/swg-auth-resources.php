@@ -196,16 +196,23 @@ function swg_auth_parse_resource_attributes( $attributes, $shorthand = false ) {
  *
  * @since 1.0.0
  */
-add_action( 'wp_enqueue_scripts', 'swg_auth_enqueue_resources_css' );
+// The crate has its own interface regardless of the site's Match Theme preference.
+add_action( 'wp_enqueue_scripts', 'swg_auth_enqueue_resources_css', PHP_INT_MAX );
 function swg_auth_enqueue_resources_css() {
-	if ( is_page( 'resources' ) ) {
-		wp_enqueue_style(
-			'swg-auth-resources',
-			plugin_dir_url( __FILE__ ) . 'css/swg-auth-resources.css',
-			array(),
-			'1.0.0'
-		);
+	global $wp;
+	if ( ( $wp->request ?? '' ) === 'resources' || is_page( 'resources' ) || ( $_GET['page_id'] ?? '' ) === 'resources' || has_shortcode( (string) get_post_field( 'post_content' ), 'swg_auth_resources' ) ) {
+		swg_auth_load_crate_style();
 	}
+}
+
+function swg_auth_load_crate_style() {
+	$handle = 'swg-auth-resource-crate';
+	if ( wp_style_is( $handle, 'done' ) || wp_style_is( $handle, 'enqueued' ) ) {
+		return;
+	}
+	wp_register_style( $handle, false, array(), null );
+	wp_enqueue_style( $handle );
+	wp_add_inline_style( $handle, file_get_contents( __DIR__ . '/css/resource-crate.css' ) );
 }
 
 /**
@@ -219,6 +226,8 @@ function swg_auth_resources_html() {
 	if ( ! extension_loaded( 'oci8' ) ) {
 		return '<div class="swg-auth-error"><p>The OCI8 PHP extension is not loaded.</p><p>The Resources feature requires the OCI8 extension to connect to the Oracle database. Please enable it in your PHP configuration or contact your server administrator.</p></div>';
 	}
+	swg_auth_load_crate_style();
+	wp_enqueue_script( 'swg-auth-resource-filters', plugin_dir_url( __FILE__ ) . 'js/resource-filters.js', array(), '2.0.0', true );
 
 	// Get resource metadata.
 	$resources = require plugin_dir_path( __FILE__ ) . 'swg-auth-resource-metadata.php';

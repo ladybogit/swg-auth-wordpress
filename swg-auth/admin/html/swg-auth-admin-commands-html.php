@@ -1,102 +1,72 @@
 <?php
+defined( 'ABSPATH' ) || exit;
 
-// No Direct Access
-if ( ! defined( 'ABSPATH' ) ) {
-	die;
-}
-
+$commands = require dirname( __DIR__ ) . '/swg-auth-command-catalogue.php';
+$groups   = array_count_values( array_column( $commands, 'group' ) );
+ksort( $groups, SORT_NATURAL | SORT_FLAG_CASE );
 ?>
-<div class="wrap">
-	<h1><?php echo esc_html( get_admin_page_title() ); ?></h1>
-
-	<?php
-	settings_errors( 'swg_auth_admin_commands' );
-
-	$commands_enabled = get_option( 'swg-auth-commandsEnabled', 'on' ) === 'on';
-	$bridge_url = get_site_url() . '/?action=swg-auth-admin-command';
-	$bridge_key = (string) get_option( 'swg-auth-admin-command-bridge-key', '' );
-	?>
-
-	<?php if ( ! $commands_enabled ) : ?>
-		<div class="notice notice-warning"><p>Server commands are disabled. Enable <strong>Commands</strong> in SWG Auth server settings first.</p></div>
-	<?php elseif ( $bridge_url === '' || $bridge_key === '' ) : ?>
-		<div class="notice notice-warning"><p>Configure an admin-command bridge URL and key in SWG Auth settings before running commands.</p></div>
-	<?php endif; ?>
-
-	<form method="post">
-		<?php wp_nonce_field( 'swg_auth_run_admin_command', 'swg_auth_admin_command_nonce' ); ?>
-
-		<table class="form-table" role="presentation">
-			<tr>
-				<th scope="row"><label for="swg-auth-admin-command">Command</label></th>
-				<td>
-					<select id="swg-auth-admin-command" name="swg_auth_admin_command" required>
-						<option value="">Select a command</option>
-						<option value="broadcast">Broadcast message</option>
-						<option value="status">Server status</option>
-						<option value="reload_admins">Reload admin accounts</option>
-						<option value="reload_config">Reload server configuration</option>
-						<option value="ban_account">Ban WordPress account</option>
-						<option value="unban_account">Unban WordPress account</option>
-						<option value="set_tutorial">Set tutorial completion</option>
-						<option value="grant_feature">Grant account feature</option>
-						<option value="revoke_feature">Revoke account feature</option>
-						<option value="set_extra_slots">Set extra character slots</option>
-						<option value="restart_server">Restart server</option>
-					</select>
-				</td>
-			</tr>
-			<tr>
-				<th scope="row"><label for="swg-auth-admin-target">Target</label></th>
-				<td>
-					<input type="text" id="swg-auth-admin-target" name="swg_auth_admin_target" class="regular-text" placeholder="Username, Station ID, or leave empty">
-					<p class="description">Use a WordPress username for account actions or a Station ID for server-feature actions.</p>
-				</td>
-			</tr>
-			<tr>
-				<th scope="row"><label for="swg-auth-admin-value">Value</label></th>
-				<td>
-					<textarea id="swg-auth-admin-value" name="swg_auth_admin_value" rows="3" cols="50" class="large-text" placeholder="Message or numeric value"></textarea>
-				</td>
-			</tr>
-		</table>
-
-		<p>
-			<label>
-				<input type="checkbox" name="swg_auth_admin_confirm" value="1">
-				I confirm that this command should run.
-			</label>
-		</p>
-
-		<?php submit_button( 'Run Command', 'primary', 'swg_auth_run_admin_command', true, array( 'disabled' => ! $commands_enabled || $bridge_url === '' || $bridge_key === '' ? true : false ) ); ?>
-	</form>
-
-	<?php
-	$history = get_option( 'swg-auth-admin-command-history', array() );
-	if ( is_array( $history ) && ! empty( $history ) ) :
-	?>
-		<h2>Recent Command History</h2>
-		<table class="widefat striped">
-			<thead>
-				<tr>
-					<th>Time</th>
-					<th>Administrator</th>
-					<th>Command</th>
-					<th>Target</th>
-					<th>Result</th>
-				</tr>
-			</thead>
-			<tbody>
-				<?php foreach ( array_reverse( $history ) as $entry ) : ?>
-					<tr>
-						<td><?php echo esc_html( isset( $entry['time'] ) ? $entry['time'] : '' ); ?></td>
-						<td><?php echo esc_html( isset( $entry['administrator'] ) ? $entry['administrator'] : '' ); ?></td>
-						<td><?php echo esc_html( isset( $entry['command'] ) ? $entry['command'] : '' ); ?></td>
-						<td><?php echo esc_html( isset( $entry['target'] ) ? $entry['target'] : '' ); ?></td>
-						<td><?php echo esc_html( isset( $entry['result'] ) ? $entry['result'] : '' ); ?></td>
-					</tr>
-				<?php endforeach; ?>
-			</tbody>
-		</table>
-	<?php endif; ?>
+<div class="wrap swg-reference" id="swg-command-reference">
+    <h1>Admin Commands</h1>
+    <p>Look up a command and copy its syntax. Replace placeholders before use. Availability varies by server build and access level.</p>
+    <div class="swg-filter" hidden>
+        <label>Search commands
+            <input type="search" placeholder="Try veteran, credits or a player name" autocomplete="off">
+        </label>
+        <label>Group
+            <select id="swg-command-group">
+                <option value="">All groups</option>
+                <?php foreach ( $groups as $group => $count ) : ?>
+                    <option value="<?php echo esc_attr( $group ); ?>"><?php echo esc_html( $group . ' (' . $count . ')' ); ?></option>
+                <?php endforeach; ?>
+            </select>
+        </label>
+        <label>Source
+            <select id="swg-command-source">
+                <option value="">All sources</option>
+                <option value="Master">Master list</option>
+                <option value="Sheet">Google Sheet</option>
+                <option value="Both">In both lists</option>
+            </select>
+        </label>
+        <button type="button" class="button" data-clear>Reset</button>
+    </div>
+    <div class="swg-results">
+        <strong role="status"><?php echo count( $commands ); ?> commands</strong>
+        <span data-feedback role="status"></span>
+        <div class="swg-pager" hidden>
+            <button type="button" class="button" data-prev>Previous</button>
+            <span data-page></span>
+            <button type="button" class="button" data-next>Next</button>
+        </div>
+    </div>
+    <table class="widefat striped">
+        <thead><tr><th scope="col">Command and syntax</th><th scope="col">Description and notes</th><th scope="col">Source</th></tr></thead>
+        <tbody>
+        <?php foreach ( $commands as $row ) : ?>
+            <?php $source = count( $row['sources'] ) > 1 ? 'Both' : $row['sources'][0]; ?>
+            <tr data-group="<?php echo esc_attr( $row['group'] ); ?>" data-source="<?php echo esc_attr( $source ); ?>">
+                <td>
+                <?php foreach ( $row['args'] ?: array( '' ) as $args ) : ?>
+                    <div class="swg-syntax">
+                        <code><b><?php echo esc_html( $row['command'] ); ?></b><?php echo $args ? ' ' . esc_html( $args ) : ''; ?></code>
+                        <button hidden type="button" class="button button-small" data-copy>Copy</button>
+                    </div>
+                <?php endforeach; ?>
+                </td>
+                <td>
+                    <?php echo esc_html( $row['description'] ); ?>
+                    <?php foreach ( $row['notes'] as $note ) : ?>
+                        <div class="swg-note"><?php echo esc_html( $note ); ?></div>
+                    <?php endforeach; ?>
+                    <?php if ( ! $row['description'] && ! $row['notes'] ) echo '—'; ?>
+                </td>
+                <td><span class="swg-source"><?php echo esc_html( $source ); ?></span></td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+    <p data-empty hidden>No matches. Try fewer words or reset the filters.</p>
+    <p>Sources &nbsp; MasterCommandsListing1.txt &middot;
+        <a href="https://docs.google.com/spreadsheets/d/1rHqi61nJEi5LHdSn1xkm0SlZH_AbzneeiU0WM72xS3Y/edit?gid=7441440#gid=7441440" target="_blank" rel="noopener noreferrer">Google Sheet</a>
+    </p>
 </div>

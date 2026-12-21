@@ -51,7 +51,7 @@ function swg_auth_admin_menus() {
 
   add_submenu_page(
     'swg-auth-settings',
-    'Run Admin Commands',
+    'Admin Command Reference',
     'Admin Commands',
     'manage_options',
     'swg-auth-admin-commands',
@@ -85,7 +85,7 @@ function swg_auth_server_config_html() {
 
 function swg_auth_admin_commands_html() {
   if ( ! current_user_can( 'manage_options' ) ) {
-    wp_die( esc_html__( 'You do not have permission to run SWG admin commands.', 'swg-auth' ) );
+    wp_die( esc_html__( 'You do not have permission to view SWG admin commands.', 'swg-auth' ) );
   }
   include( plugin_dir_path( __FILE__ ) . 'html/swg-auth-admin-commands-html.php' );
 }
@@ -93,6 +93,10 @@ function swg_auth_admin_commands_html() {
 // Include the Admin CSS
 add_action( 'admin_enqueue_scripts', 'swg_auth_admin_enqueue_scripts' );
 function swg_auth_admin_enqueue_scripts() {
+  if ( isset( $_GET['page'] ) && 'swg-auth-admin-commands' === $_GET['page'] ) {
+    wp_enqueue_style( 'swg-command-reference', plugins_url( 'css/swg-command-reference.css', __FILE__ ), array(), '1.0' );
+    wp_enqueue_script( 'swg-command-reference', plugins_url( 'js/swg-command-reference.js', __FILE__ ), array(), '1.0', true );
+  }
   wp_register_style( 'swg_auth_dashicons', plugins_url( '/swg-auth/admin/css/swg-auth-dashicons.css' ) );
   wp_enqueue_style( 'swg_auth_dashicons' );
 }

@@ -1,0 +1,7 @@
+[Unit]
+Description=SWG galaxy
+Wants=swg-stationchat.service swg-login.service swg-taskmanager.service
+After=swg-stationchat.service swg-login.service swg-taskmanager.service
+
+[Install]
+WantedBy=default.target

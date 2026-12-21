@@ -131,6 +131,22 @@ function swg_auth_settings() {
     )
   );
 
+  register_setting( 'swg-auth-settings-database', 'swg-auth-odb-mode', array(
+    'default' => 'sid',
+    'sanitize_callback' => static function ( $value ) {
+      return 'service' === $value ? 'service' : 'sid';
+    },
+  ) );
+  add_settings_field( 'swg-auth-odb-mode', 'Connection type', static function () {
+    $mode = get_option( 'swg-auth-odb-mode', 'sid' );
+    ?>
+    <select name="swg-auth-odb-mode" id="swg-auth-odb-mode">
+      <option value="sid" <?php selected( $mode, 'sid' ); ?>>SID</option>
+      <option value="service" <?php selected( $mode, 'service' ); ?>>Service name</option>
+    </select>
+    <?php
+  }, 'swg-auth-settings-database', 'swg-auth-odb-settings', array( 'label_for' => 'swg-auth-odb-mode' ) );
+
   register_setting(
     'swg-auth-settings-database',
     'swg-auth-odb-sid',
@@ -145,7 +161,7 @@ function swg_auth_settings() {
 
   add_settings_field(
     'swg-auth-odb-sid',
-    'Oracle SID',
+    'SID or service name',
     'swg_auth_odb_sid_html',
     'swg-auth-settings-database',
     'swg-auth-odb-settings',
@@ -993,7 +1009,7 @@ function swg_auth_odb_sid_html( $args ) {
 		placeholder="<?php esc_attr_e( 'Oracle SID', 'swg-auth' ); ?>"
 	/>
 	<p class="description">
-		<?php esc_html_e( 'System identifier (SID) for the Oracle database instance.', 'swg-auth' ); ?>
+		<?php esc_html_e( 'Enter the Oracle identifier for the selected connection type.', 'swg-auth' ); ?>
 	</p>
 	<?php
 }
@@ -1094,6 +1110,7 @@ function swg_auth_match_theme_html( $args ) {
   <input type="checkbox" name="swg-auth-match-theme" id="swg-auth-match-theme" value="on" <?php echo $checked; ?>>
   Automatically match the active WordPress theme's styling
   </label>
+  <p class="description">The Resources browser always uses its in-game crate styling.</p>
   <?php
 }
 

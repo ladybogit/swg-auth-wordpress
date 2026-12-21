@@ -1,0 +1,11 @@
+[Unit]
+Description=SWG stationchat
+PartOf=swg-galaxy.target
+
+
+[Service]
+WorkingDirectory=%h/swg-main/chat
+Environment=SWG_OPS_DIR=%h/.swg-ops
+Environment=SWG_CRS_DIR=%h/.swg-crs
+ExecStart=%h/swg-main/chat/stationchat
+TimeoutStopSec=180

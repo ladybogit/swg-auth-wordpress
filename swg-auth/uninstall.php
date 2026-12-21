@@ -11,6 +11,7 @@ delete_option( 'swg-auth-metrics-data' );
 delete_option( 'swg-auth-odb-username' );
 delete_option( 'swg-auth-odb-password' );
 delete_option( 'swg-auth-odb-sid' );
+delete_option( 'swg-auth-odb-mode' );
 delete_option( 'swg-auth-odb-ip' );
 delete_option( 'swg-auth-odb-port' );
 delete_option( 'swg-auth-loginserver-key' );
