@@ -14,7 +14,7 @@ function swg_ops_log_types() {
         'oracle'  => array( 'Error', 'Oracle or listener error. Check output.log for the ORA or TNS code.' ),
         'error'   => array( 'Error', 'Error or exception reported. Review output.log at this time.' ),
         'warning' => array( 'Warning', 'Warning reported. Review output.log at this time.' ),
-        'skipped' => array( 'Warning', 'Log activity exceeded the 256 KiB scan limit. Some lines were skipped.' ),
+        'skipped' => array( 'Warning', 'Log scan limit reached. Some data was skipped.' ),
     );
 }
 
@@ -28,11 +28,29 @@ function swg_ops_record_alerts( $prefix, &$snapshot, $report ) {
     if ( is_array( $report ) && is_string( $report['id'] ?? null ) && preg_match( '/^[a-f0-9]{24}$/D', $report['id'] ) ) {
         $snapshot['logState'] = ( $report['state'] ?? '' ) === 'watching' ? 'watching' : 'unavailable';
         $snapshot['logBatch'] = $report['id'];
+        if ($snapshot['logState'] === 'watching') {
+            $snapshot['logMode'] = is_array($report['lines'] ?? null) ? 'lines' : 'counts';
+            if (isset($previous['lastLogText'])) $snapshot['lastLogText'] = $previous['lastLogText'];
+        }
         if ( $snapshot['logState'] === 'watching' && $report['id'] !== ( $previous['logBatch'] ?? '' ) ) {
             foreach ( swg_ops_log_types() as $code => $type ) {
                 $count = $report['counts'][$code] ?? 0;
-                if ( is_int( $count ) && $count > 0 && $count <= 262144 )
-                    $new[] = array( $now, $type[0], 'output.log', $type[1], $count );
+                if ( !is_int( $count ) || $count < 1 || $count > 262144 ) continue;
+                $row = array( $now, $type[0], 'output.log', $type[1], $count );
+                $lines = $report['lines'][$code] ?? null;
+                $row['mode'] = $snapshot['logMode'];
+                if (($report['recent'] ?? false) === true) $row['recent'] = true;
+                if ($code !== 'skipped' && is_array($lines)) {
+                    $remaining = 8192;
+                    foreach (array_slice($lines,0,min(32,$count)) as $line) {
+                        if (!is_string($line) || $line === '' || strlen($line)>$remaining ||
+                            preg_match('/[\x00-\x08\x0a-\x1f\x7f]/',$line) || !preg_match('//u',$line)) continue;
+                        $remaining -= strlen($line);
+                        $row['lines'][] = $line;
+                    }
+                }
+                if (!empty($row['lines'])) $snapshot['lastLogText'] = $now;
+                $new[] = $row;
             }
         }
     }
@@ -76,6 +94,40 @@ function swg_ops_live_alerts( $snap, $now ) {
     return $rows;
 }
 
+function swg_ops_clear_alert_history($galaxy, $severity) {
+    $names = array_map('strval', array_keys(swg_ops_galaxies()));
+    if (!current_user_can('manage_options') || !in_array($severity, array('', 'Error', 'Warning'), true)
+        || ($galaxy !== '' && !in_array($galaxy, $names, true))) return false;
+    foreach ($names as $name) {
+        if ($galaxy !== '' && $name !== $galaxy) continue;
+        $prefix = swg_ops_prefix($name);
+        $rows = get_option($prefix.'alerts', array());
+        $keep = $severity === '' ? array() : array_values(array_filter($rows, static function ($row) use ($severity) {
+            return $row[1] !== $severity;
+        }));
+        update_option($prefix.'alerts', $keep, false);
+        // Hide prior restart notices here without deleting the monitor's restart audit trail.
+        $cutoff = get_option($prefix.'alerts_cleared', array());
+        foreach (array('Error','Warning') as $level) {
+            if ($severity === '' || $level === $severity) $cutoff[$level] = time();
+        }
+        update_option($prefix.'alerts_cleared', $cutoff, false);
+    }
+    return true;
+}
+
+add_action('admin_post_swg_clear_alerts', static function () {
+    if (!current_user_can('manage_options') || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST'
+        || ($_POST['confirm'] ?? '') !== 'yes') wp_die('Clear Log requires administrator confirmation.');
+    $galaxy = wp_unslash($_POST['galaxy'] ?? null);
+    $severity = wp_unslash($_POST['severity'] ?? null);
+    if (!is_string($galaxy) || !is_string($severity)) wp_die('Invalid alert filters.');
+    check_admin_referer('swg_clear_alerts|'.$galaxy.'|'.$severity);
+    if (!swg_ops_clear_alert_history($galaxy,$severity)) wp_die('Invalid alert filters.');
+    wp_safe_redirect(add_query_arg(array('page'=>'swg-ops-alerts','galaxy'=>$galaxy,'severity'=>$severity,'cleared'=>1),admin_url('admin.php')),303);
+    exit;
+});
+
 function swg_ops_alerts_page() {
     if ( !current_user_can( 'manage_options' ) ) return;
     $galaxies = array_keys( swg_ops_galaxies() );
@@ -90,6 +142,16 @@ function swg_ops_alerts_page() {
         $snap = get_option( $prefix . 'snapshot', array() );
         $fresh = isset( $snap['time'] ) && $now - $snap['time'] <= 20;
         $reader = $fresh ? ( $snap['logState'] ?? 'update the Linux monitor to enable log reporting' ) : 'unknown';
+        if ($reader === 'watching') {
+            if (($snap['logMode'] ?? '') === 'counts') {
+                $reader = 'Counts only. Replace ~/swg-main/ops/monitor.php on the game host and run bash ~/swg-main/ops/logging-control.sh monitor restart';
+            } elseif (($snap['logMode'] ?? '') === 'lines') {
+                $reader = empty($snap['lastLogText']) ? 'Log text supported. Waiting for a matching line.' :
+                    'Last log text received '.gmdate('Y-m-d H:i:s', $snap['lastLogText']).' UTC';
+            } else {
+                $reader = 'Waiting for the next report to check log text support';
+            }
+        }
         $states[] = $galaxy . ' · ' . ( $fresh ? 'Online' : 'Offline' ) . ' · output.log — ' . $reader;
         foreach ( swg_ops_live_alerts( $snap, $now ) as $row ) {
             $row[] = $galaxy;
@@ -99,9 +161,11 @@ function swg_ops_alerts_page() {
             $row[] = $galaxy;
             $history[] = $row;
         }
+        $cutoff = get_option($prefix.'alerts_cleared', array());
         foreach ( get_option( $prefix . 'log', array() ) as $entry ) {
             if ( $entry['result'] === 'complete' ) continue;
             $level = in_array( $entry['result'], array( 'failed', 'warning_failed' ), true ) ? 'Error' : 'Warning';
+            if ($entry['finished'] <= ($cutoff[$level] ?? 0)) continue;
             $history[] = array( $entry['finished'], $level, 'Restart', $entry['label'] . ' — ' . str_replace( '_', ' ', $entry['result'] ), 1, $galaxy );
         }
     }
@@ -109,7 +173,10 @@ function swg_ops_alerts_page() {
     ?>
     <div class="wrap" id="swg-alerts">
         <h1>Server Errors &amp; Warnings</h1>
-        <p>Updates every 30 seconds. Times are in UTC. <a href="<?php echo esc_url( admin_url( 'admin.php?page=swg-ops' ) ); ?>">Server Monitor</a></p>
+        <?php if (($_GET['cleared'] ?? '') === '1') : ?>
+        <div class="notice notice-success inline is-dismissible"><p>Alert history cleared for the applied filters. Current issues remain visible.</p></div>
+        <?php endif; ?>
+        <p>Updates every 30 seconds. Refresh pauses while details are open. Report times are in UTC. <a href="<?php echo esc_url( admin_url( 'admin.php?page=swg-ops' ) ); ?>">Server Monitor</a></p>
         <?php if ( !$galaxies ) : ?>
             <p>Configure your galaxy under SWG Auth → Settings → Secret Keys to start monitoring.</p>
         <?php else : ?>
@@ -125,6 +192,9 @@ function swg_ops_alerts_page() {
         #swg-alerts th{position:sticky;top:0;background:white;font-weight:600}
         #swg-alerts td{overflow-wrap:anywhere}
         #swg-alerts td:first-child{white-space:nowrap}
+        #swg-alerts summary{cursor:pointer;color:#135e96;font-weight:500}
+        #swg-alerts details[open] summary{margin-bottom:8px}
+        #swg-alerts pre{background:#102b35;color:#e9fafa;padding:12px;border-radius:4px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;margin:6px 0;line-height:1.6}
         </style>
         <form method="get">
           <input type="hidden" name="page" value="swg-ops-alerts">
@@ -148,7 +218,22 @@ function swg_ops_alerts_page() {
             ?>
             <h2><?php echo esc_html( $title ); ?></h2>
             <?php if ( $title === 'Recent events' ) : ?>
-              <p>Includes interrupted restarts, heartbeat gaps and new log summaries. Counts group matching lines per update. Check the original game log for details.</p>
+              <?php if ($rows) : ?>
+              <details class="clear-log">
+                <summary class="button">Clear Log</summary>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                  <input type="hidden" name="action" value="swg_clear_alerts">
+                  <input type="hidden" name="galaxy" value="<?php echo esc_attr($filter); ?>">
+                  <input type="hidden" name="severity" value="<?php echo esc_attr($severity); ?>">
+                  <?php wp_nonce_field('swg_clear_alerts|'.$filter.'|'.$severity); ?>
+                  <p>Clear <?php echo count($rows); ?> recent entries for <strong><?php echo esc_html($filter === '' ? 'all galaxies' : $filter); ?></strong>
+                  (<?php echo esc_html($severity === '' ? 'all levels' : $severity); ?>)? This cannot be undone.</p>
+                  <p>Current issues, server log files and Server Monitor restart records will be kept.</p>
+                  <button class="button button-primary" name="confirm" value="yes">Confirm Clear Log</button>
+                </form>
+              </details>
+              <?php endif; ?>
+              <p>Expand an entry to read matching output.log lines. Counts group matches per update. The monitor withholds likely credentials and limits each group to 32 lines or 8 KiB.</p>
             <?php endif; ?>
             <?php if ( !$rows ) : ?><p>No matching entries.</p><?php else : ?>
             <div class="scroll"><table class="widefat striped"><thead><tr>
@@ -158,7 +243,24 @@ function swg_ops_alerts_page() {
             <tr><td><?php echo $row[0] ? esc_html( gmdate( 'Y-m-d H:i:s', $row[0] ) ) : 'Never'; ?></td>
             <td><strong class="flag <?php echo esc_attr( $row[1] ); ?>"><?php echo esc_html( $row[1] ); ?></strong></td>
             <td><?php echo esc_html( $row[5] ); ?></td><td><?php echo esc_html( $row[2] ); ?></td>
-            <td><?php echo esc_html( $row[3] ); ?></td><td><?php echo (int) $row[4]; ?></td></tr>
+            <td><details><summary><?php
+                if (!empty($row['recent'])) echo 'Recent log scan · ';
+                echo esc_html( $row[3] );
+                if (!empty($row['lines'])) echo ' · '.count($row['lines']).' captured';
+                elseif ($row[2] === 'output.log') echo ' · Summary only';
+            ?></summary>
+            <?php if (!empty($row['lines'])) : ?>
+                <pre><?php echo htmlspecialchars(implode("\n",$row['lines']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?></pre>
+                <?php if (count($row['lines']) < $row[4]) : ?>
+                    <small>Showing <?php echo count($row['lines']); ?> of <?php echo (int)$row[4]; ?> matches. See output.log for the remaining lines.</small>
+                <?php endif; ?>
+            <?php elseif ($row[2] === 'output.log') : ?>
+                <p>No original line was captured. <?php echo ($row['mode'] ?? '') === 'counts' ? 'The monitor sent only a count for this entry.' : 'Look for a separate Recent log scan entry or check output.log on the game host.'; ?></p>
+            <?php else : ?>
+                <pre><?php echo esc_html($row[2].' · '.$row[1].' · '.$row[3]); ?></pre>
+                <small>Generated by the monitor. There is no corresponding log line in this report.</small>
+            <?php endif; ?>
+            </details></td><td><?php echo (int) $row[4]; ?></td></tr>
             <?php endforeach; ?>
             </tbody></table></div>
             <?php endif; ?>
@@ -166,8 +268,16 @@ function swg_ops_alerts_page() {
         <script>
         (() => {
             const form = document.querySelector('#swg-alerts form');
-            const timer = setTimeout(() => location.reload(), 30000);
-            form.addEventListener('change', () => clearTimeout(timer));
+            let changed = false;
+            let timer;
+            function schedule() {
+                clearTimeout(timer);
+                if (!changed && !document.querySelector('#swg-alerts details[open]'))
+                    timer = setTimeout(() => location.reload(), 30000);
+            }
+            form.addEventListener('change', () => { changed = true; schedule(); });
+            document.querySelectorAll('#swg-alerts details').forEach(el => el.addEventListener('toggle', schedule));
+            schedule();
         })();
         </script>
         <?php endif; ?>

@@ -128,7 +128,7 @@ function ops_tls_options( $cfg ) {
     return $ssl;
 }
 
-// Only fixed categories and counts leave the host. Never forward log text.
+// Classify complete lines before collecting bounded, redacted details.
 function ops_log_code( $line ) {
     if ( preg_match('/\b(out of memory|cannot allocate memory|bad_alloc)\b/i', $line) ) return 'memory';
     if ( preg_match('/\b(address already in use|bind failed|failed to bind)\b/i', $line) ) return 'bind';
@@ -139,7 +139,17 @@ function ops_log_code( $line ) {
     return '';
 }
 
-function ops_read_log( $root, &$cursor ) {
+function ops_alert_text($line) {
+    $line = rtrim($line, "\r");
+    // Withhold the whole line if it may contain credentials, including quoted JSON fields.
+    if (preg_match('~password|passwd|passphrase|secret|authorization|cookie|bearer\s|private[ _-]?key|(?:token|api[_-]?key|serverkey|utilitykey|ops[_-]?key|pwd|sessionid|accesskey|credential|key)\b["\x27]?\s*[:=]|://[^/\s]+:[^/\s]+@~i', $line))
+        return '[Sensitive log line withheld]';
+    if (strlen($line) > 8192) return '[Line exceeds 8192 bytes. See output.log.]';
+    $line = preg_replace('/\x1b\[[0-9;]*[A-Za-z]|[\x00-\x08\x0b-\x1f\x7f]/', '', $line);
+    return preg_match('//u', $line) ? $line : '[Invalid text encoding. See output.log.]';
+}
+
+function ops_read_log( $root, &$cursor, $recent = false ) {
     $path = $root . '/output.log';
     clearstatcache(true, $path);
     if ( !is_file($path) || is_link($path) || !($file = @fopen($path, 'rb')) )
@@ -148,7 +158,10 @@ function ops_read_log( $root, &$cursor ) {
         $stat = fstat($file);
         if ( !$stat ) return array('state'=>'unavailable');
         $identity = $stat['dev'] . ':' . $stat['ino'];
-        if ( !$cursor ) $cursor = array('file'=>$identity, 'pos'=>$stat['size'], 'partial'=>'');
+        if ( !$cursor ) {
+            $cursor = array('file'=>$identity, 'pos'=>$recent ? 0 : $stat['size'], 'partial'=>'');
+            if (!$recent && $stat['size'] && fseek($file,-1,SEEK_END)===0) $cursor['discard'] = fread($file,1)!=="\n";
+        }
         if ( $identity !== $cursor['file'] || $stat['size'] < $cursor['pos'] )
             $cursor = array('file'=>$identity, 'pos'=>0, 'partial'=>'');
         $limit = 262144;
@@ -158,17 +171,36 @@ function ops_read_log( $root, &$cursor ) {
         if ( $bytes === false ) return array('state'=>'unavailable');
         $counts = array();
         if ( $start > $cursor['pos'] ) {
-            $counts['skipped'] = 1;
+            if (!$recent) $counts['skipped'] = 1;
             $cursor['partial'] = '';
+            $cursor['discard'] = true;
         }
         $lines = explode("\n", $cursor['partial'] . $bytes);
-        $cursor['partial'] = substr(array_pop($lines), -8192);
+        $tail = array_pop($lines);
+        if (!empty($cursor['discard']) && $lines) {
+            array_shift($lines);
+            $cursor['discard'] = false;
+        }
+        if (strlen($tail)>8192) {
+            $cursor['discard'] = true;
+            $counts['skipped'] = 1;
+        }
+        $cursor['partial'] = empty($cursor['discard']) ? $tail : '';
         $cursor['pos'] = $start + strlen($bytes);
+        $details = $sizes = array();
+        // A recovery scan should keep the newest matches when a group exceeds the limit.
+        if ($recent) $lines = array_reverse($lines);
         foreach ( $lines as $line ) {
             $code = ops_log_code($line);
-            if ( $code !== '' ) $counts[$code] = ($counts[$code] ?? 0) + 1;
+            if ($code === '') continue;
+            $counts[$code] = ($counts[$code] ?? 0) + 1;
+            if ($counts[$code] > 32) continue;
+            $text = ops_alert_text($line);
+            $sizes[$code] = ($sizes[$code] ?? 0) + strlen($text);
+            if ($sizes[$code] <= 8192) $details[$code][] = $text;
         }
-        return array('state'=>'watching', 'counts'=>$counts);
+        if ($recent) $details = array_map('array_reverse',$details);
+        return array('state'=>'watching', 'counts'=>$counts, 'lines'=>$details, 'recent'=>$recent);
     } finally {
         fclose($file);
     }
@@ -177,7 +209,9 @@ function ops_read_log( $root, &$cursor ) {
 function ops_heartbeat( $cfg, $nodes, $job, $timeout ) {
     static $cursor = array(), $batch = null;
     if ( $batch === null ) {
-        $batch = ops_read_log($cfg['root'], $cursor);
+        // Import the tail once on upgrade. Subsequent service restarts keep cleared history clear.
+        $recent = !$cursor && !is_file('log-tail-imported-v1');
+        $batch = ops_read_log($cfg['root'], $cursor, $recent);
         $batch['id'] = bin2hex(random_bytes(12));
     }
     $data = array( 'nodes'=>$nodes, 'status'=>array_intersect_key( $job, array_flip( array( 'id','phase','due' ) ) ) );
@@ -201,6 +235,9 @@ function ops_heartbeat( $cfg, $nodes, $job, $timeout ) {
     $response = json_decode( $raw, true, 32, JSON_THROW_ON_ERROR );
     if ( ! is_array( $response ) || ! array_key_exists( 'job', $response ) ) throw new RuntimeException( 'Invalid heartbeat.' );
     if ( isset($data['config']) ) $nextConfig = time()+30;
+    if (!empty($batch['recent']) && $batch['state']==='watching') {
+        ops_atomic('log-tail-imported-v1', (string)time());
+    }
     $batch = null;
     return $response['job'];
 }

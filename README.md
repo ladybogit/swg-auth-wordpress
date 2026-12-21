@@ -72,7 +72,7 @@ Use HTTPS before accepting public logins. Web login failures and registration su
 
 ### Server monitor key
 
-Open **SWG Auth → Errors & Warnings** to see current service problems and recent events. The page refreshes every 30 seconds. The updated monitor watches new lines in the game root's `output.log` and sends only category counts. See [Ops setup](c++/full-files/swg-main/ops/README.md) for installation and log coverage.
+Open **SWG Auth → Errors & Warnings** to see current service problems and recent events. The page refreshes every 30 seconds. The updated monitor watches new lines in the game root's `output.log` and sends matching lines and counts. Expand each row to view details. Refresh pauses while open. Install the updated monitor.php and restart the monitor to capture new lines. See [Ops setup](c++/full-files/swg-main/ops/README.md) for installation and log coverage.
 
 The [ops folder](c++/full-files/swg-main/ops/README.md) contains the restart-button fixes, unpacked WordPress plugin, CentralServer hook and openSUSE launcher. Copy the folder to `~/ops` and run `bash ~/ops/install.sh`. The private monitor key stays on the game host.
 

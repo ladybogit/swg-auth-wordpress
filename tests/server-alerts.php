@@ -3,6 +3,7 @@ if ( PHP_SAPI !== 'cli' ) exit;
 define('ABSPATH', __DIR__);
 define('SWG_OPS_KEYS',array('Demo'=>str_repeat('x',32)));
 function add_action(...$args){}
+function wp_nonce_field($action){}
 function current_user_can($cap){return $cap==='manage_options' && !empty($GLOBALS['admin']);}
 function get_option($key,$default=false){return $GLOBALS['opts'][$key]??$default;}
 function update_option($key,$value){$GLOBALS['opts'][$key]=$value;}
@@ -26,12 +27,23 @@ try {
     check_alert(ops_read_log($dir,$cursor)['state']==='unavailable');
     file_put_contents($file,"ERROR old\n");
     check_alert(!ops_read_log($dir,$cursor)['counts']);
-    file_put_contents($file,"WARN message\nFATAL privatevalue\nORA-12345\nWarn",FILE_APPEND);
+    file_put_contents($file,"WARN message <script> &amp;\nFATAL password=privatevalue\nORA-12345:  original message\nWarn",FILE_APPEND);
     $report=ops_read_log($dir,$cursor);
     check_alert($report['counts']===['warning'=>1,'fatal'=>1,'oracle'=>1]);
     check_alert(strpos(json_encode($report),'privatevalue')===false);
+    check_alert($report['lines']['oracle']===['ORA-12345:  original message']);
+    check_alert($report['lines']['fatal']===['[Sensitive log line withheld]']);
     file_put_contents($file,"ing next\n",FILE_APPEND);
-    check_alert(ops_read_log($dir,$cursor)['counts']===['warning'=>1]);
+    check_alert(ops_read_log($dir,$cursor)['lines']['warning']===['Warning next']);
+    file_put_contents($file,str_repeat("ERROR test\n",40)."ERROR \xff\n",FILE_APPEND);
+    $burst=ops_read_log($dir,$cursor);
+    check_alert($burst['counts']['error']===41 && count($burst['lines']['error'])===32);
+    check_alert(json_encode($burst)!==false);
+    $tailCursor=[];
+    $tail=ops_read_log($dir,$tailCursor,true);
+    check_alert($tail['recent'] && count($tail['lines']['error'])===32);
+    check_alert(end($tail['lines']['error'])==='[Invalid text encoding. See output.log.]');
+    check_alert(!ops_read_log($dir,$tailCursor)['counts']);
     rename($file,$file.'.old');
     file_put_contents($file,"bind failed\n");
     check_alert(ops_read_log($dir,$cursor)['counts']===['bind'=>1]);
@@ -51,10 +63,18 @@ try {
     swg_ops_heartbeat($request);
     swg_ops_heartbeat($request);
     check_alert(count(get_option($prefix.'alerts'))===3);
+    check_alert(get_option($prefix.'snapshot')['logMode']==='lines');
+    check_alert(!empty(get_option($prefix.'snapshot')['lastLogText']));
     $html=render_alerts();
     foreach(['Pulse missing','Expected service','Fatal error','Oracle or listener','Warning reported'] as $text)
         check_alert(strpos($html,$text)!==false);
     check_alert(strpos($html,'privatevalue')===false);
+    check_alert(strpos($html,'ORA-12345:  original message')!==false);
+    check_alert(strpos($html,'WARN message &lt;script&gt; &amp;amp;')!==false);
+    check_alert(substr_count($html,'<details>')===5 && strpos($html,'Confirm Clear Log')!==false);
+    check_alert(strpos($html,'<td>Demo</td>')!==false);
+    $opts[$prefix.'alerts'][]=[time(),'Error','output.log','Legacy event',1];
+    check_alert(strpos(render_alerts(),'No original line was captured')!==false);
     $_GET['severity']='Warning';
     check_alert(strpos(render_alerts(),'Fatal error')===false);
     $_GET=[];
@@ -70,6 +90,27 @@ try {
         swg_ops_heartbeat($request);
     }
     check_alert(count(get_option($prefix.'alerts'))===100);
+    $opts[$prefix.'log']=[['result'=>'failed','finished'=>time()-10,'label'=>'Restart test']];
+    $admin=false;
+    check_alert(!swg_ops_clear_alert_history('Demo',''));
+    $admin=true;
+    check_alert(!swg_ops_clear_alert_history('unknown',''));
+    check_alert(!swg_ops_clear_alert_history('Demo','invalid'));
+    check_alert(swg_ops_clear_alert_history('Demo','Warning'));
+    check_alert(array_unique(array_column(get_option($prefix.'alerts'),1))===['Error']);
+    check_alert(strpos(render_alerts(),'Restart test')!==false);
+    check_alert(swg_ops_clear_alert_history('',''));
+    check_alert(get_option($prefix.'alerts')===[] && count(get_option($prefix.'log'))===1);
+    check_alert(strpos(render_alerts(),'Restart test')===false && strpos(render_alerts(),'Pulse missing')!==false);
+    $request->data['logReport']['id']=str_repeat('d',24);
+    swg_ops_heartbeat($request);
+    check_alert(count(get_option($prefix.'alerts'))===3);
+    $tail['id']=str_repeat('e',24);
+    $request->data['logReport']=$tail;
+    swg_ops_heartbeat($request);
+    check_alert(strpos(render_alerts(),'Recent log scan')!==false);
+    check_alert(strpos(render_alerts(),'Warning next')!==false);
+    check_alert(strpos(render_alerts(),'privatevalue')===false);
     echo "Server alert checks passed\n";
 } finally {
     foreach([$file,$file.'.old'] as $path)if(is_file($path))unlink($path);
