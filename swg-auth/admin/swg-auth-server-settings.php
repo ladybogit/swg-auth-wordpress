@@ -7763,7 +7763,7 @@ function swg_auth_restussEvent_html( $args ) {
 
 function swg_auth_restussPhase_html( $args ) {
   ?>
-  <select id="swg-auth-restussPhase">
+  <select id="swg-auth-restussPhase" name="swg-auth-restussPhase">
     <option value="0"<?php echo get_option( 'swg-auth-restussPhase' ) === '0' ? ' selected="selected"' : ''; ?>>0</option>
     <option value="1"<?php echo get_option( 'swg-auth-restussPhase' ) === '1' ? ' selected="selected"' : ''; ?>>1</option>
     <option value="2"<?php echo get_option( 'swg-auth-restussPhase' ) === '2' ? ' selected="selected"' : ''; ?>>2</option>
@@ -8416,7 +8416,7 @@ function swg_auth_sendPlayerTransform_html( $args ) {
 
 function swg_auth_serverLoadLevel_html( $args ) {
   ?>
-  <select id="swg-auth-serverLoadLevel">
+  <select id="swg-auth-serverLoadLevel" name="swg-auth-serverLoadLevel">
     <option value="light"<?php echo get_option( 'swg-auth-serverLoadLevel' ) === 'light' ? ' selected="selected"' : ''; ?>>light</option>
     <option value="medium"<?php echo get_option( 'swg-auth-serverLoadLevel' ) === 'medium' ? ' selected="selected"' : ''; ?>>medium</option>
     <option value="heavy"<?php echo get_option( 'swg-auth-serverLoadLevel' ) === 'heavy' ? ' selected="selected"' : ''; ?>>heavy</option>

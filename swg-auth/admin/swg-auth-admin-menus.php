@@ -31,7 +31,7 @@ function swg_auth_admin_menus() {
 
   add_submenu_page(
     'swg-auth-settings',
-    'SWG Server Settings (BETA)',
+    'SWG Server Settings',
     'Server Settings',
     'administrator',
     'swg-auth-server-settings',
@@ -93,6 +93,10 @@ function swg_auth_admin_commands_html() {
 // Include the Admin CSS
 add_action( 'admin_enqueue_scripts', 'swg_auth_admin_enqueue_scripts' );
 function swg_auth_admin_enqueue_scripts() {
+  if ( ( $_GET['page'] ?? '' ) === 'swg-auth-server-settings' ) {
+    wp_enqueue_style( 'swg-server-settings', plugins_url( 'css/swg-server-settings.css', __FILE__ ), array(), filemtime(__DIR__.'/css/swg-server-settings.css') );
+    wp_enqueue_script( 'swg-server-settings', plugins_url( 'js/swg-server-settings.js', __FILE__ ), array(), filemtime(__DIR__.'/js/swg-server-settings.js'), true );
+  }
   if ( isset( $_GET['page'] ) && 'swg-auth-admin-commands' === $_GET['page'] ) {
     wp_enqueue_style( 'swg-command-reference', plugins_url( 'css/swg-command-reference.css', __FILE__ ), array(), '1.0' );
     wp_enqueue_script( 'swg-command-reference', plugins_url( 'js/swg-command-reference.js', __FILE__ ), array(), '1.0', true );

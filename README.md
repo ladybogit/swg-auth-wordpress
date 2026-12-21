@@ -1,5 +1,13 @@
 # SWG Authentication for WordPress v1.0.0
 
+## Live server settings
+
+Under **SWG Server Settings → Event Schedule**, enable Auto for each event you want to manage and save. Months are inclusive and repeat annually in WordPress time. Life Day crosses New Year. With Life Day Auto enabled, grantGift turns on at midnight on December 26 in WordPress time and turns off when the scheduled event ends. Spring Cleaning and Festival of Harmony need confirmed boolean GameServer keys from your game scripts. WebCFG calculates the switches on request. A running server needs to load the updated configuration for changes to take effect.
+
+Open **SWG Server Settings → Live CFG** to compare supported settings on disk with WordPress. Select a galaxy and click Refresh to see the latest report. The editor tabs load fresh values automatically. Use **Show saved values** to review WordPress alone. Saving applies the entire tab to the shared WordPress settings, including hidden rows. It never writes Linux files.
+
+For an existing Ops installation, update the plugin and copy `monitor.php` and `swg-live-cfg.php` from the Ops folder to `~/swg-main/ops/`. When no restart is pending, run `bash ~/swg-main/ops/logging-control.sh monitor restart`. Allow up to a minute for a report.
+
 [Setup and operations guide](SWG-Auth-Guide.html) — Open the downloaded HTML file in a browser for WordPress installation, game server configuration, openSUSE monitoring and troubleshooting.
 
 ## Account pages

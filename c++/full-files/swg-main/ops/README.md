@@ -2,6 +2,10 @@
 
 Use this one folder for the Shadhowfire installation. It replaces the separate HTTPS, planets and logging updates. Keep it outside the web root. Do not run update-planets.sh or the older split installers afterwards.
 
+## Live CFG
+
+Update WordPress and place both `monitor.php` and `swg-live-cfg.php` in the existing Ops directory. With no restart pending, run `bash ~/swg-main/ops/logging-control.sh monitor restart`. Refresh **SWG Server Settings → Live CFG** after 30–60 seconds. The monitor reads supported fields from `exe/linux/servercommon.cfg` and its includes within the configured game root. It sends a filtered report through the existing heartbeat. No write access to CFG files is needed.
+
 ## Existing openSUSE server
 
 Copy this entire ops folder to /home/swg/ops on openSUSE. Use the swg account. Keep the monitor running and do not queue restarts during setup. Keep the incoming folder separate from ~/swg-main/ops so the installer can back up the live files. No extraction step is needed.

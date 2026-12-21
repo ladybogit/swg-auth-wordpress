@@ -67,6 +67,7 @@ include( plugin_dir_path( __FILE__ ) . 'includes/swg-auth-admin-commands.php' );
 include( plugin_dir_path( __FILE__ ) . 'includes/swg-auth-account-bits.php' );
 
 // Run when WordPress is loaded
+require_once __DIR__ . '/includes/swg-event-calendar.php';
 add_action( 'wp_loaded', 'swg_auth_run' );
 function swg_auth_run() {
   include( plugin_dir_path( __FILE__ ) . 'includes/swg-auth-check.php' );

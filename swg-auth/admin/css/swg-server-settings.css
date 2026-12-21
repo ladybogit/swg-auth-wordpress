@@ -1,0 +1,26 @@
+#swg-cfg .cfg-head, #swg-cfg .cfg-tools, #swg-cfg .cfg-head form {
+    display:flex; flex-wrap:wrap; gap:12px; align-items:center;
+}
+#swg-cfg .cfg-head {
+    justify-content:space-between; padding:22px; margin:14px 0;
+    background:linear-gradient(115deg,#102c39,#16595d); color:#e1f1f1; border-radius:6px;
+}
+#swg-cfg .cfg-head h2 {color:white; font-size:24px; margin:10px 0}
+#swg-cfg .cfg-status {color:#ffdc91; font-weight:600}
+#swg-cfg .current {color:#89f4c6}
+#swg-cfg .cfg-counts {display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:16px 0}
+#swg-cfg .cfg-counts div, #swg-cfg .cfg-editor, #swg-cfg .cfg-tools {
+    background:white; border:1px solid #c3cdd1; border-radius:5px; padding:16px;
+}
+#swg-cfg .cfg-counts b {display:block;color:#14565b;font-size:26px;line-height:1.4}
+#swg-cfg .cfg-tools {margin:16px 0 8px}
+#swg-cfg input[type=search] {flex:1;min-width:170px}
+#swg-cfg .cfg-scroll {overflow:auto;max-height:62vh}
+#swg-cfg .cfg-scroll thead th {position:sticky;top:0;background:#173b47;color:white}
+#swg-cfg small {display:block;color:#126665}
+#swg-cfg [data-diff="1"] td:nth-child(4) {color:#904300;font-weight:bold}
+#swg-cfg [data-conflict="1"] td:nth-child(4) {color:#ad2828}
+#swg-cfg tr[hidden] {display:none}
+#swg-cfg .cfg-editor tr {border-bottom:1px solid #e2e8eb}
+#swg-cfg .cfg-editor textarea {width:100%;font-family:monospace}
+#swg-cfg summary {cursor:pointer;color:#12576a;font-weight:600}

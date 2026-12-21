@@ -182,6 +182,11 @@ function ops_heartbeat( $cfg, $nodes, $job, $timeout ) {
     }
     $data = array( 'nodes'=>$nodes, 'status'=>array_intersect_key( $job, array_flip( array( 'id','phase','due' ) ) ) );
     $data['logReport'] = $batch;
+    static $nextConfig = 0;
+    if ( time() >= $nextConfig && is_file(__DIR__.'/swg-live-cfg.php') ) {
+        require_once __DIR__.'/swg-live-cfg.php';
+        $data['config'] = swg_cfg_scan($cfg['root']);
+    }
     $ctx = stream_context_create( array( 'ssl'=>ops_tls_options( $cfg ), 'http'=>array(
         'method'=>'POST', 'timeout'=>$timeout, 'follow_location'=>0,
         'header'=>"Content-Type: application/json\r\nX-SWG-Ops: " . getenv( 'SWG_OPS_KEY' ) . "\r\nX-SWG-Galaxy: " . $cfg['galaxy'] . "\r\n",
@@ -195,6 +200,7 @@ function ops_heartbeat( $cfg, $nodes, $job, $timeout ) {
     }
     $response = json_decode( $raw, true, 32, JSON_THROW_ON_ERROR );
     if ( ! is_array( $response ) || ! array_key_exists( 'job', $response ) ) throw new RuntimeException( 'Invalid heartbeat.' );
+    if ( isset($data['config']) ) $nextConfig = time()+30;
     $batch = null;
     return $response['job'];
 }

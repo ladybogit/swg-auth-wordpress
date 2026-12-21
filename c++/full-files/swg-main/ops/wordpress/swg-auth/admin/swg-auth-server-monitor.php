@@ -1,6 +1,7 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 require_once __DIR__ . '/swg-auth-server-alerts.php';
+require_once __DIR__ . '/swg-live-cfg.php';
 
 // Each key is dedicated to one galaxy. Agents report process identities, never commands.
 function swg_ops_galaxies() {
@@ -53,6 +54,13 @@ function swg_ops_heartbeat( $request ) {
         );
     }
     $snapshot = array( 'time' => time(), 'nodes' => $nodes );
+    if ( isset( $data['config'] ) ) {
+        $config = swg_cfg_clean( $data['config'] );
+        if ( $config !== null ) {
+            $config['time'] = $snapshot['time'];
+            update_option( $prefix . 'live_cfg', $config, false );
+        }
+    }
     swg_ops_record_alerts( $prefix, $snapshot, $data['logReport'] ?? null );
     update_option( $prefix . 'snapshot', $snapshot, false );
     $job = get_option( $prefix . 'job' );
