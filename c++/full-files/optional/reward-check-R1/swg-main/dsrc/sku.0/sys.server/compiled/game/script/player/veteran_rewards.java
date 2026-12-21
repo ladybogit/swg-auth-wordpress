@@ -211,6 +211,120 @@ public class veteran_rewards extends script.base_script
         }
         return SCRIPT_CONTINUE;
     }
+    // UI groups are independent of events.tab Category, which controls claim order.
+    private static final String[] REWARD_GROUPS = {
+        "Publish / Chapter Gifts", "SWG Anniversary Rewards", "Core Game & Expansion Rewards",
+        "Fan Faire Rewards", "Free Month & Loyalty Rewards", "House Demolition Rewards",
+        "Veteran Rewards", "Other Rewards"
+    };
+
+    private static int rewardGroup(String raw)
+    {
+        String id = raw.startsWith("*") ? raw.substring(1) : raw;
+        if (id.startsWith("pr_pub") || id.equals("pr_arbiter") || id.equals("pr_oppressor")
+            || id.equals("pr_bnar") || id.equals("pr_kenobi") || id.equals("pr_corellia")
+            || id.equals("pr_ryatt") || id.equals("pr_mustafar"))
+            return 0;
+        if (id.indexOf("yrAnn") >= 0 || id.equals("30thAnn") || id.startsWith("pr_poster")
+            || id.equals("pr_five") || id.equals("pr_optics") || id.equals("pr_six")
+            || id.equals("pr_tie") || id.equals("pr_xwing"))
+            return 1;
+        if (id.equals("6moJTL") || id.equals("ROWpreorder") || id.equals("ROWretail")
+            || id.equals("ToOWretail") || id.equals("ToOWpreorder") || id.equals("StarterKit")
+            || id.equals("COAretail") || id.equals("itvRoyal") || id.equals("pr_flash") || id.equals("pr_wheel"))
+            return 2;
+        if (id.equals("April2006Roadshow") || id.equals("Summit2007") || id.equals("fan_gathering_08")
+            || id.equals("pr_target") || id.equals("pr_dumpster"))
+            return 3;
+        if (id.equals("pr_hoth") || id.startsWith("pr_sarlacc") || id.startsWith("pr_frigate")
+            || id.equals("pr_siege") || id.equals("pr_triumph") || id.equals("pr_victory"))
+            return 4;
+        if (id.equals("HousePackupReward"))
+            return 5;
+        if (id.endsWith("mo"))
+            return 6;
+        return 7;
+    }
+
+    private static int[] rewardGroupCounts(String[] events)
+    {
+        int[] counts = new int[REWARD_GROUPS.length];
+        for (String event : events)
+            ++counts[rewardGroup(event)];
+        return counts;
+    }
+
+    private void showRewardPage(obj_id self, int pid) throws InterruptedException
+    {
+        utils.setScriptVar(self, SCRIPTVAR_REWARD_PID, pid);
+        showSUIPage(pid);
+    }
+
+    private String[] takeRewardPage(obj_id self, dictionary params) throws InterruptedException
+    {
+        if (params == null || params.isEmpty() || !utils.hasScriptVar(self, SCRIPTVAR_REWARD_PID)
+            || params.getInt("pageId") != utils.getIntScriptVar(self, SCRIPTVAR_REWARD_PID))
+            return null;
+        String[] events = utils.getStringArrayScriptVar(self, SCRIPTVAR_ALL_EVENTS);
+        utils.removeScriptVar(self, SCRIPTVAR_REWARD_PID);
+        utils.removeScriptVar(self, SCRIPTVAR_ALL_EVENTS);
+        return events;
+    }
+
+    private void showRewardGroup(obj_id self, String[] events, int group, int count) throws InterruptedException
+    {
+        Vector choices = new Vector();
+        String[] visible = new String[count];
+        int row = 0;
+        boolean hasMore = false;
+        for (String raw : events)
+        {
+            if (rewardGroup(raw) != group)
+                continue;
+            boolean more = raw.startsWith("*");
+            String event = more ? raw.substring(1) : raw;
+            visible[row++] = event;
+            hasMore |= more;
+            String color = more ? "@veteran_new:color_lime_green " : "@veteran_new:empty_string ";
+            choices.addElement(color + veteranGetEventAnnouncement(event));
+        }
+        String prompt = "@veteran_new:announcement";
+        if (hasMore)
+            prompt += "\n \n" + MULTIPLE_EVENTS_HELP_TEXT;
+        utils.setScriptVar(self, SCRIPTVAR_ALL_EVENTS, visible);
+        int pid = sui.listbox(self, self, prompt, sui.OK_CANCEL, REWARD_GROUPS[group], choices, "handleRewardGroup", false, false);
+        sui.setSUIProperty(pid, sui.LISTBOX_BTN_CANCEL, sui.PROP_TEXT, "Back");
+        sui.listboxUseOtherButton(pid, CHOICE_LAUNCH_BROWSER);
+        showRewardPage(self, pid);
+    }
+
+    public int handleRewardGroup(obj_id self, dictionary params) throws InterruptedException
+    {
+        String[] visible = takeRewardPage(self, params);
+        if (visible == null || hasClaimInProgress(self))
+            return SCRIPT_CONTINUE;
+        int bp = sui.getIntButtonPressed(params);
+        int row = sui.getListboxSelectedRow(params);
+        if (bp == sui.BP_CANCEL || row < 0 || row >= visible.length)
+        {
+            checkForVeteranRewards(self);
+            return SCRIPT_CONTINUE;
+        }
+        if (bp == sui.BP_OK)
+            chooseRewardForEvent(self, visible[row]);
+        else if (bp == sui.BP_REVERT)
+        {
+            String url = veteranGetEventUrl(visible[row]);
+            if (url != null && url.length() > 0)
+                launchClientWebBrowser(self, url);
+            else
+                sendSystemMessage(self, SID_SORRY_NO_INFO);
+            checkForVeteranRewards(self);
+        }
+        return SCRIPT_CONTINUE;
+    }
+
+
     public boolean checkForVeteranRewards(obj_id self) throws InterruptedException
     {
         utils.removeScriptVar(self, SCRIPTVAR_EVENT);
@@ -223,30 +337,19 @@ public class veteran_rewards extends script.base_script
             if ((events != null) && (events.length > 0))
             {
                 Vector choices = new Vector();
+                int[] counts = rewardGroupCounts(events);
+                for (int group = 0; group < counts.length; ++group)
+                {
+                    if (counts[group] > 0)
+                        choices.addElement(REWARD_GROUPS[group] + " (" + counts[group] + ")");
+                }
+                choices.addElement("");
                 choices.addElement(CHOICE_ASK_NEXT_LOGIN);
                 choices.addElement(CHOICE_ASK_ONE_DAY);
                 choices.addElement(CHOICE_ASK_ONE_WEEK);
-                choices.addElement("");
-                boolean hasMore = false;
-                for (int i = 0; i < events.length; ++i)
-                {
-                    if (events[i].startsWith("*"))
-                    {
-                        hasMore = true;
-                        events[i] = events[i].substring(1);
-                        choices.addElement("@veteran_new:color_lime_green " + veteranGetEventAnnouncement(events[i]));
-                    }
-                    else 
-                    {
-                        choices.addElement("@veteran_new:empty_string " + veteranGetEventAnnouncement(events[i]));
-                    }
-                }
                 utils.setScriptVar(self, SCRIPTVAR_ALL_EVENTS, events);
-                String announcement = "@veteran_new:announcement";
-                if (hasMore)
-                {
-                    announcement += "\n \n" + MULTIPLE_EVENTS_HELP_TEXT;
-                }
+                String announcement = "Select a category to browse your available rewards, or choose a reminder below.";
+
                 if (utils.hasScriptVar(self, SCRIPTVAR_REWARD_PID))
                 {
                     int oldpid = utils.getIntScriptVar(self, SCRIPTVAR_REWARD_PID);
@@ -257,9 +360,7 @@ public class veteran_rewards extends script.base_script
                     }
                 }
                 int pid = sui.listbox(self, self, announcement, sui.OK_ONLY, ANNOUNCEMENT_BOX_TITLE, choices, "handleRewardAnnouncement", false, false);
-                sui.listboxUseOtherButton(pid, CHOICE_LAUNCH_BROWSER);
-                showSUIPage(pid);
-                utils.setScriptVar(self, SCRIPTVAR_REWARD_PID, pid);
+                showRewardPage(self, pid);
                 return true;
             }
         }
@@ -277,15 +378,9 @@ public class veteran_rewards extends script.base_script
     }
     public int handleRewardAnnouncement(obj_id self, dictionary params) throws InterruptedException
     {
-        String[] events = utils.getStringArrayScriptVar(self, SCRIPTVAR_ALL_EVENTS);
-        utils.removeScriptVar(self, SCRIPTVAR_EVENT);
-        utils.removeScriptVar(self, SCRIPTVAR_ALL_EVENTS);
-        utils.removeScriptVar(self, SCRIPTVAR_ITEM);
-        utils.removeScriptVar(self, SCRIPTVAR_REWARD_TAGS);
-        if ((events == null) || (events.length == 0))
-        {
+        String[] events = takeRewardPage(self, params);
+        if (events == null || events.length == 0 || hasClaimInProgress(self))
             return SCRIPT_CONTINUE;
-        }
         int rowSelected = sui.getListboxSelectedRow(params);
         int bp = sui.getIntButtonPressed(params);
         if (((bp != sui.BP_OK) && (bp != sui.BP_REVERT)) || rowSelected < 0)
@@ -302,6 +397,27 @@ public class veteran_rewards extends script.base_script
             }
             return SCRIPT_CONTINUE;
         }
+        int[] counts = rewardGroupCounts(events);
+        for (int group = 0; group < counts.length; ++group)
+        {
+            if (counts[group] == 0)
+                continue;
+            if (rowSelected == 0)
+            {
+                if (bp == sui.BP_OK)
+                    showRewardGroup(self, events, group, counts[group]);
+                return SCRIPT_CONTINUE;
+            }
+            --rowSelected;
+        }
+        // Skip the blank separator before the original three reminder options.
+        --rowSelected;
+        if (rowSelected < 0)
+        {
+            checkForVeteranRewards(self);
+            return SCRIPT_CONTINUE;
+        }
+
         if (rowSelected == 0)
         {
             if (bp == sui.BP_OK)
@@ -331,32 +447,6 @@ public class veteran_rewards extends script.base_script
                 setObjVar(self, OBJVAR_NEXT_PROMPT_TIME, nextPromptTime);
             }
             return SCRIPT_CONTINUE;
-        }
-        if (rowSelected == 3)
-        {
-            return SCRIPT_CONTINUE;
-        }
-        rowSelected = rowSelected - 4;
-        if (rowSelected >= events.length)
-        {
-            return SCRIPT_CONTINUE;
-        }
-        if (bp == sui.BP_OK)
-        {
-            chooseRewardForEvent(self, events[rowSelected]);
-        }
-        else 
-        {
-            String webSite = veteranGetEventUrl(events[rowSelected]);
-            if (webSite != null && !webSite.equals(""))
-            {
-                launchClientWebBrowser(self, webSite);
-            }
-            else 
-            {
-                sendSystemMessage(self, SID_SORRY_NO_INFO);
-            }
-            checkForVeteranRewards(self);
         }
         return SCRIPT_CONTINUE;
     }
