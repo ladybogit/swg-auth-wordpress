@@ -358,6 +358,7 @@ $feature_ids = get_user_meta( $user->ID, 'swg-auth-feature-ids', true );
     <td>
       <input type="number" name="swg-auth-buddy-points" min="0" value="<?php echo ( $buddy_points === '' ) ? '0' : esc_attr( $buddy_points ); ?>">
       <span class="description">Referral reward points</span>
+      <?php swg_buddy_admin_summary($user->ID); ?>
     </td>
   </tr>
 
@@ -490,7 +491,8 @@ $coa_checked = ( $expansion_coa === '' || $expansion_coa === 'on' );
       <label for="swg-auth-expansion-jtl">Jump to Lightspeed (JTL)</label>
     </th>
     <td>
-      <input type="checkbox" name="swg-auth-expansion-jtl" <?php echo $jtl_checked ? 'checked' : ''; ?>>
+      <input type="hidden" name="swg-auth-expansion-jtl" value="off">
+      <input type="checkbox" id="swg-auth-expansion-jtl" name="swg-auth-expansion-jtl" value="on" <?php echo $jtl_checked ? 'checked' : ''; ?>>
       <span class="description">Enable Jump to Lightspeed expansion access</span>
     </td>
   </tr>
@@ -500,7 +502,8 @@ $coa_checked = ( $expansion_coa === '' || $expansion_coa === 'on' );
       <label for="swg-auth-expansion-ep3">Episode 3: Revenge of the Sith</label>
     </th>
     <td>
-      <input type="checkbox" name="swg-auth-expansion-ep3" <?php echo $ep3_checked ? 'checked' : ''; ?>>
+      <input type="hidden" name="swg-auth-expansion-ep3" value="off">
+      <input type="checkbox" id="swg-auth-expansion-ep3" name="swg-auth-expansion-ep3" value="on" <?php echo $ep3_checked ? 'checked' : ''; ?>>
       <span class="description">Enable Episode 3 expansion access</span>
     </td>
   </tr>
@@ -510,7 +513,8 @@ $coa_checked = ( $expansion_coa === '' || $expansion_coa === 'on' );
       <label for="swg-auth-expansion-tow">Trials of Obi-Wan</label>
     </th>
     <td>
-      <input type="checkbox" name="swg-auth-expansion-tow" <?php echo $tow_checked ? 'checked' : ''; ?>>
+      <input type="hidden" name="swg-auth-expansion-tow" value="off">
+      <input type="checkbox" id="swg-auth-expansion-tow" name="swg-auth-expansion-tow" value="on" <?php echo $tow_checked ? 'checked' : ''; ?>>
       <span class="description">Enable Trials of Obi-Wan expansion access</span>
     </td>
   </tr>
@@ -520,7 +524,8 @@ $coa_checked = ( $expansion_coa === '' || $expansion_coa === 'on' );
       <label for="swg-auth-expansion-cu">Combat Upgrade</label>
     </th>
     <td>
-      <input type="checkbox" name="swg-auth-expansion-cu" <?php echo $cu_checked ? 'checked' : ''; ?>>
+      <input type="hidden" name="swg-auth-expansion-cu" value="off">
+      <input type="checkbox" id="swg-auth-expansion-cu" name="swg-auth-expansion-cu" value="on" <?php echo $cu_checked ? 'checked' : ''; ?>>
       <span class="description">Enable Combat Upgrade expansion access</span>
     </td>
   </tr>
@@ -530,7 +535,8 @@ $coa_checked = ( $expansion_coa === '' || $expansion_coa === 'on' );
       <label for="swg-auth-expansion-nge">New Game Enhancements (NGE)</label>
     </th>
     <td>
-      <input type="checkbox" name="swg-auth-expansion-nge" <?php echo $nge_checked ? 'checked' : ''; ?>>
+      <input type="hidden" name="swg-auth-expansion-nge" value="off">
+      <input type="checkbox" id="swg-auth-expansion-nge" name="swg-auth-expansion-nge" value="on" <?php echo $nge_checked ? 'checked' : ''; ?>>
       <span class="description">Enable New Game Enhancements expansion access</span>
     </td>
   </tr>
@@ -540,7 +546,8 @@ $coa_checked = ( $expansion_coa === '' || $expansion_coa === 'on' );
       <label for="swg-auth-expansion-coa">Complete Online Adventures</label>
     </th>
     <td>
-      <input type="checkbox" name="swg-auth-expansion-coa" <?php echo $coa_checked ? 'checked' : ''; ?>>
+      <input type="hidden" name="swg-auth-expansion-coa" value="off">
+      <input type="checkbox" id="swg-auth-expansion-coa" name="swg-auth-expansion-coa" value="on" <?php echo $coa_checked ? 'checked' : ''; ?>>
       <span class="description">Enable Complete Online Adventures expansion access</span>
     </td>
   </tr>

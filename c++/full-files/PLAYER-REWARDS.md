@@ -1,10 +1,28 @@
 # Nested player rewards
 
-This update changes the player claim menu in script/player/veteran_rewards.java. It uses the categories in the [SWG Legends player reward guide](https://swglegends.com/wiki/index.php?title=Player_reward) as a reference. It does not change grant rules, reset claims, or change the numeric Category field in events.tab.
+The nested menu uses categories from the [SWG Legends player reward guide](https://swglegends.com/wiki/index.php?title=Player_reward). Expansion rewards use the Account Flags column. Existing claims and category order are preserved.
+
+## Expansion reward update
+
+Use the files in `c++/full-files/swg-main`. Back up and replace both files at these relative paths on your game host.
+
+- `dsrc/sku.0/sys.server/compiled/game/datatables/veteran_rewards/events.tab`
+- `data/sku.0/sys.server/compiled/game/datatables/veteran_rewards/events.iff`
+
+The second file is already compiled. Restart affected game servers during maintenance. Use the updated WordPress plugin with the ConnectionServer account-bits bridge enabled. Save expansion selections in Users → Edit User and sign back into the game. Previously empty preferences default to enabled. If the bridge falls back to server defaults, those game bits determine eligibility.
+
+| Plugin expansion | Account Flags | Events |
+| --- | ---: | --- |
+| Jump to Lightspeed | 16 | 6moJTL |
+| Rage of the Wookiees | 512 | ROWpreorder, ROWretail |
+| Trials of Obi-Wan | 32768 | ToOWpreorder, ToOWretail |
+| Complete Online Adventures | 524288 | COAretail |
+
+The plugin supplies one ownership flag per expansion, so preorder and retail rewards share that flag. Verify with an unclaimed reward on a test account before and after disabling the corresponding expansion.
 
 ## Install on a server with the existing reward tables
 
-Back up your current script. Extract player-rewards-nested.zip into a staging folder. Merge the included swg-main/dsrc tree into your server checkout. The only replacement is:
+For the optional nested menu, back up your current script and copy the following file from the full-files tree:
 
     ~/swg-main/dsrc/sku.0/sys.server/compiled/game/script/player/veteran_rewards.java
 

@@ -50,70 +50,19 @@ function swg_auth_admin_level_update( $user_id ) {
   return update_user_meta( $user_id, 'swg-auth-admin-level', $admin_level );
 }
 
-add_action( 'edit_user_profile_update', 'swg_auth_expansion_jtl_update' );
-function swg_auth_expansion_jtl_update( $user_id ) {
-  if ( ! current_user_can( 'edit_user', $user_id ) ) {
-    return false;
+add_action( 'edit_user_profile_update', 'swg_auth_expansions_update' );
+add_action( 'personal_options_update', 'swg_auth_expansions_update' );
+function swg_auth_expansions_update( $user_id ) {
+  if ( ! current_user_can( 'administrator' ) || ! current_user_can( 'edit_user', $user_id ) ) {
+    return;
   }
-  if ( ! isset( $_POST['swg-auth-expansion-jtl'] ) ) {
-    return update_user_meta( $user_id, 'swg-auth-expansion-jtl', null );
+  // Empty metadata means enabled by default. Store explicit opt-outs from the profile.
+  foreach ( array( 'jtl', 'ep3', 'tow', 'cu', 'nge', 'coa' ) as $expansion ) {
+    $key = 'swg-auth-expansion-' . $expansion;
+    if ( isset( $_POST[$key] ) && in_array( $_POST[$key], array( 'on', 'off' ), true ) ) {
+      update_user_meta( $user_id, $key, $_POST[$key] );
+    }
   }
-  return update_user_meta( $user_id, 'swg-auth-expansion-jtl', $_POST['swg-auth-expansion-jtl'] );
-}
-
-add_action( 'edit_user_profile_update', 'swg_auth_expansion_ep3_update' );
-function swg_auth_expansion_ep3_update( $user_id ) {
-  if ( ! current_user_can( 'edit_user', $user_id ) ) {
-    return false;
-  }
-  if ( ! isset( $_POST['swg-auth-expansion-ep3'] ) ) {
-    return update_user_meta( $user_id, 'swg-auth-expansion-ep3', null );
-  }
-  return update_user_meta( $user_id, 'swg-auth-expansion-ep3', $_POST['swg-auth-expansion-ep3'] );
-}
-
-add_action( 'edit_user_profile_update', 'swg_auth_expansion_tow_update' );
-function swg_auth_expansion_tow_update( $user_id ) {
-  if ( ! current_user_can( 'edit_user', $user_id ) ) {
-    return false;
-  }
-  if ( ! isset( $_POST['swg-auth-expansion-tow'] ) ) {
-    return update_user_meta( $user_id, 'swg-auth-expansion-tow', null );
-  }
-  return update_user_meta( $user_id, 'swg-auth-expansion-tow', $_POST['swg-auth-expansion-tow'] );
-}
-
-add_action( 'edit_user_profile_update', 'swg_auth_expansion_cu_update' );
-function swg_auth_expansion_cu_update( $user_id ) {
-  if ( ! current_user_can( 'edit_user', $user_id ) ) {
-    return false;
-  }
-  if ( ! isset( $_POST['swg-auth-expansion-cu'] ) ) {
-    return update_user_meta( $user_id, 'swg-auth-expansion-cu', null );
-  }
-  return update_user_meta( $user_id, 'swg-auth-expansion-cu', $_POST['swg-auth-expansion-cu'] );
-}
-
-add_action( 'edit_user_profile_update', 'swg_auth_expansion_nge_update' );
-function swg_auth_expansion_nge_update( $user_id ) {
-  if ( ! current_user_can( 'edit_user', $user_id ) ) {
-    return false;
-  }
-  if ( ! isset( $_POST['swg-auth-expansion-nge'] ) ) {
-    return update_user_meta( $user_id, 'swg-auth-expansion-nge', null );
-  }
-  return update_user_meta( $user_id, 'swg-auth-expansion-nge', $_POST['swg-auth-expansion-nge'] );
-}
-
-add_action( 'edit_user_profile_update', 'swg_auth_expansion_coa_update' );
-function swg_auth_expansion_coa_update( $user_id ) {
-  if ( ! current_user_can( 'edit_user', $user_id ) ) {
-    return false;
-  }
-  if ( ! isset( $_POST['swg-auth-expansion-coa'] ) ) {
-    return update_user_meta( $user_id, 'swg-auth-expansion-coa', null );
-  }
-  return update_user_meta( $user_id, 'swg-auth-expansion-coa', $_POST['swg-auth-expansion-coa'] );
 }
 
 add_action( 'edit_user_profile_update', 'swg_auth_skip_tutorial_update' );

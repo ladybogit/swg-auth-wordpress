@@ -107,6 +107,7 @@ add_action( 'template_redirect', function () {
                         <dd><?php echo esc_html( '' === $value ? '—' : $value ); ?></dd></div>
                 <?php endforeach; ?>
             </dl>
+            <?php swg_buddy_profile($user->ID); ?>
             <div class="crate-actions">
                 <a href="<?php echo esc_url( home_url( '/' ) ); ?>">Home</a>
                 <a href="<?php echo esc_url( wp_logout_url( home_url( '/' ) ) ); ?>">Sign out</a>

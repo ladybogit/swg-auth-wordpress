@@ -26,7 +26,11 @@ add_action( 'template_redirect', function () {
         $redirect = isset( $_GET['redirect_to'] ) && is_string( $_GET['redirect_to'] )
             ? wp_validate_redirect( wp_unslash( $_GET['redirect_to'] ), '' ) : '';
         nocache_headers();
-        wp_safe_redirect( $login ? wp_login_url( $redirect ) : wp_registration_url() );
+        $url = $login ? wp_login_url( $redirect ) : wp_registration_url();
+        if ( !$login && isset($_GET['ref']) && swg_buddy_input() !== '' ) {
+            $url = add_query_arg('ref', rawurlencode(swg_buddy_input()), $url);
+        }
+        wp_safe_redirect( $url );
         exit;
     }
 }, 1 );

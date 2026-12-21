@@ -77,6 +77,7 @@ if ( isset( $_GET['action'] ) && $_GET['action'] === 'swg-auth' ) {
   // parser currently consumes only "message"; a matching server patch can
   // read these fields and propagate them into the Connection/Game servers.
   if ( 'success' === $response['message'] ) {
+    swg_buddy_credit($user->ID);
     if ( $station_id > 0 ) {
       update_user_meta( $user->ID, 'swg-auth-station-id', $station_id );
       swg_auth_sync_account_features_to_oci( $user->ID, $station_id );

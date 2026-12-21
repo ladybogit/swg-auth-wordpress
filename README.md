@@ -1,5 +1,11 @@
 # SWG Authentication for WordPress v1.0.0
 
+### Refer a friend
+
+Signed-in players can copy an invitation link or code from **My profile** at `/user/`. The link fills the optional **Who referred you?** field on WordPress registration. Enable public registration to accept invites. Under **SWG Auth → User Defaults**, set **Points per referral** (initially 1). Zero closes new invitations. Pending referrals keep their original award. The inviting player earns points once when the friend first authenticates through the SWG game login. The balance is sent with the inviter's next game login. Inspect the friend's referral status under **Users → Edit User → Buddy Points**.
+
+Use **SWG Auth → User Defaults** to set expansion flags, subscription, tutorial skipping, track, buddy points, extra account age and starting feature IDs. Saving affects future registrations and WordPress accounts created by administrators. Existing players keep their settings. Edit individual accounts under Users.
+
 ## Live server settings
 
 Under **SWG Server Settings → Event Schedule**, enable Auto for each event you want to manage and save. Months are inclusive and repeat annually in WordPress time. Life Day crosses New Year. With Life Day Auto enabled, grantGift turns on at midnight on December 26 in WordPress time and turns off when the scheduled event ends. Spring Cleaning and Festival of Harmony need confirmed boolean GameServer keys from your game scripts. WebCFG calculates the switches on request. A running server needs to load the updated configuration for changes to take effect.

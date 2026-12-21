@@ -93,8 +93,10 @@ function swg_auth_admin_commands_html() {
 // Include the Admin CSS
 add_action( 'admin_enqueue_scripts', 'swg_auth_admin_enqueue_scripts' );
 function swg_auth_admin_enqueue_scripts() {
-  if ( ( $_GET['page'] ?? '' ) === 'swg-auth-server-settings' ) {
+  if ( in_array( $_GET['page'] ?? '', array('swg-auth-server-settings','swg-user-defaults'), true ) ) {
     wp_enqueue_style( 'swg-server-settings', plugins_url( 'css/swg-server-settings.css', __FILE__ ), array(), filemtime(__DIR__.'/css/swg-server-settings.css') );
+  }
+  if ( ( $_GET['page'] ?? '' ) === 'swg-auth-server-settings' ) {
     wp_enqueue_script( 'swg-server-settings', plugins_url( 'js/swg-server-settings.js', __FILE__ ), array(), filemtime(__DIR__.'/js/swg-server-settings.js'), true );
   }
   if ( isset( $_GET['page'] ) && 'swg-auth-admin-commands' === $_GET['page'] ) {

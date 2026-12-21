@@ -125,6 +125,11 @@ footer,aside p{color:var(--dim);font-size:14px}
 <p>Click <strong>Save Settings</strong>, then <strong>Test saved connection</strong>. A successful result confirms the saved connection can run <code>SELECT 1 FROM DUAL</code>. Check the Resources page separately to verify access to game data.</p>
 </section>
 <section id="connect"><small>03 / WordPress + game host</small><h2>Connect the game server</h2>
+<h3>Set defaults for new users</h3>
+<h4>Buddy points and invitations</h4>
+<p>Set <strong>Points per referral</strong> in SWG Auth → User Defaults. The initial award is one point. Zero disables new invites. Enable WordPress registration so players can copy a link or code from <strong>My profile → Refer a friend</strong> at <code>/user/</code>. The link fills the optional <strong>Who referred you?</strong> field. Players can also enter a code manually.</p>
+<p>The inviter receives the amount set at registration once the friend successfully signs into the game. The inviter can see the balance on their profile and refresh it in game by signing back in. Check the friend's status under Users → Edit User → Buddy Points.</p>
+<p>Open <strong>SWG Auth → User Defaults</strong>. Select expansion flags and a subscription, then set tutorial skipping, track, buddy points and extra account age in seconds. Optional starting feature IDs use one ID and quantity per line, such as <code>12345:1</code>. Save before creating accounts. Existing players remain unchanged. Use Users → Edit User for individual changes.</p>
 <h3>Load the current server configuration</h3>
 <p><strong>Annual events.</strong> Open SWG Server Settings → Event Schedule. Check Auto for each event, choose the first and last months and save. Both months are included, even across New Year. With Life Day Auto enabled, grantGift turns on at midnight on December 26 in WordPress time and turns off when the scheduled event ends. Spring Cleaning and Festival of Harmony require matching GameServer switches. WebCFG uses the WordPress timezone and updates on request. Reload the configuration on the game host to apply changes. The calendar never restarts the galaxy.</p>
 <p>Update the plugin and copy <code>monitor.php</code> and <code>swg-live-cfg.php</code> into <code>~/swg-main/ops/</code> on a configured Ops host. When no restart is pending, run <code>bash ~/swg-main/ops/logging-control.sh monitor restart</code>. Wait up to a minute, then open <strong>SWG Server Settings → Live CFG</strong> and click Refresh.</p>
@@ -156,6 +161,7 @@ footer,aside p{color:var(--dim);font-size:14px}
 <p>Ultimate Member is optional. The direct WordPress screens are <code>/wp-login.php</code> and <code>/wp-login.php?action=register</code>.</p>
 </section>
 <section id="rewards"><small>04 / Optional game update</small><h2>Nested player rewards</h2>
+<p><strong>Expansion eligibility.</strong> Install the updated events.tab and events.iff from the full-files tree as described in PLAYER-REWARDS.md. With the account-bits bridge enabled, the Jump to Lightspeed, Rage of the Wookiees, Trials of Obi-Wan and Complete Online Adventures checkboxes control six rewards. Retail and preorder rewards share the expansion flag. Save the user profile and log back into the game to refresh the bits. Existing claims are preserved.</p>
 <p>Extract <code>c++/full-files/player-rewards-nested.zip</code> into a staging directory. Back up the existing player script and merge the included <code>swg-main/dsrc</code> tree into the matching game checkout. This changes <code>script/player/veteran_rewards.java</code> without replacing reward tables or claim history.</p>
 <pre><code>cd ~/swg-main
 ant compile_java</code></pre>
