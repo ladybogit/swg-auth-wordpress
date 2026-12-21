@@ -48,6 +48,10 @@ Use HTTPS before accepting public logins. Web login failures and registration su
 
 ## Configuration
 
+### Server monitor key
+
+In **SWG Auth → Settings → Secret Keys**, find **SWG_OPS_KEY** below **LoginServer Key**. Enter the exact galaxy name from `monitor.json`, choose **Generate New Key** and **Save Settings**. Copy the saved value to the monitor's private `SWG_OPS_KEY` environment variable and restart the monitor. Keep it separate from LoginServer and ticket keys. See [monitor setup](c++/full-files/swg-main/ops/SETUP.md) for service configuration and additional galaxies.
+
 ### Database Settings
 
 Open **SWG Auth → Settings → Database**. Enter the Oracle username, password, host and port (default `1521`). Choose **SID** for an instance identifier or **Service name** for a named service. Existing installations default to SID.

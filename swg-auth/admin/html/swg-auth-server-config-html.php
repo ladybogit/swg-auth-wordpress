@@ -5,6 +5,10 @@ if ( ! defined( 'ABSPATH' ) ) {
   die;
 }
 
+if ( ! current_user_can( 'manage_options' ) ) {
+  return;
+}
+
 // Check for the secret keys
 $loginserver_key = get_option( 'swg-auth-loginserver-key' );
 $serverutility_key = get_option( 'swg-auth-serverutility-key' );
@@ -64,4 +68,37 @@ $account_bits_key = get_option( 'swg-auth-account-bits-key', '' );
   </code>
 </p>
 
+<hr>
+<h2>Server monitor</h2>
+<p>Keep these settings separate from <kbd>localOptions.cfg</kbd>. Only the monitor needs the key.</p>
+<?php
+$ops = get_option( 'swg-auth-ops', array() );
+$galaxy = $ops['galaxy'] ?? '';
+if ( empty( $ops['key'] ) || '' === $galaxy ) : ?>
+  <p>Save a galaxy and <a href="<?php echo esc_url( admin_url( 'admin.php?page=swg-auth-settings&tab=keys' ) ); ?>">SWG_OPS_KEY under Secret Keys</a> to display the monitor configuration.</p>
+<?php elseif ( defined( 'SWG_OPS_KEYS' ) && isset( SWG_OPS_KEYS[$galaxy] ) ) : ?>
+  <p>The key for <?php echo esc_html( $galaxy ); ?> is managed in <kbd>wp-config.php</kbd>. The saved settings key is inactive.</p>
+<?php else :
+  $endpoint = rest_url( 'swg-ops/v1/heartbeat' );
+  ?>
+  <h3>Monitor environment for <?php echo esc_html( $galaxy ); ?></h3>
+  <p>Save this line in <kbd>~/.config/swg-monitor.env</kbd> with file permissions <kbd>600</kbd>.</p>
+  <input class="large-text code" aria-label="Monitor environment setting" type="text" readonly
+         onclick="this.select()" value="<?php echo esc_attr( 'SWG_OPS_KEY=' . $ops['key'] ); ?>">
+  <h3>ops/monitor.json</h3>
+  <p>Replace the first two fields in the example file. Keep the remaining settings for your server.</p>
+  <?php if ( 'https' !== wp_parse_url( $endpoint, PHP_URL_SCHEME ) ) : ?>
+    <p><strong>The monitor requires HTTPS.</strong> Replace the example URL below with your public HTTPS endpoint before starting the monitor.</p>
+    <?php $endpoint = 'https://your-site.example/wp-json/swg-ops/v1/heartbeat'; ?>
+  <?php endif; ?>
+  <textarea class="large-text code" aria-label="Monitor JSON fields" rows="2" readonly onclick="this.select()"><?php
+    echo esc_textarea( '"galaxy": ' . wp_json_encode( $galaxy ) . ",\n" .
+      '"url": ' . wp_json_encode( $endpoint, JSON_UNESCAPED_SLASHES ) . ',' );
+  ?></textarea>
+  <h3>Game server and monitor</h3>
+  <p>Use the following line in the <kbd>[Service]</kbd> section of both user units, <kbd>swg-taskmanager.service</kbd> and <kbd>swg-monitor.service</kbd>. The sample units already include it. TaskManager must pass the directory to CentralServer.</p>
+  <input class="large-text code" aria-label="Shared operations directory" type="text" readonly
+         onclick="this.select()" value="Environment=SWG_OPS_DIR=%h/.swg-ops">
+  <p>Create the private directory with <code>install -d -m 700 "$HOME/.swg-ops"</code>. Restart the monitor after changing its key.</p>
+<?php endif; ?>
 </div>

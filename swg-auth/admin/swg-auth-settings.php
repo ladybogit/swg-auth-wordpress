@@ -251,6 +251,15 @@ function swg_auth_settings() {
     )
   );
 
+  register_setting( 'swg-auth-settings-keys', 'swg-auth-ops', array(
+    'type' => 'array',
+    'sanitize_callback' => 'swg_auth_validate_ops',
+    'show_in_rest' => false,
+    'default' => array(),
+  ) );
+  add_settings_field( 'swg-auth-ops', 'SWG_OPS_KEY', 'swg_auth_ops_key_html',
+    'swg-auth-settings-keys', 'swg-auth-secret-keys', array( 'label_for' => 'swg-auth-ops-key' ) );
+
   register_setting(
     'swg-auth-settings-keys',
     'swg-auth-serverutility-key',
@@ -1072,6 +1081,38 @@ function swg_auth_loginserver_key_html( $args ) {
   <?php
 }
 
+function swg_auth_validate_ops( $input ) {
+  $previous = get_option( 'swg-auth-ops', array() );
+  if ( ! is_string( $input['key'] ?? null ) || ! is_string( $input['galaxy'] ?? null ) ) {
+    return $previous;
+  }
+  $key = trim( $input['key'] );
+  $galaxy = trim( $input['galaxy'] );
+  if ( '' === $key ) return array();
+  if ( ! preg_match( '/^[A-Za-z0-9_.-]{1,64}$/D', $galaxy ) ||
+       ! preg_match( '/^[A-Za-z0-9_-]{32,}$/D', $key ) ) {
+    add_settings_error( 'swg-auth-ops', 'invalid_ops', 'Monitor settings unchanged. Check the galaxy name and use a key with at least 32 letters, digits, underscores or hyphens.' );
+    return $previous;
+  }
+  if ( defined( 'SWG_OPS_KEYS' ) && isset( SWG_OPS_KEYS[$galaxy] ) ) {
+    add_settings_error( 'swg-auth-ops', 'managed_ops', 'This galaxy already has a monitor key in wp-config.php. Its key takes precedence.' );
+    return $previous;
+  }
+  return compact( 'galaxy', 'key' );
+}
+
+function swg_auth_ops_key_html() {
+  $ops = get_option( 'swg-auth-ops', array() );
+  ?>
+  <input type="text" name="swg-auth-ops[key]" id="swg-auth-ops-key" size="40" autocomplete="off" spellcheck="false"
+         value="<?php echo esc_attr( $ops['key'] ?? '' ); ?>">
+  <button type="button" onclick="swg_auth_generate_secret_key('swg-auth-ops-key')">Generate New Key</button>
+  <p><label>Galaxy <input type="text" name="swg-auth-ops[galaxy]" maxlength="64"
+         value="<?php echo esc_attr( $ops['galaxy'] ?? 'Test' ); ?>"></label></p>
+  <p class="description">Match the galaxy in monitor.json. Save a separate key and copy it to the monitor's private SWG_OPS_KEY environment variable. Restart the monitor after changes. Clear the key to disable this entry.</p>
+  <?php
+}
+
 function swg_auth_serverutility_key_html( $args ) {
   ?>
   <input type="text" name="swg-auth-serverutility-key" id="swg-auth-serverutility-key" size="40" value="<?php echo esc_attr( get_option( 'swg-auth-serverutility-key' ) ); ?>"> <button type="button" onClick="swg_auth_generate_secret_key( 'swg-auth-serverutility-key' );">Generate New Key</button>
@@ -1372,7 +1413,7 @@ function swg_auth_widget_custom_css_html( $args ) {
 
 add_action( 'admin_enqueue_scripts', 'swg_auth_enqueue_admin_scripts' );
 function swg_auth_enqueue_admin_scripts( $hook ) {
-  wp_enqueue_script( 'swg-auth-generate-secret-key', plugin_dir_url( __FILE__ ) . 'js/swg-auth-generate-secret-key.js' );
+  wp_enqueue_script( 'swg-auth-generate-secret-key', plugin_dir_url( __FILE__ ) . 'js/swg-auth-generate-secret-key.js', array(), filemtime( __DIR__ . '/js/swg-auth-generate-secret-key.js' ) );
   
   // Only load on settings page
   if ( $hook === 'toplevel_page_swg-auth-settings' ) {

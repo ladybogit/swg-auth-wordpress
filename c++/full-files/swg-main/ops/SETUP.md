@@ -4,7 +4,9 @@ SWG Auth → Server monitor is available to administrators with manage_options. 
 
 ## WordPress
 
-Install the full swg-auth-monitor.zip plugin, which also includes the CRS tickets feature. Generate a separate key per galaxy with openssl rand -hex 32. Put the same generated value in the monitor environment and wp-config.php before WordPress loads. Do not use the ticket key.
+In SWG Auth → Settings → Secret Keys, enter the galaxy from monitor.json beside SWG_OPS_KEY. Click Generate New Key, then Save Settings. Copy the saved value into the monitor's private SWG_OPS_KEY environment variable and restart the monitor. Keep the LoginServer and ticket keys separate.
+
+For additional galaxies, generate a separate key per galaxy with openssl rand -hex 32. Put each value in its monitor environment and in wp-config.php before WordPress loads. Entries in wp-config.php take precedence over the settings page for the same galaxy.
 
 ```php
 define( 'SWG_OPS_KEYS', array(

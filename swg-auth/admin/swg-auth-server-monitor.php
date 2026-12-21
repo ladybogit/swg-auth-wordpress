@@ -3,7 +3,12 @@ defined( 'ABSPATH' ) || exit;
 
 // Each key is dedicated to one galaxy. Agents report process identities, never commands.
 function swg_ops_galaxies() {
-    return defined( 'SWG_OPS_KEYS' ) && is_array( SWG_OPS_KEYS ) ? SWG_OPS_KEYS : array();
+    $keys = defined( 'SWG_OPS_KEYS' ) && is_array( SWG_OPS_KEYS ) ? SWG_OPS_KEYS : array();
+    $saved = get_option( 'swg-auth-ops', array() );
+    if ( ! empty( $saved['key'] ) && isset( $saved['galaxy'] ) ) {
+        $keys += array( $saved['galaxy'] => $saved['key'] );
+    }
+    return $keys;
 }
 
 function swg_ops_auth( $request ) {
@@ -119,7 +124,7 @@ function swg_ops_page() {
     }
     echo '<div class="wrap"><h1>Server monitor</h1><p>Refreshes every 10 seconds. Restarting CentralServer restarts the entire selected galaxy. Warnings are broadcast galaxy-wide.</p>';
     if ( ! swg_ops_galaxies() ) {
-        echo '<div class="notice notice-warning inline"><p>Configure SWG_OPS_KEYS in wp-config.php and start the galaxy monitor. No server agent is registered.</p></div></div>';
+        echo '<div class="notice notice-warning inline"><p>Configure SWG_OPS_KEY under <a href="' . esc_url( admin_url( 'admin.php?page=swg-auth-settings&tab=keys' ) ) . '">Secret Keys</a> and start the galaxy monitor.</p></div></div>';
         return;
     }
     foreach ( swg_ops_galaxies() as $galaxy => $unused ) {

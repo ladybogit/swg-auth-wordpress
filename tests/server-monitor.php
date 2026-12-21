@@ -81,6 +81,13 @@ $request = new class {
 verify_ops(!swg_ops_auth($request));
 $request->key=SWG_OPS_KEYS['Test'];
 verify_ops(swg_ops_auth($request));
+$saved = array('galaxy'=>'Other','key'=>str_repeat('y',32));
+update_option('swg-auth-ops',$saved);
+verify_ops(swg_ops_galaxies()['Other']===$saved['key']);
+update_option('swg-auth-ops',array('galaxy'=>'Test','key'=>$saved['key']));
+verify_ops(swg_ops_auth($request));
+delete_option('swg-auth-ops');
+verify_ops(!isset(swg_ops_galaxies()['Other']));
 $prefix=swg_ops_prefix('Test');
 $request->data=array('nodes'=>$nodes);
 swg_ops_heartbeat($request);
