@@ -1,0 +1,4 @@
+[Unit]
+Description=SWG galaxy (startWithLogging layout)
+Wants=swg-login.service swg-taskmanager.service
+After=swg-login.service swg-taskmanager.service

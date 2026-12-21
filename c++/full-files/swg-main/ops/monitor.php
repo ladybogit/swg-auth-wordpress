@@ -8,14 +8,29 @@ function ops_atomic( $path, $value ) {
     }
 }
 
+function ops_respawn_names() {
+    return array( 'ChatServer', 'ConnectionServer', 'CustomerServiceServer', 'CommoditiesServer',
+        'CommodityServer', 'TransferServer', 'LogServer', 'MetricsServer', 'SwgGameServer' );
+}
+
+function ops_in_unit( $pid, $unit, $proc = '/proc' ) {
+    if ( $pid <= 1 ) return false;
+    foreach ( @file( "$proc/$pid/cgroup", FILE_IGNORE_NEW_LINES ) ?: array() as $line ) {
+        $parts = explode( ':', $line, 3 );
+        if ( count( $parts ) === 3 && in_array( $parts[1], array( '', 'name=systemd' ), true )
+            && in_array( $unit, explode( '/', $parts[2] ), true ) ) return true;
+    }
+    return false;
+}
+
 function ops_command( $cfg, $node ) {
     if ( ! empty( $cfg['monitorOnly'] ) ) return array();
     $name = $node['name'];
     if ( $name === 'PlanetServer' && $node['scene'] !== '' ) return array( 'native' );
     if ( ( 'SwgGameServer' !== $name || '' !== $node['scene'] ) &&
+         ( empty( $cfg['requireTaskParent'] ) || ! empty( $node['taskChild'] ) ) &&
          in_array( $name, $cfg['managedRespawn'] ?? array(), true ) &&
-         in_array( $name, array( 'ChatServer', 'ConnectionServer', 'CustomerServiceServer', 'CommoditiesServer',
-             'CommodityServer', 'TransferServer', 'LogServer', 'MetricsServer', 'SwgGameServer' ), true ) &&
+         in_array( $name, ops_respawn_names(), true ) &&
          function_exists( 'posix_kill' ) && ! is_file( $cfg['root'] . '/exe/linux/.norestart' ) ) {
         return array( 'managed' );
     }
@@ -23,6 +38,10 @@ function ops_command( $cfg, $node ) {
     $cmd = $cfg['restart'][ $key ] ?? array();
     if ( ! is_array( $cmd ) || empty( $cmd[0] ) || $cmd[0][0] !== '/' || ! is_executable( $cmd[0] ) ) return array();
     if ( 'systemctl' === basename( $cmd[0] ) ) {
+        if ( ! empty( $cfg['requireUnitOwnership'] ) ) {
+            $unit = $name === 'CentralServer' ? 'swg-taskmanager.service' : end( $cmd );
+            if ( ! ops_in_unit( $node['pid'], $unit ) ) return array();
+        }
         $check = $cmd;
         $index = array_search( 'restart', $check, true );
         if ( false === $index ) return array();
@@ -47,8 +66,14 @@ function ops_inventory( $cfg, $proc = '/proc' ) {
         }
     }
     clearstatcache();
-    $ready = is_file( 'pulse' ) && time() - filemtime( 'pulse' ) < 15;
+    $pulse = is_file( 'pulse' ) ? filemtime( 'pulse' ) : false;
+    $blocked = array();
+    if ( ! empty( $cfg['monitorOnly'] ) ) $blocked[] = 'monitorOnly';
+    if ( ! $pulse ) $blocked[] = 'missingPulse';
+    elseif ( time() - $pulse >= 15 || $pulse > time() ) $blocked[] = 'stalePulse';
     $rows = array();
+    $parents = array();
+    $managers = array();
     foreach ( glob( $proc . '/[0-9]*', GLOB_ONLYDIR ) as $path ) {
         $exe = @readlink( $path . '/exe' );
         if ( ! isset( $allowed[ $exe ] ) ) continue;
@@ -58,6 +83,8 @@ function ops_inventory( $cfg, $proc = '/proc' ) {
         $fields = explode( ' ', substr( $stat, strrpos( $stat, ')' ) + 2 ) );
         if ( empty( $fields[19] ) || in_array( $fields[0], array( 'Z', 'X' ), true ) ) continue;
         $pid = (int) basename( $path );
+        $parents[$pid] = (int) $fields[1];
+        if ( 'TaskManager' === $name ) $managers[$pid] = true;
         $args = str_replace( "\0", ' ', (string) @file_get_contents( $path . '/cmdline' ) );
         $scene = '';
         if ( in_array( $name, array( 'PlanetServer', 'SwgGameServer' ), true ) &&
@@ -65,9 +92,14 @@ function ops_inventory( $cfg, $proc = '/proc' ) {
             $scene = $match[1];
         }
         $node = compact( 'name', 'scene', 'pid' );
-        $node['restart'] = $ready && (bool) ops_command( $cfg, $node );
+        $node['blocked'] = $blocked;
         $rows[ md5( "$exe:$pid:$fields[19]:$scene" ) ] = $node;
         unset( $expected[ $name ] );
+    }
+    foreach ( $rows as $id => $node ) {
+        $node['taskChild'] = isset( $managers[$parents[$node['pid']]] );
+        $node['restart'] = ! $blocked && (bool) ops_command( $cfg, $node );
+        $rows[$id] = $node;
     }
     foreach ( $expected as $name => $_ ) {
         $rows[ md5( "offline:$name" ) ] = array( 'name'=>$name, 'scene'=>'', 'pid'=>0, 'restart'=>false );
@@ -175,7 +207,8 @@ function ops_execute( $cfg, $job ) {
     if ( $cmd === array( 'native' ) ) return (bool) ops_native( $job, 'planet' );
     if ( $cmd === array( 'managed' ) ) {
         $pid = $job['node']['pid'];
-        return $pid > 1 && isset( ops_inventory( $cfg )[ $job['target'] ] ) && posix_kill( $pid, 15 );
+        $current = ops_inventory( $cfg )[ $job['target'] ] ?? array();
+        return $pid > 1 && ! empty( $current['restart'] ) && posix_kill( $pid, 15 );
     }
     if ( ! $cmd ) return false;
     $args = array( '{pid}'=>(string) $job['node']['pid'], '{scene}'=>$job['node']['scene'] );

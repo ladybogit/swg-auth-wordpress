@@ -1,5 +1,5 @@
 // Run only in a new, empty test directory, without a live SWG_OPS_DIR.
-#include "../src/engine/server/application/CentralServer/src/shared/SwgOps.hpp"
+#include "centralserver/SwgOps.hpp"
 #include <cassert>
 #include <iostream>
 #include <thread>

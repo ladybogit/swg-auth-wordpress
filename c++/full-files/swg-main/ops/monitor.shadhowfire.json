@@ -1,0 +1,34 @@
+{
+    "galaxy":  "Shadhowfire",
+    "url":  "https://192.168.1.152/wp-json/swg-ops/v1/heartbeat",
+    "root":  "/home/swg/swg-main",
+    "bins":  [
+                 "/home/swg/swg-main/exe/linux/bin",
+                 "/home/swg/swg-main/chat"
+             ],
+    "expected":  [
+                     "LoginServer",
+                     "TaskManager",
+                     "CentralServer",
+                     "ChatServer",
+                     "CommoditiesServer",
+                     "ConnectionServer",
+                     "LogServer",
+                     "SwgDatabaseServer",
+                     "PlanetServer",
+                     "SwgGameServer",
+                     "stationchat"
+                 ],
+    "extra":  [
+
+              ],
+    "managedRespawn":  [
+
+                       ],
+    "restart":  {
+
+                },
+    "tlsCertificate":  "/home/swg/swg-main/ops/xampp-public.crt",
+    "tlsPeerName":  "localhost",
+    "monitorOnly":  true
+}

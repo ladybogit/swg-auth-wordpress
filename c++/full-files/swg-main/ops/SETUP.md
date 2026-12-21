@@ -1,5 +1,7 @@
 # SWG server monitor
 
+For the combined openSUSE restart-button package, follow [README.md](README.md) first. The reference setup below uses a different example directory. Keep the monitor and CentralServer on the same SWG_OPS_DIR.
+
 SWG Auth → Server monitor is available to administrators with manage_options. This package targets Linux SWG-Source with one monitored host per galaxy. Use a separate monitor, key, working directory and executable tree for each galaxy. It tracks processes, not network health. Another host's processes are not discovered automatically.
 
 ## WordPress

@@ -1,0 +1,12 @@
+[Unit]
+Description=SWG TaskManager
+PartOf=swg-galaxy.target
+After=swg-login.service
+
+[Service]
+WorkingDirectory=%h/swg-main/exe/linux
+EnvironmentFile=%h/.config/swg-logging.env
+Environment=SWG_OPS_DIR=%h/swg-main/swg-ops
+ExecStartPre=/bin/sleep 4
+ExecStart=/bin/bash -c 'exec ./bin/TaskManager -- @servercommon.cfg >> ../../output.log 2>&1'
+TimeoutStopSec=180

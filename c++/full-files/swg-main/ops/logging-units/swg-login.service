@@ -1,0 +1,10 @@
+[Unit]
+Description=SWG LoginServer
+PartOf=swg-galaxy.target
+
+[Service]
+WorkingDirectory=%h/swg-main/exe/linux
+EnvironmentFile=%h/.config/swg-logging.env
+Environment=SWG_OPS_DIR=%h/swg-main/swg-ops
+ExecStart=/bin/bash -c 'exec ./bin/LoginServer -- @servercommon.cfg >> ../../output.log 2>&1'
+TimeoutStopSec=180

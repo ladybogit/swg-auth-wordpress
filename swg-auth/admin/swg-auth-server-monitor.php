@@ -45,6 +45,10 @@ function swg_ops_heartbeat( $request ) {
             'scene' => sanitize_text_field( $node['scene'] ?? '' ),
             'pid' => absint( $node['pid'] ?? 0 ),
             'restart' => ! empty( $node['restart'] ),
+            'blocked' => is_array( $node['blocked'] ?? null ) ? array_values( array_filter(
+                array( 'monitorOnly', 'missingPulse', 'stalePulse' ),
+                static function ( $reason ) use ( $node ) { return in_array( $reason, $node['blocked'], true ); }
+            ) ) : null,
         );
     }
     update_option( $prefix . 'snapshot', array( 'time' => time(), 'nodes' => $nodes ), false );
@@ -145,6 +149,21 @@ function swg_ops_page() {
         if ( $snap ) {
             echo '<p>Last update ' . esc_html( gmdate( 'Y-m-d H:i:s', $snap['time'] ) ) . ' UTC</p>';
         }
+        if ( $fresh && $running && ! array_filter( array_column( $snap['nodes'], 'restart' ) ) ) {
+            $messages = array(
+                'monitorOnly' => 'Monitoring only is enabled in monitor.json.',
+                'missingPulse' => 'CentralServer pulse missing. Check that CentralServer and the monitor share SWG_OPS_DIR.',
+                'stalePulse' => 'CentralServer pulse is stale or has an invalid timestamp.',
+            );
+            $reason = 'The Linux monitor reports no restart actions. Check monitorOnly in monitor.json and the CentralServer pulse.';
+            foreach ( $snap['nodes'] as $row ) {
+                if ( ! $row['pid'] || ! isset( $row['blocked'] ) ) continue;
+                $reason = $row['blocked'] ? implode( ' ', array_intersect_key( $messages, array_flip( $row['blocked'] ) ) )
+                    : 'CentralServer pulse received. No running service has a configured restart action.';
+                break;
+            }
+            echo '<div class="notice notice-warning inline"><p>' . esc_html( $reason ) . '</p></div>';
+        }
         if ( $job ) {
             echo '<div class="notice notice-warning inline"><p>' . esc_html( $job['label'] . ' · ' . $job['phase'] . ' · requested by ' . $job['by'] );
             if ( 'countdown' === $job['phase'] ) {
@@ -161,13 +180,37 @@ function swg_ops_page() {
                 echo '<tr><td>' . esc_html( $node['name'] ) . '</td><td>' . esc_html( $status ) . '</td><td>' . ( $node['pid'] ?: '—' ) . '</td><td>';
                 if ( $fresh && $node['pid'] && $node['restart'] && ! $job ) {
                     $scope = $all ? 'ALL servers in ' . $galaxy : $node['name'] . ' ' . $node['scene'] . ' PID ' . $node['pid'];
-                    echo '<form action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" method="post" data-confirm="' . esc_attr( "Restart $scope in five minutes? Broadcast: " . swg_ops_warning( $node ) ) . '">';
+                    if ( 'TaskManager' === $node['name'] ) $scope .= ' and its game services (players may disconnect)';
+                    echo '<form id="' . esc_attr( $prefix . $id ) . '" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" method="post" data-confirm="' . esc_attr( "Restart $scope in five minutes? Broadcast: " . swg_ops_warning( $node ) ) . '">';
                     wp_nonce_field( 'swg_ops_' . $galaxy . '_' . $id, '_wpnonce', false );
                     echo '<input type="hidden" name="action" value="swg_ops_restart"><input type="hidden" name="galaxy" value="' . esc_attr( $galaxy ) . '"><input type="hidden" name="target" value="' . esc_attr( $id ) . '">';
-                    echo '<button class="button" type="submit">' . ( $all ? 'Restart all servers' : 'Restart' ) . '</button></form>';
+                    echo '<button class="button button-primary" type="submit">' . ( $all ? 'Restart all servers' : 'Restart' ) . '</button></form>';
                 } else {
-                    echo '<button type="button" class="button" disabled>Restart</button> ';
-                    echo $job ? 'Restart pending' : ( $fresh && $node['pid'] ? 'No active restart handler' : 'Unavailable' );
+                    echo '<strong>Unavailable</strong> &mdash; ';
+                    $labels = array(
+                        'monitorOnly' => 'Monitoring only',
+                        'missingPulse' => 'CentralServer pulse missing',
+                        'stalePulse' => 'CentralServer pulse stale',
+                    );
+                    $reasons = array_intersect_key( $labels, array_flip( $node['blocked'] ?? array() ) );
+                    $units = array(
+                        'CentralServer' => 'swg-galaxy.target and swg-taskmanager.service',
+                        'LoginServer' => 'swg-login.service',
+                        'TaskManager' => 'swg-taskmanager.service',
+                    );
+                    if ( $job ) {
+                        echo 'Restart pending';
+                    } elseif ( ! $fresh || ! $node['pid'] ) {
+                        echo $fresh ? 'Process offline' : 'Monitor offline';
+                    } elseif ( $reasons ) {
+                        echo esc_html( implode( ' · ', $reasons ) );
+                    } elseif ( isset( $units[$node['name']] ) ) {
+                        echo '<details><summary style="cursor:pointer">No active restart handler · Setup</summary>';
+                        echo '<p>For the logging profile, check <code>' . esc_html( $units[$node['name']] ) . '</code>. The running process must belong to its systemd service.</p>';
+                        echo '<p>During scheduled downtime, stop the original galaxy completely. For the combined ops installation, run <code>bash ~/swg-main/ops/logging-control.sh start</code> as swg. Older installations use <code>bash ~/swg-logging/logging-control.sh start</code>. Use only one launcher. Leave the monitor running.</p></details>';
+                    } else {
+                        echo 'No active restart handler';
+                    }
                 }
                 echo '</td></tr>';
             }
@@ -181,14 +224,14 @@ function swg_ops_page() {
     ?>
     </div><script>
     (() => {
-        document.querySelectorAll('details[data-group]').forEach(el => {
-            const key = 'swg-ops/' + el.dataset.group;
-            el.open = sessionStorage.getItem(key) !== 'closed';
-            el.ontoggle = () => sessionStorage.setItem(key, el.open ? 'open' : 'closed');
-        });
         let submitting = false;
         document.querySelectorAll('form[data-confirm]').forEach(form => {
             form.onsubmit = () => (submitting = window.confirm(form.dataset.confirm));
+        });
+        document.querySelectorAll('details[data-group]').forEach(el => {
+            const key = 'swg-ops/' + el.dataset.group;
+            try { el.open = sessionStorage.getItem(key) !== 'closed'; } catch (_) {}
+            el.ontoggle = () => { try { sessionStorage.setItem(key, el.open ? 'open' : 'closed'); } catch (_) {} };
         });
         const start = Date.now();
         const draw = () => document.querySelectorAll('[data-seconds]').forEach(el => {
