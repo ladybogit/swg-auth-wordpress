@@ -4,15 +4,40 @@ Use this one folder for the Shadhowfire installation. It replaces the separate H
 
 ## Existing openSUSE server
 
-Copy swg-ops.tar.gz into /home/swg. Use the swg account. Keep the monitor running and do not queue restarts during setup. Extract into a staging folder to preserve the live files for backup.
+Copy this entire ops folder to /home/swg/ops on openSUSE. Use the swg account. Keep the monitor running and do not queue restarts during setup. Keep the incoming folder separate from ~/swg-main/ops so the installer can back up the live files. No extraction step is needed.
 
-    cd /home/swg
-    mkdir -p swg-ops-update
-    tar -xzf swg-ops.tar.gz -C swg-ops-update
-    cd swg-ops-update/ops
+    cd ~/ops
     bash install.sh
 
 The installer checks the existing monitor.json, HTTPS route and stock launch commands. It keeps the existing galaxy, URL, bins and certificate, enables the logging profile, backs up files under ~/swg-ops-backup.* and restarts the monitor only. It supports installation with the galaxy stopped. If you already copied ops into ~/swg-main/ops, you can run bash install.sh there, but the backup cannot recover files overwritten before installation.
+
+## Server errors and warnings
+
+Open **SWG Auth → Errors & Warnings** with an administrator account. The page reports stale heartbeats, offline expected processes, pulse issues and unsuccessful restarts with existing monitors.
+
+For log reporting, install this monitor and check that the service user can read `~/swg-main/output.log`. The agent starts at the end of the file, reads new complete lines, and reports fixed categories and counts only. WordPress keeps the latest 100 log summaries and heartbeat gap events per galaxy. Times are UTC receipt times. A scan reads at most the latest 256 KiB and reports skipped data. Match counts are approximate. Check the original log for context. WordPress cannot receive updates during an outage.
+
+If the combined Ops package is already installed, update only monitor.php in ~/swg-main/ops when no restart is pending. Restart the agent with `bash ~/swg-main/ops/logging-control.sh monitor restart`. Leave the game running.
+
+## Terminal controls
+
+After installation, run as swg. Choose one command at a time. Use status to see which units are active.
+
+    bash ~/swg-main/ops/logging-control.sh status
+    bash ~/swg-main/ops/logging-control.sh start
+    bash ~/swg-main/ops/logging-control.sh shutdown
+    bash ~/swg-main/ops/logging-control.sh restart
+
+Warn players first. Local shutdown (also called stop) and restart immediately request a graceful CentralServer shutdown. Keep the terminal open until the operation finishes. The script waits up to two hours for CentralServer to exit before stopping the managed target, LoginServer and TaskManager. Restart brings the same target back up. A shutdown leaves the monitor running. Successful galaxy starts and restarts automatically restart the monitor, display service status and recent user journal messages, and test the WordPress HTTPS route. The same checks run with monitor restart. A failed check leaves the galaxy running. Confirm the authenticated heartbeat on the dashboard. Independently launched StationChat is unaffected. The WordPress buttons retain the five-minute countdown.
+
+A running galaxy requires the managed logging profile, a recent pulse and no pending operation. If the galaxy is fully offline, restart uses the normal guarded start path. It refuses a partial stack and reports missing core services. A missing acknowledgement or timed-out drain requires manual review. Check the actual service status before retrying. For the first transition from the old launcher, shut down using your original method and follow the steps below.
+
+Control the monitoring agent separately. Stopping it makes WordPress status stale and remote actions unavailable.
+
+    bash ~/swg-main/ops/logging-control.sh monitor status
+    bash ~/swg-main/ops/logging-control.sh monitor start
+    bash ~/swg-main/ops/logging-control.sh monitor stop
+    bash ~/swg-main/ops/logging-control.sh monitor restart
 
 ## Core restart buttons
 
@@ -28,7 +53,7 @@ Wait for the game to initialize. Confirm ~/swg-main/swg-ops/pulse updates and ch
 
 ## Fresh setup and dependencies
 
-- Windows WordPress administrator — upload wordpress/swg-auth-v1.0.0.zip under Plugins → Add New Plugin. The nested restart buttons are included. The Linux installer does not install WordPress.
+- Windows WordPress administrator — back up the installed plugin, then copy the wordpress/swg-auth folder into wp-content/plugins/ and activate SWG Auth. The nested restart buttons are included. The Linux installer leaves the WordPress and CentralServer source folders in ~/ops.
 - Linux — requires the existing stock swg-main build with its start scripts, Ant, a systemd user session, Bash and PHP CLI with JSON, OpenSSL and HTTPS streams. PHP POSIX is needed for supervised child actions. Confirm supervisor respawn on staging before using these actions.
 - First installation — copy swg-monitor.env.example to ~/.config/swg-monitor.env only if that file does not already exist. Set permissions to 600 and replace the placeholder using SWG Auth → Server Config. Never share the saved key. The public XAMPP certificate is included. No private keys are bundled.
 - Without an existing monitor.json, the installer uses monitor.shadhowfire.json. Verify the galaxy, LAN address and binary paths before installing. The generic monitor.example.json is reference material.

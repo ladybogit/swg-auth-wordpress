@@ -1,23 +1,13 @@
 # Restart controls for startWithLogging.sh
 
-For the combined ops folder, use [README.md](README.md) and its install.sh command. The separate swg-logging archive instructions below apply to the older split package.
-
-This package is for the single-host, stock SWG-Source launcher under /home/swg/swg-main. The original scripts are kept. Run as swg without sudo. Use a staging galaxy first. Do not run either launcher while another copy is running.
+Start with [README.md](README.md). Copy the entire ops directory into /home/swg/ops and run the installer from there. It checks the launcher and installs the monitor profile. Your original startup scripts remain intact.
 
 ## With the galaxy running
 
-Extract swg-logging.tar.gz in a separate directory, then run the read-only check.
+After installation, run the read-only check as swg.
 
-    mkdir -p ~/swg-logging
-    tar -xzf ~/swg-logging.tar.gz -C ~/swg-logging
-    cd ~/swg-logging
-    bash logging-control.sh check
-
-Review any differences it reports. Confirm the matching server build can replace supervised children before installing. Keep the monitor on the same host as the game. Do not queue any restart during installation.
-
-    bash logging-control.sh install
-
-This backs up monitor.json and monitor.php and restarts the monitor alone. Existing HTTPS and key settings are retained. Monitor settings require a fresh pulse. PlanetServer keeps its native handler. The monitor can schedule a five-minute warning and then request termination of an eligible TaskManager child via SIGTERM. TaskManager, CentralServer or PlanetServer must replace it. The monitor checks for a new process and reports unconfirmed if it cannot verify replacement.
+    bash ~/swg-main/ops/logging-control.sh check
+The installer backs up monitor.json and monitor.php and restarts the monitor alone. Existing HTTPS and key settings are retained. Monitor settings require a fresh pulse. PlanetServer keeps its native handler. The monitor can schedule a five-minute warning and then request termination of an eligible TaskManager child via SIGTERM. TaskManager, CentralServer or PlanetServer must replace it. The monitor checks for a new process and reports unconfirmed if it cannot verify replacement.
 
 The profile covers named SwgGameServer scenes, ChatServer, ConnectionServer, CommoditiesServer, CommodityServer, LogServer, TransferServer and MetricsServer. A direct TaskManager parent, PHP POSIX and absence of exe/linux/.norestart are required. Keep SwgDatabaseServer under database-specific maintenance. StationChat needs a separately managed swg-stationchat.service. The stock launcher does not start it.
 
@@ -25,7 +15,7 @@ The profile covers named SwgGameServer scenes, ChatServer, ConnectionServer, Com
 
 Stop the galaxy normally. Confirm no game processes remain. Ensure your user systemd manager is available after logout and the monitor is separate. From the same account and normal shell environment run
 
-    cd ~/swg-logging
+    cd ~/swg-main/ops
     bash logging-control.sh start
     tail -f ~/swg-main/output.log
 

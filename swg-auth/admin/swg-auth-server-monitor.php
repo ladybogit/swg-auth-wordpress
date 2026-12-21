@@ -1,5 +1,6 @@
 <?php
 defined( 'ABSPATH' ) || exit;
+require_once __DIR__ . '/swg-auth-server-alerts.php';
 
 // Each key is dedicated to one galaxy. Agents report process identities, never commands.
 function swg_ops_galaxies() {
@@ -51,7 +52,9 @@ function swg_ops_heartbeat( $request ) {
             ) ) : null,
         );
     }
-    update_option( $prefix . 'snapshot', array( 'time' => time(), 'nodes' => $nodes ), false );
+    $snapshot = array( 'time' => time(), 'nodes' => $nodes );
+    swg_ops_record_alerts( $prefix, $snapshot, $data['logReport'] ?? null );
+    update_option( $prefix . 'snapshot', $snapshot, false );
     $job = get_option( $prefix . 'job' );
     if ( ! $job ) {
         return array( 'job' => null );
@@ -127,6 +130,7 @@ function swg_ops_page() {
         return;
     }
     echo '<div class="wrap"><h1>Server monitor</h1><p>Refreshes every 10 seconds. Restarting CentralServer restarts the entire selected galaxy. Warnings are broadcast galaxy-wide.</p>';
+    echo '<p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=swg-ops-alerts' ) ) . '">Server Errors &amp; Warnings</a></p>';
     if ( ! swg_ops_galaxies() ) {
         echo '<div class="notice notice-warning inline"><p>Configure SWG_OPS_KEY under <a href="' . esc_url( admin_url( 'admin.php?page=swg-auth-settings&tab=keys' ) ) . '">Secret Keys</a> and start the galaxy monitor.</p></div></div>';
         return;

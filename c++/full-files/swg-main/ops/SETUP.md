@@ -20,7 +20,7 @@ Use the same galaxy identifier in the JSON file. Letters, numbers, dots, undersc
 
 ## Host setup
 
-1. Stage on a test galaxy first. Back up source, live configuration and databases. Merge the archive into swg-main. The full CentralServer.cpp is based on SWG-Source upstream. Preserve any existing local edits when merging. SwgOps.hpp belongs beside it. No other game binaries require source changes.
+1. Stage on a test galaxy first. Back up source, live configuration and databases. Follow README.md for folder installation. The full CentralServer.cpp is based on SWG-Source upstream. Preserve any existing local edits when merging. SwgOps.hpp belongs beside it. No other game binaries require source changes.
 2. From swg-main use your existing SWG build environment and run ant compile_src. Install the rebuilt CentralServer using your usual rollout. Run the agent as the same unprivileged OS user as CentralServer. Use PHP CLI 7.4+ with HTTPS streams, JSON and proc_open. The optional managedRespawn feature also needs POSIX support.
 3. Create a private local spool with install -d -m 700 "$HOME/.swg-ops". Set SWG_OPS_DIR to its absolute path for both the monitor and CentralServer. TaskManager needs to pass that variable to its child processes. Only the monitor needs SWG_OPS_KEY. Keep this spool outside all web directories. Do not share it with the CRS relay.
 4. Copy ops/monitor.example.json to ops/monitor.json. Replace the URL, root, executable directories and service definitions with the ones actually used by your galaxy. The monitor matches canonical executable paths under bins using /proc. expected adds offline rows and extra registers additional executable names. PlanetServer and SwgGameServer rows use the sceneID launch argument. Use separate executable trees if you run multiple galaxies on one host.
@@ -48,4 +48,4 @@ Check that the page shows the expected PIDs and groups before scheduling anythin
 
 If a crash leaves a request, inflight or receipt file, stop the monitor, reconcile the actual server state and archive the spool before restarting the monitor. Avoid replaying a request of uncertain status. An interrupted full shutdown can remain in draining until CentralServer exits or its timeout is reached. Never manually launch two copies of the same service.
 
-The standalone tests are tests/server-monitor.php in the repository and ops/test-hook.cpp in the server archive. Compile the latter with C++14 and run in an empty temporary directory with SWG_OPS_DIR unset. Tests simulate server actions. No production process is restarted.
+Run php test-control.php in the ops folder for the simulated controls. The hook test is test-hook.cpp. Compile the latter with C++14 and run in an empty temporary directory with SWG_OPS_DIR unset. Tests simulate server actions. No production process is restarted.

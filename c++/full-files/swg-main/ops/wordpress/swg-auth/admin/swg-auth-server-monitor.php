@@ -1,0 +1,251 @@
+<?php
+defined( 'ABSPATH' ) || exit;
+require_once __DIR__ . '/swg-auth-server-alerts.php';
+
+// Each key is dedicated to one galaxy. Agents report process identities, never commands.
+function swg_ops_galaxies() {
+    $keys = defined( 'SWG_OPS_KEYS' ) && is_array( SWG_OPS_KEYS ) ? SWG_OPS_KEYS : array();
+    $saved = get_option( 'swg-auth-ops', array() );
+    if ( ! empty( $saved['key'] ) && isset( $saved['galaxy'] ) ) {
+        $keys += array( $saved['galaxy'] => $saved['key'] );
+    }
+    return $keys;
+}
+
+function swg_ops_auth( $request ) {
+    $key = swg_ops_galaxies()[ (string) $request->get_header( 'X-SWG-Galaxy' ) ] ?? '';
+    return is_string( $key ) && strlen( $key ) >= 32 && hash_equals( $key, (string) $request->get_header( 'X-SWG-Ops' ) );
+}
+
+function swg_ops_prefix( $galaxy ) {
+    return 'swg_ops_' . md5( $galaxy ) . '_';
+}
+
+function swg_ops_finish( $prefix, $job, $result ) {
+    $job['result'] = $result;
+    $job['finished'] = time();
+    $log = get_option( $prefix . 'log', array() );
+    array_unshift( $log, $job );
+    update_option( $prefix . 'log', array_slice( $log, 0, 20 ), false );
+    delete_option( $prefix . 'job' );
+}
+
+function swg_ops_heartbeat( $request ) {
+    $prefix = swg_ops_prefix( $request->get_header( 'X-SWG-Galaxy' ) );
+    $data = $request->get_json_params();
+    if ( ! is_array( $data['nodes'] ?? null ) || count( $data['nodes'] ) > 2048 ) {
+        return new WP_Error( 'bad_nodes', 'Invalid inventory.', array( 'status' => 400 ) );
+    }
+    $nodes = array();
+    foreach ( $data['nodes'] as $id => $node ) {
+        if ( ! preg_match( '/^[a-f0-9]{32}$/D', $id ) || ! is_array( $node ) ) {
+            continue;
+        }
+        $nodes[ $id ] = array(
+            'name' => sanitize_text_field( $node['name'] ?? '' ),
+            'scene' => sanitize_text_field( $node['scene'] ?? '' ),
+            'pid' => absint( $node['pid'] ?? 0 ),
+            'restart' => ! empty( $node['restart'] ),
+            'blocked' => is_array( $node['blocked'] ?? null ) ? array_values( array_filter(
+                array( 'monitorOnly', 'missingPulse', 'stalePulse' ),
+                static function ( $reason ) use ( $node ) { return in_array( $reason, $node['blocked'], true ); }
+            ) ) : null,
+        );
+    }
+    $snapshot = array( 'time' => time(), 'nodes' => $nodes );
+    swg_ops_record_alerts( $prefix, $snapshot, $data['logReport'] ?? null );
+    update_option( $prefix . 'snapshot', $snapshot, false );
+    $job = get_option( $prefix . 'job' );
+    if ( ! $job ) {
+        return array( 'job' => null );
+    }
+    $status = $data['status'] ?? array();
+    if ( $job['id'] === ( $status['id'] ?? '' ) ) {
+        $phase = $status['phase'] ?? '';
+        if ( in_array( $phase, array( 'complete', 'failed', 'changed', 'unconfirmed', 'warning_failed' ), true ) ) {
+            swg_ops_finish( $prefix, $job, $phase );
+            return array( 'job' => null );
+        }
+        if ( in_array( $phase, array( 'warning', 'countdown', 'draining', 'restarting', 'checking' ), true ) ) {
+            $job['phase'] = $phase;
+            $job['due'] = absint( $status['due'] ?? 0 );
+            update_option( $prefix . 'job', $job, false );
+        }
+    } elseif ( 'queued' === $job['phase'] && time() - $job['requested'] > 45 ) {
+        swg_ops_finish( $prefix, $job, 'expired' );
+        return array( 'job' => null );
+    }
+    // Never reissue a previously acknowledged action to a new agent instance.
+    return array( 'job' => 'queued' === $job['phase'] ? array(
+        'id' => $job['id'], 'target' => $job['target'], 'expires' => $job['requested'] + 45,
+    ) : null );
+}
+
+add_action( 'rest_api_init', function () {
+    register_rest_route( 'swg-ops/v1', '/heartbeat', array(
+        'methods' => 'POST', 'permission_callback' => 'swg_ops_auth', 'callback' => 'swg_ops_heartbeat',
+    ) );
+} );
+
+function swg_ops_warning( $node ) {
+    if ( 'CentralServer' === $node['name'] ) {
+        return 'restart 5 min all servers';
+    }
+    return $node['scene'] ? 'Restart this planet 5 mins' : 'Restart ' . $node['name'] . ' in 5 mins';
+}
+
+add_action( 'admin_post_swg_ops_restart', function () {
+    if ( ! current_user_can( 'manage_options' ) ) {
+        wp_die( 'Administrator access required.', '', array( 'response' => 403 ) );
+    }
+    $galaxy = sanitize_text_field( wp_unslash( $_POST['galaxy'] ?? '' ) );
+    $id = sanitize_key( wp_unslash( $_POST['target'] ?? '' ) );
+    check_admin_referer( 'swg_ops_' . $galaxy . '_' . $id );
+    $prefix = swg_ops_prefix( $galaxy );
+    $snap = get_option( $prefix . 'snapshot' );
+    $node = $snap['nodes'][ $id ] ?? null;
+    if ( ! isset( swg_ops_galaxies()[ $galaxy ] ) || empty( $node['restart'] ) || ! $node['pid'] || time() - $snap['time'] > 20 ) {
+        wp_die( 'The target is unavailable or the monitor is stale. Refresh the monitor.' );
+    }
+    $job = array(
+        'id' => wp_generate_uuid4(), 'target' => $id, 'requested' => time(), 'phase' => 'queued',
+        'label' => trim( $node['name'] . ' ' . $node['scene'] ) . ' PID ' . $node['pid'],
+        'by' => wp_get_current_user()->user_login, 'due' => 0,
+    );
+    if ( ! add_option( $prefix . 'job', $job, '', false ) ) {
+        wp_die( 'A restart is already pending in this galaxy.' );
+    }
+    swg_auth_admin_command_history_add( array( 'administrator' => $job['by'], 'command' => 'scheduled_restart',
+        'target' => $galaxy . ' ' . $job['label'], 'result' => 'Queued. ' . swg_ops_warning( $node ) ) );
+    wp_safe_redirect( admin_url( 'admin.php?page=swg-ops' ) );
+    exit;
+} );
+
+add_action( 'admin_menu', function () {
+    add_submenu_page( 'swg-auth-settings', 'Server monitor', 'Server monitor', 'manage_options', 'swg-ops', 'swg_ops_page' );
+}, 20 );
+
+function swg_ops_page() {
+    if ( ! current_user_can( 'manage_options' ) ) {
+        return;
+    }
+    echo '<div class="wrap"><h1>Server monitor</h1><p>Refreshes every 10 seconds. Restarting CentralServer restarts the entire selected galaxy. Warnings are broadcast galaxy-wide.</p>';
+    echo '<p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=swg-ops-alerts' ) ) . '">Server Errors &amp; Warnings</a></p>';
+    if ( ! swg_ops_galaxies() ) {
+        echo '<div class="notice notice-warning inline"><p>Configure SWG_OPS_KEY under <a href="' . esc_url( admin_url( 'admin.php?page=swg-auth-settings&tab=keys' ) ) . '">Secret Keys</a> and start the galaxy monitor.</p></div></div>';
+        return;
+    }
+    foreach ( swg_ops_galaxies() as $galaxy => $unused ) {
+        $prefix = swg_ops_prefix( $galaxy );
+        $snap = get_option( $prefix . 'snapshot', array() );
+        $job = get_option( $prefix . 'job' );
+        $fresh = isset( $snap['time'] ) && time() - $snap['time'] <= 20;
+        $groups = array();
+        $running = 0;
+        foreach ( $snap['nodes'] ?? array() as $id => $node ) {
+            $running += $node['pid'] ? 1 : 0;
+            $group = $node['scene'] ? 'Planet · ' . $node['scene'] :
+                ( in_array( $node['name'], array( 'LoginServer', 'TaskManager', 'CentralServer' ), true ) ? 'Core services' : 'Galaxy services' );
+            $groups[ $group ][ $id ] = $node;
+        }
+        ksort( $groups, SORT_NATURAL );
+        echo '<h2>' . esc_html( $galaxy ) . ' · ' . ( $fresh ? $running . ' processes running' : 'Monitor offline · last known inventory' ) . '</h2>';
+        if ( $snap ) {
+            echo '<p>Last update ' . esc_html( gmdate( 'Y-m-d H:i:s', $snap['time'] ) ) . ' UTC</p>';
+        }
+        if ( $fresh && $running && ! array_filter( array_column( $snap['nodes'], 'restart' ) ) ) {
+            $messages = array(
+                'monitorOnly' => 'Monitoring only is enabled in monitor.json.',
+                'missingPulse' => 'CentralServer pulse missing. Check that CentralServer and the monitor share SWG_OPS_DIR.',
+                'stalePulse' => 'CentralServer pulse is stale or has an invalid timestamp.',
+            );
+            $reason = 'The Linux monitor reports no restart actions. Check monitorOnly in monitor.json and the CentralServer pulse.';
+            foreach ( $snap['nodes'] as $row ) {
+                if ( ! $row['pid'] || ! isset( $row['blocked'] ) ) continue;
+                $reason = $row['blocked'] ? implode( ' ', array_intersect_key( $messages, array_flip( $row['blocked'] ) ) )
+                    : 'CentralServer pulse received. No running service has a configured restart action.';
+                break;
+            }
+            echo '<div class="notice notice-warning inline"><p>' . esc_html( $reason ) . '</p></div>';
+        }
+        if ( $job ) {
+            echo '<div class="notice notice-warning inline"><p>' . esc_html( $job['label'] . ' · ' . $job['phase'] . ' · requested by ' . $job['by'] );
+            if ( 'countdown' === $job['phase'] ) {
+                echo ' · <strong data-seconds="' . max( 0, $job['due'] - time() ) . '"></strong>';
+            }
+            echo '</p></div>';
+        }
+        foreach ( $groups as $group => $rows ) {
+            echo '<details open data-group="' . esc_attr( $galaxy . '/' . $group ) . '" style="margin:12px 0"><summary style="cursor:pointer;font-weight:600;padding:10px;background:#fff">' . esc_html( $group ) . '</summary>';
+            echo '<table class="widefat striped"><thead><tr><th>Service</th><th>Process</th><th>PID</th><th>Action</th></tr></thead><tbody>';
+            foreach ( $rows as $id => $node ) {
+                $all = 'CentralServer' === $node['name'];
+                $status = ! $fresh ? 'Unknown' : ( $node['pid'] ? 'Running' : 'Offline' );
+                echo '<tr><td>' . esc_html( $node['name'] ) . '</td><td>' . esc_html( $status ) . '</td><td>' . ( $node['pid'] ?: '—' ) . '</td><td>';
+                if ( $fresh && $node['pid'] && $node['restart'] && ! $job ) {
+                    $scope = $all ? 'ALL servers in ' . $galaxy : $node['name'] . ' ' . $node['scene'] . ' PID ' . $node['pid'];
+                    if ( 'TaskManager' === $node['name'] ) $scope .= ' and its game services (players may disconnect)';
+                    echo '<form id="' . esc_attr( $prefix . $id ) . '" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" method="post" data-confirm="' . esc_attr( "Restart $scope in five minutes? Broadcast: " . swg_ops_warning( $node ) ) . '">';
+                    wp_nonce_field( 'swg_ops_' . $galaxy . '_' . $id, '_wpnonce', false );
+                    echo '<input type="hidden" name="action" value="swg_ops_restart"><input type="hidden" name="galaxy" value="' . esc_attr( $galaxy ) . '"><input type="hidden" name="target" value="' . esc_attr( $id ) . '">';
+                    echo '<button class="button button-primary" type="submit">' . ( $all ? 'Restart all servers' : 'Restart' ) . '</button></form>';
+                } else {
+                    echo '<strong>Unavailable</strong> &mdash; ';
+                    $labels = array(
+                        'monitorOnly' => 'Monitoring only',
+                        'missingPulse' => 'CentralServer pulse missing',
+                        'stalePulse' => 'CentralServer pulse stale',
+                    );
+                    $reasons = array_intersect_key( $labels, array_flip( $node['blocked'] ?? array() ) );
+                    $units = array(
+                        'CentralServer' => 'swg-galaxy.target and swg-taskmanager.service',
+                        'LoginServer' => 'swg-login.service',
+                        'TaskManager' => 'swg-taskmanager.service',
+                    );
+                    if ( $job ) {
+                        echo 'Restart pending';
+                    } elseif ( ! $fresh || ! $node['pid'] ) {
+                        echo $fresh ? 'Process offline' : 'Monitor offline';
+                    } elseif ( $reasons ) {
+                        echo esc_html( implode( ' · ', $reasons ) );
+                    } elseif ( isset( $units[$node['name']] ) ) {
+                        echo '<details><summary style="cursor:pointer">No active restart handler · Setup</summary>';
+                        echo '<p>For the logging profile, check <code>' . esc_html( $units[$node['name']] ) . '</code>. The running process must belong to its systemd service.</p>';
+                        echo '<p>During scheduled downtime, stop the original galaxy completely. For the combined ops installation, run <code>bash ~/swg-main/ops/logging-control.sh start</code> as swg. Older installations use <code>bash ~/swg-logging/logging-control.sh start</code>. Use only one launcher. Leave the monitor running.</p></details>';
+                    } else {
+                        echo 'No active restart handler';
+                    }
+                }
+                echo '</td></tr>';
+            }
+            echo '</tbody></table></details>';
+        }
+        echo '<h3>Recent restarts</h3>';
+        foreach ( get_option( $prefix . 'log', array() ) as $entry ) {
+            echo '<p>' . esc_html( gmdate( 'Y-m-d H:i:s', $entry['finished'] ) . ' UTC · ' . $entry['label'] . ' · ' . $entry['by'] . ' · ' . $entry['result'] ) . '</p>';
+        }
+    }
+    ?>
+    </div><script>
+    (() => {
+        let submitting = false;
+        document.querySelectorAll('form[data-confirm]').forEach(form => {
+            form.onsubmit = () => (submitting = window.confirm(form.dataset.confirm));
+        });
+        document.querySelectorAll('details[data-group]').forEach(el => {
+            const key = 'swg-ops/' + el.dataset.group;
+            try { el.open = sessionStorage.getItem(key) !== 'closed'; } catch (_) {}
+            el.ontoggle = () => { try { sessionStorage.setItem(key, el.open ? 'open' : 'closed'); } catch (_) {} };
+        });
+        const start = Date.now();
+        const draw = () => document.querySelectorAll('[data-seconds]').forEach(el => {
+            const left = Math.max(0, el.dataset.seconds - Math.floor((Date.now()-start)/1000));
+            el.textContent = Math.floor(left/60) + ':' + String(left%60).padStart(2,'0');
+        });
+        draw();
+        setInterval(draw,1000);
+        setTimeout(() => { if (!submitting) location.reload(); },10000);
+    })();
+    </script>
+    <?php
+}

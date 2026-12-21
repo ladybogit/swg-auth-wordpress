@@ -1,0 +1,29 @@
+.swg-reference [hidden] { display:none !important }
+.swg-reference .swg-filter,.swg-reference .swg-results,.swg-reference .swg-pager,.swg-reference .swg-syntax {
+    display:flex; align-items:center; gap:12px;
+}
+.swg-reference .swg-filter {
+    margin-top:18px; padding:16px; background:white; border:1px solid #c3c4c7; flex-wrap:wrap; align-items:end;
+}
+.swg-reference .swg-filter label { font-weight:600; flex:1 1 160px }
+.swg-reference .swg-filter label:first-child { flex:3 1 280px }
+.swg-reference .swg-filter :is(select,input) { display:block; width:100%; max-width:none; margin:5px 0 0; font-weight:400 }
+.swg-reference .swg-results { flex-wrap:wrap; margin:14px 0 }
+.swg-reference .swg-pager { margin-left:auto }
+.swg-reference table { table-layout:fixed }
+.swg-reference thead th { background:#1d3446; color:white; font-weight:600 }
+.swg-reference th:first-child { width:45% }
+.swg-reference th:last-child { width:80px }
+.swg-reference td { vertical-align:middle; padding:12px; overflow-wrap:anywhere }
+.swg-reference .swg-syntax { justify-content:space-between }
+.swg-reference .swg-syntax + .swg-syntax { margin-top:9px }
+.swg-reference code { background:transparent; padding:0; white-space:normal }
+.swg-reference code b { color:#005f77 }
+.swg-reference .swg-source { background:#e1edf4; color:#20485c; font-weight:600; padding:3px 8px; border-radius:12px; font-size:12px }
+.swg-reference .swg-note { border-left:3px solid #dba617; padding-left:8px; margin:4px 0 }
+@media(max-width:782px) {
+    .swg-reference thead { display:none }
+    .swg-reference tr,.swg-reference td { display:block }
+    .swg-reference td { padding:7px 12px }
+    .swg-reference .swg-pager { margin-left:0 }
+}

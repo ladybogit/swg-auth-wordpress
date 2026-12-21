@@ -8,10 +8,76 @@ ops="$root/ops"
 units="$HOME/.config/systemd/user"
 spool="$root/swg-ops"
 fail() { echo "$*" >&2; exit 1; }
+restart_monitor() {
+    local failed=0
+    echo "Restarting swg-monitor.service and checking WordPress..."
+    systemctl --user restart swg-monitor.service || failed=1
+    # Release the maintenance lock before the agent reports its next inventory.
+    exec 9>&-
+    sleep 5
+    systemctl --user status swg-monitor.service --no-pager --full --lines=0 || failed=1
+    echo "Recent monitor messages:"
+    journalctl --user -q -u swg-monitor.service -n 20 --no-pager ||
+        echo "For system logs run: sudo journalctl _SYSTEMD_USER_UNIT=swg-monitor.service -n 20 --no-pager"
+    php "$ops/check.php" "$ops/monitor.json" || failed=1
+    if (( failed )); then
+        echo "Monitor check failed. Game services were left running. Check the monitor logs before retrying." >&2
+        echo "sudo journalctl _SYSTEMD_USER_UNIT=swg-monitor.service -n 20 --no-pager" >&2
+        return 1
+    fi
+    echo "Monitor active and WordPress route reachable. Check Server Monitor for a fresh heartbeat."
+}
 [[ $(id -un) == swg && $HOME == /home/swg ]] || fail "Run from the swg account without sudo."
 mode=${1:-check}
+case "$mode" in
+    help|-h|--help)
+        echo "Galaxy:  bash logging-control.sh start|stop|shutdown|restart|status"
+        echo "Monitor: bash logging-control.sh monitor start|stop|restart|status"
+        echo "Local stop and restart begin a graceful drain immediately. Warn players first."
+        exit 0 ;;
+    status)
+        exec systemctl --user --no-pager --full status swg-galaxy.target swg-login.service swg-taskmanager.service ;;
+    monitor)
+        action=${2:-status}
+        case "$action" in
+            shutdown) action=stop ;;
+            status) exec systemctl --user --no-pager --full status swg-monitor.service ;;
+            start|stop|restart) ;;
+            *) fail "Use monitor start, stop, restart or status." ;;
+        esac
+        if [[ $action != start && -d $spool ]]; then
+            exec 9>"$spool/control.lock"
+            flock -w 5 9 || fail "Another operation is in progress."
+            php -r 'require "monitor.php"; ops_require_idle($argv[1]);' "$spool"
+        fi
+        if [[ $action == restart ]]; then
+            restart_monitor
+            exit 0
+        fi
+        systemctl --user "$action" swg-monitor.service
+        echo "Monitor $action command completed."
+        exit 0 ;;
+    stop|shutdown|restart)
+        [[ $mode != shutdown ]] || mode=stop
+        result=0
+        php -r 'require "monitor.php"; try {
+            if (ops_local_galaxy($argv[1], $argv[2], $argv[3]) === "cold_start") exit(42);
+        } catch (Throwable $e) { fwrite(STDERR, $e->getMessage().PHP_EOL); exit(1); }' "$mode" "$ops/monitor.json" "$spool" || result=$?
+        if [[ $mode == restart && $result == 0 ]]; then
+            # The PHP drain completed and released its lock. Recheck pending jobs.
+            exec bash ./logging-control.sh monitor restart
+        fi
+        if [[ $mode != restart || $result != 42 ]]; then exit "$result"; fi
+        echo "No active core processes found. Checking for a safe cold start."
+        mode=start ;;
+esac
+if [[ $mode == start ]]; then
+    exec 9>"$spool/control.lock"
+    flock -w 5 9 || fail "Another operation is in progress."
+    php -r 'require "monitor.php"; ops_require_idle($argv[1]);' "$spool"
+fi
 if [[ $mode == install && "$PWD" -ef "$ops" ]]; then exec bash ./install.sh; fi
-case "$mode" in check|install|start) ;; *) fail "Choose check, install or start.";; esac
+case "$mode" in check|install|start) ;; *) fail "Run bash logging-control.sh help for usage.";; esac
 php -l monitor.php
 [[ -x /usr/bin/systemctl && -d "$spool" && -w "$spool" ]] || fail "Check systemctl and $spool."
 php logging-profile.php "$root"
@@ -121,3 +187,4 @@ systemctl --user start swg-galaxy.target
 systemctl --user is-active swg-login.service
 systemctl --user is-active swg-taskmanager.service
 echo "Game units started. Check ~/swg-main/output.log and WordPress for a fresh pulse."
+restart_monitor

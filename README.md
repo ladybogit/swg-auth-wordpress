@@ -52,7 +52,9 @@ Use HTTPS before accepting public logins. Web login failures and registration su
 
 ### Server monitor key
 
-The [combined ops package](c++/full-files/swg-main/ops/README.md) contains the restart-button fixes, WordPress ZIP, CentralServer hook and openSUSE launcher. The private monitor key stays on the game host.
+Open **SWG Auth → Errors & Warnings** to see current service problems and recent events. The page refreshes every 30 seconds. The updated monitor watches new lines in the game root's `output.log` and sends only category counts. See [Ops setup](c++/full-files/swg-main/ops/README.md) for installation and log coverage.
+
+The [ops folder](c++/full-files/swg-main/ops/README.md) contains the restart-button fixes, unpacked WordPress plugin, CentralServer hook and openSUSE launcher. Copy the folder to `~/ops` and run `bash ~/ops/install.sh`. The private monitor key stays on the game host.
 
 In **SWG Auth → Settings → Secret Keys**, find **SWG_OPS_KEY** below **LoginServer Key**. Enter the exact galaxy name from `monitor.json`, choose **Generate New Key** and **Save Settings**. Copy the saved value to the monitor's private `SWG_OPS_KEY` environment variable and restart the monitor. Keep it separate from LoginServer and ticket keys. See [monitor setup](c++/full-files/swg-main/ops/SETUP.md) for service configuration and additional galaxies.
 

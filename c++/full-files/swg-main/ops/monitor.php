@@ -128,8 +128,60 @@ function ops_tls_options( $cfg ) {
     return $ssl;
 }
 
+// Only fixed categories and counts leave the host. Never forward log text.
+function ops_log_code( $line ) {
+    if ( preg_match('/\b(out of memory|cannot allocate memory|bad_alloc)\b/i', $line) ) return 'memory';
+    if ( preg_match('/\b(address already in use|bind failed|failed to bind)\b/i', $line) ) return 'bind';
+    if ( preg_match('/\b(ORA-[0-9]{5}|TNS-[0-9]{5})\b/i', $line) ) return 'oracle';
+    if ( preg_match('/\b(fatal|panic|segmentation fault|uncaught exception|core dumped)\b/i', $line) ) return 'fatal';
+    if ( preg_match('/\b(error|exception|assertion failed)\b/i', $line) ) return 'error';
+    if ( preg_match('/\b(warn|warning)\b/i', $line) ) return 'warning';
+    return '';
+}
+
+function ops_read_log( $root, &$cursor ) {
+    $path = $root . '/output.log';
+    clearstatcache(true, $path);
+    if ( !is_file($path) || is_link($path) || !($file = @fopen($path, 'rb')) )
+        return array('state'=>'unavailable');
+    try {
+        $stat = fstat($file);
+        if ( !$stat ) return array('state'=>'unavailable');
+        $identity = $stat['dev'] . ':' . $stat['ino'];
+        if ( !$cursor ) $cursor = array('file'=>$identity, 'pos'=>$stat['size'], 'partial'=>'');
+        if ( $identity !== $cursor['file'] || $stat['size'] < $cursor['pos'] )
+            $cursor = array('file'=>$identity, 'pos'=>0, 'partial'=>'');
+        $limit = 262144;
+        $start = max($cursor['pos'], $stat['size'] - $limit);
+        if ( fseek($file, $start) !== 0 ) return array('state'=>'unavailable');
+        $bytes = fread($file, $limit);
+        if ( $bytes === false ) return array('state'=>'unavailable');
+        $counts = array();
+        if ( $start > $cursor['pos'] ) {
+            $counts['skipped'] = 1;
+            $cursor['partial'] = '';
+        }
+        $lines = explode("\n", $cursor['partial'] . $bytes);
+        $cursor['partial'] = substr(array_pop($lines), -8192);
+        $cursor['pos'] = $start + strlen($bytes);
+        foreach ( $lines as $line ) {
+            $code = ops_log_code($line);
+            if ( $code !== '' ) $counts[$code] = ($counts[$code] ?? 0) + 1;
+        }
+        return array('state'=>'watching', 'counts'=>$counts);
+    } finally {
+        fclose($file);
+    }
+}
+
 function ops_heartbeat( $cfg, $nodes, $job, $timeout ) {
+    static $cursor = array(), $batch = null;
+    if ( $batch === null ) {
+        $batch = ops_read_log($cfg['root'], $cursor);
+        $batch['id'] = bin2hex(random_bytes(12));
+    }
     $data = array( 'nodes'=>$nodes, 'status'=>array_intersect_key( $job, array_flip( array( 'id','phase','due' ) ) ) );
+    $data['logReport'] = $batch;
     $ctx = stream_context_create( array( 'ssl'=>ops_tls_options( $cfg ), 'http'=>array(
         'method'=>'POST', 'timeout'=>$timeout, 'follow_location'=>0,
         'header'=>"Content-Type: application/json\r\nX-SWG-Ops: " . getenv( 'SWG_OPS_KEY' ) . "\r\nX-SWG-Galaxy: " . $cfg['galaxy'] . "\r\n",
@@ -143,6 +195,7 @@ function ops_heartbeat( $cfg, $nodes, $job, $timeout ) {
     }
     $response = json_decode( $raw, true, 32, JSON_THROW_ON_ERROR );
     if ( ! is_array( $response ) || ! array_key_exists( 'job', $response ) ) throw new RuntimeException( 'Invalid heartbeat.' );
+    $batch = null;
     return $response['job'];
 }
 
@@ -287,6 +340,88 @@ function ops_terminal( $job ) {
     return in_array( $job['phase'] ?? '', array( 'failed','changed','complete','warning_failed','unconfirmed' ), true );
 }
 
+function ops_require_idle( $dir ) {
+    clearstatcache();
+    foreach ( array('inflight','request','receipt') as $file ) {
+        if ( file_exists("$dir/$file") ) throw new RuntimeException("Check pending $file before maintenance.");
+    }
+    if ( is_file("$dir/state.json") ) {
+        $job = json_decode(file_get_contents("$dir/state.json"), true, 32, JSON_THROW_ON_ERROR);
+        if ( !is_array($job) || ($job && !ops_terminal($job)) )
+            throw new RuntimeException('A server operation is pending. Wait for it to finish.');
+    }
+}
+
+// Called locally by logging-control.sh only. WordPress cannot select these actions.
+function ops_local_galaxy( $action, $path, $dir, $inventory='ops_inventory', $native='ops_native',
+                           $run='ops_local_command', $pause='sleep' ) {
+    if ( !in_array($action, array('stop','restart'), true) || !chdir($dir) )
+        throw new RuntimeException('Check the galaxy action and SWG_OPS_DIR.');
+    $lock = fopen('control.lock', 'c');
+    if ( !$lock || !flock($lock, LOCK_EX | LOCK_NB) )
+        throw new RuntimeException('Another operation is in progress. Try again shortly.');
+    ops_require_idle('.');
+    $cfg = json_decode(file_get_contents($path), true, 32, JSON_THROW_ON_ERROR);
+    $base = array('/usr/bin/systemctl','--user');
+    if ( empty($cfg['requireUnitOwnership']) || !empty($cfg['monitorOnly']) ||
+         ($cfg['restart']['all'] ?? null) !== array_merge($base, array('restart','swg-galaxy.target')) )
+        throw new RuntimeException('The managed logging profile is required.');
+    $nodes = $inventory($cfg);
+    $core = array();
+    $required = array('LoginServer','TaskManager','CentralServer');
+    foreach ( $nodes as $id=>$node ) {
+        if ( !$node['pid'] || !in_array($node['name'], $required, true) ) continue;
+        if ( isset($core[$node['name']]) )
+            throw new RuntimeException('Multiple processes found for '.$node['name'].'. No action taken.');
+        $core[$node['name']] = $id;
+    }
+    if ( !$core && $action === 'restart' ) {
+        foreach ( $nodes as $node ) {
+            if ( $node['pid'] && $node['name'] !== 'stationchat' )
+                throw new RuntimeException('Core services absent but '.$node['name'].' is still running. Check service status.');
+        }
+        // The launcher reacquires the lock and checks /proc and systemd before starting.
+        return 'cold_start';
+    }
+    $missing = array_diff($required, array_keys($core));
+    if ( $missing ) throw new RuntimeException('Missing from inventory: '.implode(', ', $missing).'. Check logging-control.sh status and ~/swg-main/output.log.');
+    foreach ( $core as $name=>$key ) {
+        if ( empty($nodes[$key]['restart']) )
+            throw new RuntimeException('Check unit ownership and the CentralServer pulse for '.$name.'.');
+    }
+    $id = $core['CentralServer'];
+    $job = array('id'=>bin2hex(random_bytes(16)), 'node'=>$nodes[$id]);
+    echo "Requesting graceful CentralServer shutdown now. Waiting for exit.\n";
+    if ( !$native($job, 'drain') ) throw new RuntimeException('Shutdown was not acknowledged. Check the game and Ops spool.');
+    $deadline = time()+7200;
+    do {
+        $pause(2);
+        $current = $inventory($cfg);
+        if ( !isset($current[$id]) ) break;
+        if ( time() >= $deadline ) throw new RuntimeException('Drain timed out. No forced stop issued.');
+    } while ( true );
+    foreach ( $current as $key=>$node ) {
+        if ( $node['pid'] && isset($core[$node['name']]) && $core[$node['name']] !== $key )
+            throw new RuntimeException('A core process was replaced during shutdown. Check the supervisor.');
+    }
+    $units = array('swg-galaxy.target','swg-taskmanager.service','swg-login.service');
+    if ( !$run($cfg, array_merge($base, array('stop'), $units)) )
+        throw new RuntimeException('Failed to stop managed services. Check systemctl --user status.');
+    echo "Managed galaxy services stopped.\n";
+    if ( $action === 'stop' ) return;
+    foreach ( $inventory($cfg) as $node ) {
+        if ( $node['pid'] && in_array($node['name'],array('LoginServer','TaskManager','CentralServer','SwgDatabaseServer','PlanetServer','SwgGameServer'),true) )
+            throw new RuntimeException('Game processes remain. Refusing to launch another stack.');
+    }
+    if ( !$run($cfg, array_merge($base, array('start','swg-galaxy.target'))) )
+        throw new RuntimeException('Failed to start the galaxy target.');
+    foreach ( array_slice($units, 1) as $unit ) {
+        if ( !$run($cfg, array_merge($base, array('is-active',$unit))) )
+            throw new RuntimeException("Check $unit and output.log.");
+    }
+    echo "Game services started. Check the new pulse and player login.\n";
+}
+
 function ops_run( $path ) {
     $cfg = json_decode( file_get_contents( $path ), true, 32, JSON_THROW_ON_ERROR );
     $key = getenv( 'SWG_OPS_KEY' );
@@ -304,6 +439,7 @@ function ops_run( $path ) {
     ops_tls_options( $cfg );
     umask( 0077 );
     $lock = fopen( 'agent.lock', 'c' );
+    $control = fopen( 'control.lock', 'c' );
     if ( ! flock( $lock, LOCK_EX | LOCK_NB ) ) throw new RuntimeException( 'Agent already running.' );
     $job = is_file( 'state.json' ) ? json_decode( file_get_contents( 'state.json' ), true, 32, JSON_THROW_ON_ERROR ) : array();
     if ( ! empty( $cfg['monitorOnly'] ) && $job && ! ops_terminal( $job ) )
@@ -314,6 +450,11 @@ function ops_run( $path ) {
         $due = ( $job['phase'] ?? '' ) === 'countdown' ? $job['due'] : 0;
         if ( $now >= $next || ( $due && $now >= $due ) ) {
             $nodes = ops_inventory( $cfg );
+            if ( !flock($control, LOCK_SH | LOCK_NB) ) {
+                foreach ( $nodes as $id=>$unused ) $nodes[$id]['restart'] = false;
+            } else {
+                flock($control, LOCK_UN);
+            }
             ops_advance( $job, $cfg, $nodes, $now );
             $next = $now + 4;
             if ( $due && $now < $due && $due - $now <= 6 ) continue;
@@ -327,9 +468,10 @@ function ops_run( $path ) {
                 $job = array();
                 ops_save( $job );
             }
-            if ( $request && ! $job ) {
+            if ( $request && ! $job && flock($control, LOCK_SH | LOCK_NB) ) {
                 $job = ops_begin( $request, $nodes, time() );
                 ops_save( $job );
+                flock($control, LOCK_UN);
                 ops_advance( $job, $cfg, $nodes, time() );
                 $next = 0;
             }

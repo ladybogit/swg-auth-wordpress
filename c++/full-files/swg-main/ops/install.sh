@@ -33,7 +33,9 @@ check_idle() {
 check_idle
 backup=$(mktemp -d "$HOME/swg-ops-backup.XXXXXX")
 echo "Backup: $backup"
-files=(monitor.php monitor.json logging-control.sh logging-profile.php check.php)
+files=(monitor.php monitor.json logging-control.sh logging-profile.php check.php install.sh
+       monitor.shadhowfire.json monitor.example.json swg-monitor.env.example
+       README.md LOGGING-SETUP.md SETUP.md test-control.php systemd/swg-stationchat.service)
 if [[ ! -e "$ops/xampp-public.crt" ]]; then files+=(xampp-public.crt); fi
 for dir in systemd logging-units; do
     for f in swg-login.service swg-taskmanager.service swg-galaxy.target swg-monitor.service; do files+=("$dir/$f"); done

@@ -158,7 +158,7 @@ ant compile_java</code></pre>
 <p>Deploy the compiled scripts during maintenance. On a test player, choose <strong>Publish / Chapter Gifts</strong> and select <strong>Back</strong>. Only eligible categories appear. The number beside a category counts reward events. Selecting a single-item event can claim it immediately.</p>
 </section>
 <section id="ops"><small>05 / Optional Linux service</small><h2>Install the combined Ops package</h2>
-<p>Use <code>swg-ops.tar.gz</code> for Shadhowfire. It includes the monitor, HTTPS checks, restart handlers, service files, CentralServer source and the WordPress ZIP. Skip the older separate HTTPS, planet and logging installers.</p>
+<p>Use the <code>ops</code> folder for Shadhowfire. It includes the monitor, HTTPS checks, restart handlers, service files, CentralServer source and the unpacked WordPress plugin. Skip the older separate HTTPS, planet and logging installers.</p>
 <h3>1 &nbsp; Check the prerequisites</h3>
 <p>Sign in to openSUSE as <code>swg</code>. This package expects the stock <code>startWithLogging.sh</code> layout in <code>/home/swg/swg-main</code>, Ant, a systemd user session, Bash and PHP CLI 7.4 or later with JSON, OpenSSL and HTTPS streams. Use a supported PHP release. Supervised child restarts also require PHP POSIX.</p>
 <pre><code>whoami
@@ -167,13 +167,8 @@ ant compile_java</code></pre>
 systemctl --user status swg-monitor.service --no-pager</code></pre>
 <p>On a first installation the unit may be missing. The installer creates it. If the Linux user must run services after logout, an administrator can enable lingering with <code>sudo loginctl enable-linger swg</code>.</p>
 <h3>2 &nbsp; Prepare the files</h3>
-<p>Copy <code>swg-ops.tar.gz</code> from <code>C:&#92;Users&#92;goron&#92;SWG-Monitor-Transfer</code> or the project's <code>c++/full-files</code> folder to <code>/home/swg/</code>. Extract into a separate staging folder so existing files can be backed up.</p>
-<pre><code>cd /home/swg
-mkdir -p swg-ops-update
-tar -xzf swg-ops.tar.gz -C swg-ops-update
-cd swg-ops-update/ops</code></pre>
-<p>On Windows, install <code>wordpress/swg-auth-v1.0.0.zip</code> from the extracted package if your dashboard lacks the latest restart controls. The Linux installer only updates the monitor.</p>
-<details><summary>First installation or missing operations key</summary>
+<p>Copy the whole <code>ops</code> folder from <code>C:&#92;Users&#92;goron&#92;SWG-Monitor-Transfer</code> or <code>c++/full-files/swg-main/</code> to <code>/home/swg/</code>. Keep it separate from the live <code>~/swg-main/ops</code> directory. Confirm <code>~/ops/install.sh</code> exists.</p>
+<p>On Windows, back up the existing plugin and copy <code>ops/wordpress/swg-auth</code> into <code>wp-content/plugins/</code> if you need to update the dashboard. Activate SWG Auth in WordPress.</p><details><summary>First installation or missing operations key</summary>
 <p>In <strong>SWG Auth &rarr; Settings &rarr; Secret Keys</strong> enter the exact galaxy name, generate a dedicated SWG_OPS_KEY and save. A galaxy configured in <code>SWG_OPS_KEYS</code> in wp-config.php takes precedence. Keep existing working keys.</p>
 <pre><code>mkdir -p ~/.config
 umask 077
@@ -188,7 +183,7 @@ nano ~/.config/swg-monitor.env</code></pre>
 </details>
 <h3>3 &nbsp; Install the monitor</h3>
 <p>Wait for pending restarts to finish. Verify supervised services can respawn on a staging galaxy before enabling these actions.</p>
-<pre><code>cd ~/swg-ops-update/ops
+<pre><code>cd ~/ops
 bash install.sh
 systemctl --user status swg-monitor.service --no-pager --full</code></pre>
 <p>The installer validates HTTPS and the stock launch scripts, backs up monitor files under <code>~/swg-ops-backup.*</code> and starts the monitor. It leaves the game running. Open <strong>SWG Auth &rarr; Server monitor</strong> and check for fresh updates. The monitor reports about every four seconds. WordPress refreshes every ten seconds and marks data stale after twenty seconds.</p>
@@ -202,7 +197,13 @@ tail -f ~/swg-main/output.log</code></pre>
 </section>
 <section id="run"><small>06 / Operations</small><h2>Run and maintain the site</h2>
 <p>After a reboot, check Apache, the WordPress database, Oracle and the existing galaxy startup process. Verify the website and the monitor independently.</p>
+<h3>Local galaxy controls</h3>
+<p>Use the updated combined Ops package. Run one command at a time as swg. Check status first. Local shutdown and restart begin a graceful drain immediately, without the dashboard countdown. Warn players beforehand and leave the terminal open. Both require a managed galaxy, fresh pulse and no pending job. The monitor stays online.</p>
+<pre><code>bash ~/swg-main/ops/logging-control.sh status</code></pre>
+<details><summary>Shut down and leave the galaxy offline</summary><pre><code>bash ~/swg-main/ops/logging-control.sh shutdown</code></pre></details>
+<details><summary>Shut down and bring the galaxy back up</summary><pre><code>bash ~/swg-main/ops/logging-control.sh restart</code></pre></details>
 <h3>Monitor service commands</h3>
+<p>Use <code>bash ~/swg-main/ops/logging-control.sh monitor status</code>. Replace <code>status</code> with <code>start</code>, <code>stop</code> or <code>restart</code> to control only the monitor. The wrapper checks for pending work before stopping it.</p>
 <p>Choose the command for the task. Run as <code>swg</code>.</p>
 <pre><code># Check status
 systemctl --user status swg-monitor.service --no-pager
@@ -214,6 +215,7 @@ systemctl --user stop swg-monitor.service
 systemctl --user start swg-monitor.service</code></pre>
 <p>After editing the service unit, run <code>systemctl --user daemon-reload</code> before restarting. To rotate the key, save a new one in WordPress, replace the matching line in the Linux environment file and restart the monitor.</p>
 <h3>Dashboard tools</h3>
+<p><strong>SWG Auth &rarr; Errors &amp; Warnings</strong> shows current issues and recent events. Filter by galaxy or severity. The page refreshes every 30 seconds. The updated monitor watches new entries in <code>~/swg-main/output.log</code> and sends category counts only. Use the UTC report time to find details on the game host. For an existing combined installation, update <code>monitor.php</code> and restart just the monitor when no operation is pending.</p>
 <ul><li><strong>Server Metrics</strong> under Appearance → Widgets displays the CentralServer feed. Select the Resources style and use Hide title if desired.</li>
 <li><strong>Support tickets</strong> lets agents reply, close or reopen tickets. StationChat delivery requires the relay described in <code>swg-main/stationapi/CRS-SETUP.md</code>.</li>
 <li><a href="#commands">Admin Commands</a> lets administrators browse and copy syntax.</li></ul>
@@ -859,7 +861,7 @@ systemctl --user start swg-monitor.service</code></pre>
 journalctl --user -u swg-monitor.service -n 30 --no-pager</code></pre>
 <details><summary>Restart unavailable or a service file differs</summary>
 <p>For a missing pulse, check <code>SWG_OPS_DIR</code> on the launcher that starts TaskManager. Exporting a variable in a new shell cannot update an existing CentralServer. A pulse older than 15 seconds disables restart actions.</p>
-<p>If only the core rows are unavailable, check whether the running processes belong to the units in step 4. If a unit differs, compare it with the corresponding file in <code>~/swg-main/ops/logging-units/</code>. Preserve custom settings. See <code>README.md</code> in the extracted package for rollback instructions.</p></details>
+<p>If only the core rows are unavailable, check whether the running processes belong to the units in step 4. If a unit differs, compare it with the corresponding file in <code>~/swg-main/ops/logging-units/</code>. Preserve custom settings. See <code>README.md</code> in the ops folder for rollback instructions.</p></details>
 <details open><summary>Journal access denied</summary><p>With administrator permission, use the system journal filter below.</p>
 <pre><code>sudo journalctl _SYSTEMD_USER_UNIT=swg-monitor.service -n 30 --no-pager</code></pre></details>
 <details><summary>Exit 255 or repeated automatic restarts</summary><p>Stop the loop with <code>systemctl --user stop swg-monitor.service</code>. Read the first exception. Check the HTTPS URL, JSON syntax, writable operations directory and environment file. A successful PHP syntax check alone does not validate configuration.</p>
