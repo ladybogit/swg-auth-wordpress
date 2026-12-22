@@ -126,7 +126,7 @@ footer,aside p{color:var(--dim);font-size:14px}
 </section>
 <section id="connect"><small>03 / WordPress + game host</small><h2>Connect the game server</h2>
 <h3>Set defaults for new users</h3>
-<h4>Verify player email</h4>
+<h4>Verify player email</h4><p>For an individual exception, open Users → Edit User → Subscription State, check Override email verification for game access, and save. The player keeps their assigned plan and expansion flags on the next login. Uncheck to revoke. Changing the email clears the override.</p>
 <p>Check WordPress mail delivery before rollout. Until verified, existing and new players get Free Trial and base game access through the account-bits bridge. New users receive an eight-digit code. Existing players can request one at <code>/user/</code>. Enter it there within 30 minutes and sign back into the game. After five failed attempts, request another code. Allow one minute between requests. Changing the email requires verification again.</p>
 <p>Check the SWG email column in Users. Rebuild ConnectionServer with the updated ClientConnection.cpp to keep the Free Trial limit when a configured bridge is unavailable. The WordPress ZIP contains only the plugin.</p>
 <h4>Buddy points and invitations</h4>

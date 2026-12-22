@@ -1,0 +1,82 @@
+diff --git a/engine/server/application/LoginServer/src/shared/ClientConnection.cpp b/engine/server/application/LoginServer/src/shared/ClientConnection.cpp
+index 7bad24e..c4fece1 100644
+--- a/engine/server/application/LoginServer/src/shared/ClientConnection.cpp
++++ b/engine/server/application/LoginServer/src/shared/ClientConnection.cpp
+@@ -88,6 +88,11 @@ void ClientConnection::onReceive(const Archive::ByteStream &message) {
+ 
+         switch (messageType) {
+             case constcrc("LoginClientId") : {
++                // A repeated login packet must not authenticate an established connection again.
++                if (getIsValidated()) {
++                    LOG("LoginClientConnection", ("Ignoring repeated login on validated connection %d", m_clientId));
++                    return;
++                }
+                 // send the client the server "now" Epoch time so that the
+                 // client has an idea of how much difference there is between
+                 // the client's Epoch time and the server Epoch time
+diff --git a/engine/server/application/LoginServer/src/shared/LoginServer.cpp b/engine/server/application/LoginServer/src/shared/LoginServer.cpp
+index 8435088..daa4f9f 100644
+--- a/engine/server/application/LoginServer/src/shared/LoginServer.cpp
++++ b/engine/server/application/LoginServer/src/shared/LoginServer.cpp
+@@ -66,6 +66,7 @@
+ #include "sharedNetworkMessages/ClientCentralMessages.h"
+ #include "sharedNetworkMessages/ClientLoginMessages.h"
+ #include "sharedNetworkMessages/DeleteCharacterMessage.h"
++#include "sharedNetworkMessages/ErrorMessage.h"
+ #include "sharedNetworkMessages/GenericValueTypeMessage.h"
+ #include "sharedNetworkMessages/LoginClusterStatus.h"
+ #include "sharedNetworkMessages/LoginClusterStatusEx.h"
+@@ -228,7 +229,9 @@ void LoginServer::removeClient(int clientId) {
+     std::map<int, ClientConnection *>::iterator i = m_clientMap.find(clientId);
+     if (i != m_clientMap.end()) {
+         if (i->second->getIsValidated()) {
+-            IGNORE_RETURN(m_validatedClientMap.erase(i->second->getStationId()));
++            std::map<StationId, ClientConnection *>::iterator owner = m_validatedClientMap.find(i->second->getStationId());
++            if (owner != m_validatedClientMap.end() && owner->second == i->second)
++                m_validatedClientMap.erase(owner);
+         }
+         IGNORE_RETURN(m_clientMap.erase(clientId));
+     }
+@@ -1234,11 +1237,27 @@ LoginServer::onValidateClient(StationId suid, const std::string &username, Clien
+     UNREF(gameBits);
+     UNREF(subscriptionBits);
+     NOT_NULL(conn);
+-    WARNING_STRICT_FATAL(getValidatedClient(suid), ("Validating an already valid client in onValidateClient().  StationId: %u UserName: %s", suid, username.c_str()));
++    if (conn->getIsValidated()) {
++        LOG("LoginClientConnection", ("Ignoring repeated validation callback for stationId (%u)", suid));
++        return;
++    }
+ 
+     // determine if this is an admin account
+     const bool isAdminAccount = AdminAccountManager::getAdminLevel(username) > 0;
+ 
++    // Reserve the Station ID before sending any login response or requesting avatars.
++    // Replies are routed by Station ID, so only the original connection may own it.
++    if (!m_validatedClientMap.insert(std::make_pair(suid, conn)).second) {
++        LOG("LoginClientConnection", ("Rejected second login connection for stationId (%u); original connection still active", suid));
++        ErrorMessage err("Login Failed", "This account already has an active login connection. Close the other client or wait for it to disconnect, then try again.");
++        conn->send(err, true);
++        return;
++    }
++    conn->setStationId(suid);
++    conn->setIsSecure(isSecure);
++    conn->setAdminLevel(isAdminAccount ? AdminAccountManager::getAdminLevel(username) : -1);
++    conn->setIsValidated(true);
++
+     // encrypt the clients credentials with the key, return
+     // the cipher text to the client for use as a connection
+     // token with the central server
+@@ -1312,13 +1331,6 @@ LoginServer::onValidateClient(StationId suid, const std::string &username, Clien
+     DatabaseConnection::getInstance().requestAvatarListForAccount(suid, 0);
+     LOG("LoginClientConnection", ("onValidateClient() for stationId (%u) at IP (%s), id (%s), requesting avatar list for account", suid, conn->getRemoteAddress().c_str(), username.c_str()));
+ 
+-    //Set up the connection as being validated with this suid.
+-    conn->setIsValidated(true);
+-    conn->setStationId(suid);
+-    conn->setIsSecure(isSecure);
+-    conn->setAdminLevel(isAdminAccount ? AdminAccountManager::getAdminLevel(username) : -1);
+-    IGNORE_RETURN(m_validatedClientMap.insert(std::pair<StationId, ClientConnection *>(suid, conn)));
+-
+     //Must be done after setting various information in the connection object above
+     sendClusterStatus(*conn);
+ }

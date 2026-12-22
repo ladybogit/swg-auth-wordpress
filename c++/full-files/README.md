@@ -2,6 +2,8 @@
 
 ### Email verification
 
+In **Users → Edit User → Subscription State**, administrators can check **Override email verification for game access** for an unverified player. Save the profile and have the player sign back into the game. The override preserves the assigned plan and flags. Uncheck it to restore the verification requirement. Changing the email clears the override.
+
 Set up WordPress mail delivery before rollout. All accounts without a verified email receive Free Trial (subscription 2) and base game only (game bits 1) through the WordPress bridge. This includes existing users. Verification leaves the assigned plan and expansion flags intact. New accounts and email changes trigger a message. Existing players can request one at `/user/`. Codes expire after 30 minutes or five failed attempts. Sign back into the game after verification. WordPress login and roles are unaffected.
 
 Use the configured ConnectionServer account-bits bridge. Rebuild and deploy ConnectionServer with the updated `ClientConnection.cpp` in `c++/full-files` for the Free Trial fallback during bridge outages. Hosts without the bridge or using a separate session provider do not receive this policy from WordPress.

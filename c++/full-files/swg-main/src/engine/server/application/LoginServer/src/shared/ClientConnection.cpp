@@ -88,6 +88,11 @@ void ClientConnection::onReceive(const Archive::ByteStream &message) {
 
         switch (messageType) {
             case constcrc("LoginClientId") : {
+                // A repeated login packet must not authenticate an established connection again.
+                if (getIsValidated()) {
+                    LOG("LoginClientConnection", ("Ignoring repeated login on validated connection %d", m_clientId));
+                    return;
+                }
                 // send the client the server "now" Epoch time so that the
                 // client has an idea of how much difference there is between
                 // the client's Epoch time and the server Epoch time

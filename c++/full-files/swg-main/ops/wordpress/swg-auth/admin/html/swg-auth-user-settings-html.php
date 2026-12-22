@@ -271,7 +271,16 @@ $feature_ids = get_user_meta( $user->ID, 'swg-auth-feature-ids', true );
       <label for="swg-auth-subscription-state">Subscription State</label>
     </th>
     <td>
-      <p><?php echo swg_auth_email_verified($user->ID) ? 'Email verified' : 'Email unverified. Free Trial and base game only until verified.'; ?></p>
+      <?php if (swg_auth_email_verified($user->ID)) : ?>
+        <p>Email verified</p>
+      <?php else : ?>
+        <p><?php echo swg_auth_email_override($user->ID) ? 'Email unverified · Admin override active' : 'Email unverified · Free Trial and base game only'; ?></p>
+        <?php if (current_user_can('manage_options') && current_user_can('edit_user',$user->ID) && swg_auth_email_identity($user->ID)) : ?>
+          <?php wp_nonce_field('swg_email_override_'.$user->ID.'_'.swg_auth_email_identity($user->ID),'swg_email_override_nonce',false); ?>
+          <label><input type="checkbox" name="swg_email_override" value="on" <?php checked(swg_auth_email_override($user->ID)); ?>> Override email verification for game access</label>
+          <p class="description">Use the assigned subscription and expansion flags on the next game login. Uncheck to revoke. Changing the email resets the override.</p>
+        <?php endif; ?>
+      <?php endif; ?>
       <select name="swg-auth-subscription-state">
         <option value="base" <?php echo ( $subscription_state === '' || $subscription_state === 'base' ) ? 'selected' : ''; ?>>Base (Paid Subscription)</option>
         <option value="freetrial" <?php echo ( $subscription_state === 'freetrial' ) ? 'selected' : ''; ?>>Free Trial (14-day)</option>

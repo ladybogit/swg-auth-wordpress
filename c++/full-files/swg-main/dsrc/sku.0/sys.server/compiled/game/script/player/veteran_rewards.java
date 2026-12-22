@@ -161,7 +161,7 @@ public class veteran_rewards extends script.base_script
         if (hasClaimInProgress(self))
             reason = "Claim pending. Retry after 60 seconds.";
         else if (isUsingAdminLogin(self))
-            reason = "Admin login into another account. Sign in directly.";
+            reason = "No eligible rewards returned for this admin account. Check own-account reward settings and claim history.";
         else if (veteranGetEventAnnouncement("3mo") == null)
             reason = "No baseline event in the reward manager. Check configuration and startup.";
         else if (veteranGetEventAnnouncement("pr_flash") == null)
@@ -171,7 +171,8 @@ public class veteran_rewards extends script.base_script
         else
             reason = "Flash event registered. Check GameServer eligibility and CustomerService logs.";
 
-        String message = "Reward check R1 - " + reason
+        String message = "Reward check R2 - " + reason
+            + "\nOwn-account admin rewards: " + getConfigSetting("GameServer", "allowOwnAccountAdminRewards")
             + "\nEvents: " + dataTableGetNumRows(events) + " / 100. Items: " + dataTableGetNumRows(items) + " / 149."
             + "\nFlash ID present in events: " + (dataTableSearchColumnForString("pr_flash", 0, events) >= 0)
             + ", items: " + (dataTableSearchColumnForString("pr_flash", 0, items) >= 0)

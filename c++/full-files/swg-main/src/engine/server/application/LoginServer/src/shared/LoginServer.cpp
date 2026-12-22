@@ -66,6 +66,7 @@
 #include "sharedNetworkMessages/ClientCentralMessages.h"
 #include "sharedNetworkMessages/ClientLoginMessages.h"
 #include "sharedNetworkMessages/DeleteCharacterMessage.h"
+#include "sharedNetworkMessages/ErrorMessage.h"
 #include "sharedNetworkMessages/GenericValueTypeMessage.h"
 #include "sharedNetworkMessages/LoginClusterStatus.h"
 #include "sharedNetworkMessages/LoginClusterStatusEx.h"
@@ -228,7 +229,9 @@ void LoginServer::removeClient(int clientId) {
     std::map<int, ClientConnection *>::iterator i = m_clientMap.find(clientId);
     if (i != m_clientMap.end()) {
         if (i->second->getIsValidated()) {
-            IGNORE_RETURN(m_validatedClientMap.erase(i->second->getStationId()));
+            std::map<StationId, ClientConnection *>::iterator owner = m_validatedClientMap.find(i->second->getStationId());
+            if (owner != m_validatedClientMap.end() && owner->second == i->second)
+                m_validatedClientMap.erase(owner);
         }
         IGNORE_RETURN(m_clientMap.erase(clientId));
     }
@@ -1234,10 +1237,26 @@ LoginServer::onValidateClient(StationId suid, const std::string &username, Clien
     UNREF(gameBits);
     UNREF(subscriptionBits);
     NOT_NULL(conn);
-    WARNING_STRICT_FATAL(getValidatedClient(suid), ("Validating an already valid client in onValidateClient().  StationId: %u UserName: %s", suid, username.c_str()));
+    if (conn->getIsValidated()) {
+        LOG("LoginClientConnection", ("Ignoring repeated validation callback for stationId (%u)", suid));
+        return;
+    }
 
     // determine if this is an admin account
     const bool isAdminAccount = AdminAccountManager::getAdminLevel(username) > 0;
+
+    // Reserve the Station ID before sending any login response or requesting avatars.
+    // Replies are routed by Station ID, so only the original connection may own it.
+    if (!m_validatedClientMap.insert(std::make_pair(suid, conn)).second) {
+        LOG("LoginClientConnection", ("Rejected second login connection for stationId (%u); original connection still active", suid));
+        ErrorMessage err("Login Failed", "This account already has an active login connection. Close the other client or wait for it to disconnect, then try again.");
+        conn->send(err, true);
+        return;
+    }
+    conn->setStationId(suid);
+    conn->setIsSecure(isSecure);
+    conn->setAdminLevel(isAdminAccount ? AdminAccountManager::getAdminLevel(username) : -1);
+    conn->setIsValidated(true);
 
     // encrypt the clients credentials with the key, return
     // the cipher text to the client for use as a connection
@@ -1311,13 +1330,6 @@ LoginServer::onValidateClient(StationId suid, const std::string &username, Clien
     //Send off request for the avatar list from the database.
     DatabaseConnection::getInstance().requestAvatarListForAccount(suid, 0);
     LOG("LoginClientConnection", ("onValidateClient() for stationId (%u) at IP (%s), id (%s), requesting avatar list for account", suid, conn->getRemoteAddress().c_str(), username.c_str()));
-
-    //Set up the connection as being validated with this suid.
-    conn->setIsValidated(true);
-    conn->setStationId(suid);
-    conn->setIsSecure(isSecure);
-    conn->setAdminLevel(isAdminAccount ? AdminAccountManager::getAdminLevel(username) : -1);
-    IGNORE_RETURN(m_validatedClientMap.insert(std::pair<StationId, ClientConnection *>(suid, conn)));
 
     //Must be done after setting various information in the connection object above
     sendClusterStatus(*conn);

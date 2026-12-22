@@ -2,6 +2,9 @@
 define('ABSPATH',__DIR__);
 function add_action($key,$fn,...$args){$GLOBALS['actions'][$key]=$fn;}
 function add_filter(...$args){}
+function current_user_can(...$args){return !empty($GLOBALS['admin']);}
+function wp_unslash($value){return $value;}
+function wp_verify_nonce($value,$action){return $value===$action;}
 function get_userdata($id){return (object)['user_email'=>$GLOBALS['email']];}
 function is_email($email){return filter_var($email,FILTER_VALIDATE_EMAIL);}
 function get_user_meta($id,$key,$single){return $GLOBALS['meta'][$id][$key]??'';}
@@ -49,4 +52,26 @@ verify_mail(swg_auth_confirm_email(1,$code)==='expired');
 $fail=true;
 verify_mail(swg_auth_send_email_code(1)==='failed');
 verify_mail(!swg_auth_email_verified(1));
-echo "Verification, expiry, throttling, attempts, replay, address changes, mail failure and plan restoration passed.\n";
+$nonce='swg_email_override_1_'.swg_auth_email_identity(1);
+$_POST=['swg_email_override_nonce'=>$nonce,'swg_email_override'=>'on'];
+$actions['profile_update'](1,get_userdata(1));
+verify_mail(!swg_auth_email_access(1));
+$admin=true;
+$_POST['swg_email_override_nonce']='wrong';
+swg_auth_save_email_override(1);
+verify_mail(!swg_auth_email_access(1));
+$_POST['swg_email_override_nonce']=$nonce;
+$actions['profile_update'](1,get_userdata(1));
+verify_mail(swg_auth_email_access(1) && !swg_auth_email_verified(1));
+verify_mail(swg_auth_game_setting(1,'swg-auth-subscription-state')==='base');
+verify_mail(swg_auth_game_setting(1,'swg-auth-expansion-ep3')==='off');
+unset($_POST['swg_email_override']);
+swg_auth_save_email_override(1);
+verify_mail(!swg_auth_email_access(1));
+$_POST['swg_email_override']='on';
+swg_auth_save_email_override(1);
+$old=get_userdata(1);
+$email='changed@example.org';
+$actions['profile_update'](1,$old);
+verify_mail(!swg_auth_email_access(1));
+echo "Email verification, administrator override, revocation and address reset passed.\n";

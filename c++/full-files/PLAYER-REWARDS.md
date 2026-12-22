@@ -1,5 +1,21 @@
 # Nested player rewards
 
+## Admin rewards on the administrator's own account
+
+The optional server setting in `own-account-rewards.cfg` allows a direct admin login to claim eligible veteran rewards for a character with the same nonzero Station ID. Sessions that started as cross-account logins remain ineligible, even if the monitoring flag later changes. Admin monitoring, account permissions, secure login and the separate TCG announcements are unchanged. The admin indicator may still appear.
+
+1. Back up local edits. The four C++ files are based on [SWG-Source/src revision 8311fc5](https://github.com/SWG-Source/src/tree/8311fc56061e43193dfe051e7cd957eee6d6dc1c). To preserve local changes, set `FULL` to the absolute Linux path of the shared full-files directory and run these commands from the game source checkout. Stop if the check fails and review the differences.
+
+       cd ~/swg-main/src
+       git apply --check -p2 "$FULL/own-account-rewards.patch"
+       git apply -p2 "$FULL/own-account-rewards.patch"
+
+   Alternatively, merge the full versions of `Client.cpp`, `Client.h`, `VeteranRewardManager.cpp` and `ScriptMethodsVeteran.cpp` from the matching paths in `swg-main/src/engine/server/library`. Use only one installation method.
+2. Clean rebuild the game server and its dependent libraries, including serverGame and serverScript. The Client class layout changed. Deploy matching binaries together.
+3. Add the contents of `own-account-rewards.cfg` to the active `~/swg-main/exe/linux/localOptions.cfg`. If a GameServer section exists, put the setting in that section. The default is false.
+4. For updated empty-claim diagnostics, merge the main `swg-main/dsrc/sku.0/sys.server/compiled/game/script/player/veteran_rewards.java` and run `ant compile_java` from `~/swg-main`. This Java change alone does not change eligibility.
+5. Restart the affected game processes during maintenance, sign directly into your own account and test `/claim`. Verify that claimed rewards stay consumed. The switch does not grant missing expansions or veteran days. Set the option to false and restart to disable it.
+
 The nested menu uses categories from the [SWG Legends player reward guide](https://swglegends.com/wiki/index.php?title=Player_reward). Expansion rewards use the Account Flags column. Existing claims and category order are preserved.
 
 ## Expansion reward update

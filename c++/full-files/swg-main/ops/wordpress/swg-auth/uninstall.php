@@ -8,6 +8,7 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 // Delete installation settings
 delete_option( 'swg_user_defaults' );
 delete_metadata( 'user', 0, 'swg-auth-verified-email', '', true );
+delete_metadata( 'user', 0, 'swg-auth-email-override', '', true );
 delete_metadata( 'user', 0, 'swg-auth-email-challenge', '', true );
 delete_metadata( 'user', 0, 'swg-auth-last-bits-report', '', true );
 delete_option( 'swg_buddy_award' );

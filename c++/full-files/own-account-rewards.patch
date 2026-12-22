@@ -1,0 +1,99 @@
+diff --git a/src/engine/server/library/serverGame/src/shared/core/Client.cpp b/src/engine/server/library/serverGame/src/shared/core/Client.cpp
+index 12231d0..6050655 100644
+--- a/src/engine/server/library/serverGame/src/shared/core/Client.cpp
++++ b/src/engine/server/library/serverGame/src/shared/core/Client.cpp
+@@ -31,6 +31,7 @@
+ #include "serverGame/PlanetMapManagerServer.h"
+ #include "serverGame/PlanetObject.h"
+ #include "serverGame/PlayerCreatureController.h"
++#include "sharedFoundation/ConfigFile.h"
+ #include "serverGame/PlayerObject.h"
+ #include "serverGame/PlayerShipController.h"
+ #include "serverGame/PvpUpdateObserver.h"
+@@ -200,6 +201,7 @@ Client::Client(ConnectionServerConnection &connection, const NetworkId &characte
+           m_entitlementEntitledTimeSinceLastLogin(entitlementEntitledTimeSinceLastLogin), m_buddyPoints(buddyPoints),
+           m_previousObservedObjects(observedObjects), m_syncUIs(), m_consumedRewardEvents(consumedRewardEvents),
+           m_claimedRewardItems(claimedRewardItems), m_usingAdminLogin(usingAdminLogin),
++          m_crossAccountLogin(usingAdminLogin),
+           m_combatSpamFilter(combatSpamFilter), m_combatSpamRangeSquaredFilter(combatSpamRangeSquaredFilter),
+           m_furnitureRotationDegree(furnitureRotationDegree), m_hasUnoccupiedJediSlot(hasUnoccupiedJediSlot),
+           m_isJediSlotCharacter(isJediSlotCharacter), m_sendToStarport(sendToStarport) {
+@@ -2335,6 +2337,21 @@ bool Client::isUsingAdminLogin() const
+     return m_usingAdminLogin;
+ }
+ 
++// ConnectionServer supplies the original cross-account flag in NewClient.
++// onClientReady later updates the separate monitoring flag for all administrators.
++bool Client::canUseVeteranRewards(CreatureObject const &character) const
++{
++    if (m_crossAccountLogin)
++        return false;
++    if (!isUsingAdminLogin())
++        return true;
++    if (!ConfigFile::getKeyBool("GameServer", "allowOwnAccountAdminRewards", false))
++        return false;
++
++    PlayerObject const * const owner = PlayerCreatureController::getPlayerObject(&character);
++    return owner && getStationId() != 0 && owner->getStationId() == getStationId();
++}
++
+ // ----------------------------------------------------------------------
+ 
+ void Client::setUsingAdminLogin(bool value)
+diff --git a/src/engine/server/library/serverGame/src/shared/core/Client.h b/src/engine/server/library/serverGame/src/shared/core/Client.h
+index 820a3e3..31efd5d 100644
+--- a/src/engine/server/library/serverGame/src/shared/core/Client.h
++++ b/src/engine/server/library/serverGame/src/shared/core/Client.h
+@@ -104,6 +104,7 @@ public:
+     std::vector <std::pair<NetworkId, std::string>> const &getClaimedRewardItems() const;
+ 
+     bool isUsingAdminLogin() const;
++    bool canUseVeteranRewards(CreatureObject const &character) const;
+ 
+     void setUsingAdminLogin(bool value);
+ 
+@@ -294,6 +295,7 @@ private:
+     std::vector <std::pair<NetworkId, std::string>> m_consumedRewardEvents;
+     std::vector <std::pair<NetworkId, std::string>> m_claimedRewardItems;
+     bool m_usingAdminLogin;
++    bool const m_crossAccountLogin;
+     CombatDataTable::CombatSpamFilterType m_combatSpamFilter;
+     int m_combatSpamRangeSquaredFilter;
+     int m_furnitureRotationDegree;
+diff --git a/src/engine/server/library/serverGame/src/shared/core/VeteranRewardManager.cpp b/src/engine/server/library/serverGame/src/shared/core/VeteranRewardManager.cpp
+index f35d299..11bbef2 100644
+--- a/src/engine/server/library/serverGame/src/shared/core/VeteranRewardManager.cpp
++++ b/src/engine/server/library/serverGame/src/shared/core/VeteranRewardManager.cpp
+@@ -351,7 +351,7 @@ void VeteranRewardManager::getTriggeredEventsIds(CreatureObject const & playerCr
+ 		return;
+ 	}
+ 
+-	if (client->isUsingAdminLogin())
++	if (!client->canUseVeteranRewards(playerCreature))
+ 		return;
+ 
+ 	// Get list of reward events that have already been consumed or are being ignored
+@@ -1819,8 +1819,8 @@ bool RewardEvent::hasPlayerTriggered(CreatureObject const & playerCreature) cons
+ 	if (!client)
+ 		return false;
+ 
+-	if (client->isUsingAdminLogin())
+-		return false; // Admin logins don't trigger rewards
++	if (!client->canUseVeteranRewards(playerCreature))
++		return false;
+ 
+ 	if (ConfigServerGame::getVeteranDebugTriggerAll())
+ 		return true;
+diff --git a/src/engine/server/library/serverScript/src/shared/ScriptMethodsVeteran.cpp b/src/engine/server/library/serverScript/src/shared/ScriptMethodsVeteran.cpp
+index ed5f232..6a51a8e 100644
+--- a/src/engine/server/library/serverScript/src/shared/ScriptMethodsVeteran.cpp
++++ b/src/engine/server/library/serverScript/src/shared/ScriptMethodsVeteran.cpp
+@@ -115,7 +115,7 @@ jboolean JNICALL ScriptMethodsVeteranNamespace::veteranAccountFeatureIdRequest(J
+ 	if (playerCreature)
+ 	{
+ 		Client * const client = playerCreature->getClient();
+-		if (client && !client->isUsingAdminLogin())
++		if (client && client->canUseVeteranRewards(*playerCreature))
+ 		{
+ 			AccountFeatureIdRequest const req(playerCreature->getNetworkId(), GameServer::getInstance().getProcessId(), playerCreature->getNetworkId(), static_cast<StationId>(client->getStationId()), PlatformGameCode::SWG, AccountFeatureIdRequest::RR_ReloadRewardCheck);
+ 			client->sendToConnectionServer(req);

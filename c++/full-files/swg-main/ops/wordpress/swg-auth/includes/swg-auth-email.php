@@ -13,9 +13,30 @@ function swg_auth_email_verified($id) {
     return $identity !== '' && get_user_meta($id,'swg-auth-verified-email',true) === $identity;
 }
 
+function swg_auth_email_override($id) {
+    $identity = swg_auth_email_identity($id);
+    return $identity !== '' && get_user_meta($id,'swg-auth-email-override',true) === $identity;
+}
+
+function swg_auth_email_access($id) {
+    return swg_auth_email_verified($id) || swg_auth_email_override($id);
+}
+
+function swg_auth_save_email_override($id) {
+    $nonce = $_POST['swg_email_override_nonce'] ?? null;
+    if (!is_string($nonce) || !current_user_can('manage_options') || !current_user_can('edit_user',$id)) return;
+    $identity = swg_auth_email_identity($id);
+    if (!$identity || !wp_verify_nonce(wp_unslash($nonce),'swg_email_override_'.$id.'_'.$identity)) return;
+    if (($_POST['swg_email_override'] ?? '') === 'on' && !swg_auth_email_verified($id)) {
+        update_user_meta($id,'swg-auth-email-override',$identity);
+    } else {
+        delete_user_meta($id,'swg-auth-email-override');
+    }
+}
+
 // Read effective settings only on game-facing paths. Preserve the saved plan and flags.
 function swg_auth_game_setting($id,$key) {
-    if (!swg_auth_email_verified($id)) {
+    if (!swg_auth_email_access($id)) {
         if ($key === 'swg-auth-subscription-state') return 'freetrial';
         if (strpos($key,'swg-auth-expansion-') === 0) return 'off';
     }
@@ -59,13 +80,19 @@ function swg_auth_confirm_email($id,$code) {
     }
     if (!delete_user_meta($id,'swg-auth-email-challenge',$next)) return 'retry';
     update_user_meta($id,'swg-auth-verified-email',$identity);
+    if (swg_auth_email_verified($id)) delete_user_meta($id,'swg-auth-email-override');
     return swg_auth_email_verified($id) ? 'verified' : 'failed';
 }
 
 add_action('user_register','swg_auth_send_email_code',20);
 add_action('profile_update',static function ($id,$old) {
     $user = get_userdata($id);
-    if (!$user || strcasecmp($old->user_email,$user->user_email)===0) return;
+    if (!$user) return;
+    if (strcasecmp($old->user_email,$user->user_email)===0) {
+        swg_auth_save_email_override($id);
+        return;
+    }
+    delete_user_meta($id,'swg-auth-email-override');
     delete_user_meta($id,'swg-auth-verified-email');
     delete_user_meta($id,'swg-auth-email-challenge');
     swg_auth_send_email_code($id);
@@ -98,7 +125,7 @@ function swg_auth_email_panel($id) {
     $status = is_string($_GET['verification'] ?? null) ? $_GET['verification'] : '';
     ?>
     <h2>Verify your email</h2>
-    <p>Your game access is limited to Free Trial until you confirm the email shown above.</p>
+    <p><?php echo swg_auth_email_override($id) ? 'An administrator has allowed your assigned game access. You can still verify your email here.' : 'Your game access is limited to Free Trial until you confirm the email shown above.'; ?></p>
     <?php if (isset($messages[$status])) : ?><p role="status"><?php echo esc_html($messages[$status]); ?></p><?php endif; ?>
     <form action="<?php echo esc_url(admin_url('admin-post.php')); ?>" method="post">
         <input type="hidden" name="action" value="swg_verify_email">
@@ -122,5 +149,6 @@ add_filter('manage_users_columns',static function ($columns) {
 });
 add_filter('manage_users_custom_column',static function ($output,$column,$id) {
     if ($column!=='swg-email-status') return $output;
-    return swg_auth_email_verified($id) ? 'Verified' : 'Unverified · Free Trial';
+    if (swg_auth_email_verified($id)) return 'Verified';
+    return swg_auth_email_override($id) ? 'Unverified · Admin override' : 'Unverified · Free Trial';
 },10,3);
