@@ -1,5 +1,26 @@
 # SWG Authentication for WordPress v1.0.0
 
+### Empire Strikes Back anniversary
+
+Open **SWG Server Settings → Event Schedule** and select the weeks to offer. Each window starts at midnight UTC and includes its final day. Each character can collect each week's item and costume instructions once. Missed weeks return next year. The previous full-bundle claim covers all four weeks.
+
+| Week | Dates | Costume instructions |
+|---|---|---|
+| 1 | May 4–10 | Lando Calrissian |
+| 2 | May 11–17 | Han Solo |
+| 3 | May 18–24 | Princess Leia |
+| 4 | May 25–31 | Luke Skywalker |
+
+Deploy the updated player/live_conversions.java and compiled class from c++/full-files/swg-main before enabling gifts. The plugin ZIP alone cannot split the original grant. In the existing Custom section of exe/linux/localOptions.cfg replace the old master line with the following switches. Update ops/swg-live-cfg.php and restart the monitor. Apply later changes through Live CFG. Restart the galaxy after deployment to load the class and settings. No weekly restarts are needed.
+
+```ini
+grantEsbAnniversaryRewards=true
+grantEsbAnniversaryRewardsWeek1=true
+grantEsbAnniversaryRewardsWeek2=true
+grantEsbAnniversaryRewardsWeek3=true
+grantEsbAnniversaryRewardsWeek4=true
+```
+
 ### Login and Oracle setup
 
 After updating the plugin or changing the Oracle connection, open the WordPress dashboard as an administrator to prepare the account tables. Check for setup errors before testing game logins. After a failure, wait one minute before retrying setup.

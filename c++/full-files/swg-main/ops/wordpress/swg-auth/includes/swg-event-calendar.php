@@ -12,6 +12,18 @@ function swg_event_calendar() {
     ];
 }
 
+function swg_esb_weeks() {
+    return [1=>'Lando Calrissian', 2=>'Han Solo', 3=>'Princess Leia', 4=>'Luke Skywalker'];
+}
+
+function swg_esb_switches($calendar) {
+    $flags = ['grantEsbAnniversaryRewards'=>$calendar['esb']['enabled']];
+    foreach (swg_esb_weeks() as $week=>$name) {
+        $flags['grantEsbAnniversaryRewardsWeek'.$week] = $calendar['esb'][$week];
+    }
+    return $flags;
+}
+
 function swg_event_validate($input) {
     $output = [];
     $reserved = ['grantgift', 'allowplayerstopackabandonedstructures'];
@@ -38,12 +50,17 @@ function swg_event_validate($input) {
         $output[$id]['key'] = $key;
         $output[$id]['auto'] = $key !== '' && !empty($row['auto']);
     }
+    // Existing installations used one enabled switch. Keep all four windows available.
+    foreach (['enabled',1,2,3,4] as $key) {
+        $output['esb'][$key] = !isset($input['esb']) || !empty($input['esb'][$key]);
+    }
     return $output;
 }
 
 function swg_event_flags($calendar,$month,$day) {
     $flags = [];
-    foreach ($calendar as $row) {
+    foreach ($calendar as $id=>$row) {
+        if ($id === 'esb') continue;
         if (!$row['auto']) continue;
         if ($row['key'] === 'foolsDay') {
             $flags['foolsDay'] = $month === 4 && $day === 1;
@@ -84,7 +101,7 @@ function swg_event_form($values) {
     <form class="cfg-editor" method="post" action="options.php">
     <?php settings_fields('swg-event-calendar'); ?>
     <h2>Annual event calendar</h2>
-    <p>April Fools' Day runs on April 1 only. Other automatic events run every year for the full months selected, including the end month. The calendar uses WordPress time
+    <p>April Fools' Day runs on April 1 only. The ESB weeks below use UTC. Monthly events include the end month and use WordPress time
     (<?php echo esc_html(wp_date('j F Y').' · '.wp_timezone_string()); ?>).</p>
     <p>Automatic settings override manual switches. After saving, use Live CFG to apply changes and restart the galaxy at each schedule transition.</p>
     <p><strong>Spring Cleaning</strong> controls abandonment checks and player pack-up together. Apply both differences in Live CFG. With Auto off, the existing CFG values stay in place. General house pack-up is independent.</p>
@@ -121,6 +138,27 @@ function swg_event_form($values) {
         <?php else : echo esc_html($values['GameServer.'.$key][0] ?? 'Unknown'); endif; ?></td></tr>
     <?php endforeach; ?>
     </tbody></table></div>
+    <h3>The Empire Strikes Back · 30th Anniversary</h3>
+    <input type="hidden" name="swg_event_calendar[esb][enabled]" value="0">
+    <label><input type="checkbox" name="swg_event_calendar[esb][enabled]" value="1" <?php checked($rows['esb']['enabled']); ?>>
+    Enable annual login gifts</label> <code>grantEsbAnniversaryRewards</code>
+    · Latest CFG <?php echo esc_html($values['Custom.grantEsbAnniversaryRewards'][0] ?? 'Unknown'); ?>
+    <p>Each character can claim each pair once. Missed weeks return next May. Characters who received the old bundle are already covered.</p>
+    <p>Install the weekly game script before enabling gifts. Apply switch changes in Live CFG once. The game selects the week at login without weekly restarts.</p>
+    <table class="widefat striped"><thead><tr><th>Week</th><th>Annual dates (UTC)</th><th>Login gifts</th><th>Calendar now</th><th>Latest CFG</th></tr></thead><tbody>
+    <?php $utc = current_datetime()->setTimezone(new DateTimeZone('UTC'));
+    foreach (swg_esb_weeks() as $week=>$costume) :
+        $first = 4 + 7 * ($week - 1);
+        $enabled = $rows['esb']['enabled'] && $rows['esb'][$week];
+        $active = (int)$utc->format('n') === 5 && (int)$utc->format('j') >= $first && (int)$utc->format('j') < $first + 7;
+        ?>
+        <tr><th scope="row"><label><input type="checkbox" name="swg_event_calendar[esb][<?php echo $week; ?>]" value="1" <?php checked($rows['esb'][$week]); ?>> Week <?php echo $week; ?></label></th>
+        <td>May <?php echo $first; ?>–<?php echo $first+6; ?></td>
+        <td>Week <?php echo $week; ?> collection item + <?php echo esc_html($costume); ?> costume instructions</td>
+        <td><?php echo !$enabled ? 'Disabled' : ($active ? 'Active' : 'Scheduled'); ?></td>
+        <td><?php echo esc_html($values['Custom.grantEsbAnniversaryRewardsWeek'.$week][0] ?? 'Unknown'); ?></td></tr>
+    <?php endforeach; ?>
+    </tbody></table>
     <p>Avoid defining scheduled switches in Custom CFG.</p>
     <?php submit_button('Save annual schedule'); ?>
     </form>

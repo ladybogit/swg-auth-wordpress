@@ -19,6 +19,10 @@ foreach (swg_event_calendar() as $id=>$event) $input[$id]=['auto'=>1];
 verify_event(count(swg_event_flags(swg_event_validate($input),1,1))===8);
 $input['harmony']=['auto'=>1,'key'=>'sampleHarmony'];
 $rows=swg_event_validate($input);
+verify_event(count(array_filter(swg_esb_switches($rows)))===5);
+$partial=swg_event_validate(['esb'=>['enabled'=>1,2=>1]]);
+verify_event(array_keys(array_filter(swg_esb_switches($partial)))===['grantEsbAnniversaryRewards','grantEsbAnniversaryRewardsWeek2']);
+verify_event(!array_filter(swg_esb_switches(swg_event_validate(['esb'=>['enabled'=>0]]))));
 verify_event($rows===swg_event_validate($rows));
 $expected=[1=>'lifeday',2=>'loveday',4=>'foolsDay',5=>'enableAbandonedHousePackup',7=>'empireday_ceremony',10=>'halloween',12=>'lifeday'];
 for($m=1;$m<=12;$m++){
@@ -49,6 +53,11 @@ register_shutdown_function(function(){
     $cfg=ob_get_clean();
     verify_event(strpos($cfg,'sampleHarmony=')===false);
     verify_event(substr_count($cfg,'grantGift=')===1);
+    verify_event(substr_count($cfg,'grantEsbAnniversaryRewards')===5);
+    foreach(swg_esb_switches(swg_event_validate([])) as $key=>$enabled){
+        verify_event(substr_count($cfg,$key.'=true')===1);
+        verify_event(strrpos(substr($cfg,0,strpos($cfg,$key.'=')),'[')===strpos($cfg,'[Custom]'));
+    }
     foreach (['reverseEngineeringBonusMultiplier=2.75','spawnAllResources=false','grantGift=true','lifeday=true','loveday=false','enableAbandonedHousePackup=false','allowPlayersToPackAbandonedStructures=false','foolsDay=false'] as $line){
         verify_event(substr_count($cfg,$line)===1);
     }

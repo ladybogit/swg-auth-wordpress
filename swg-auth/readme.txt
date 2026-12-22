@@ -41,6 +41,10 @@ Insert one of these in a WordPress Shortcode block on a page with any slug. Leav
 3. Get the SWG Server Config you need from SWG Auth -> Server Config
 4. Open the dashboard as an administrator after configuring Oracle. Check for account table setup errors.
 
+== Empire Strikes Back anniversary ==
+
+The annual calendar includes four May login windows in UTC. Install the matching player/live_conversions game script from swg-main before enabling the switches. The original server script grants every item together. Use Live CFG to apply changes to the master and weekly switches. No restarts are needed at week boundaries.
+
 == Process readiness ==
 
 Update the VM monitor.php and restart swg-monitor.service to see per-process connections, listening sockets and the CentralServer heartbeat. Galaxy readiness is displayed separately. Unverified means no individual signal is available.

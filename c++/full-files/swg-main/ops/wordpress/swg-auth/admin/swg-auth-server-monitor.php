@@ -103,8 +103,10 @@ function swg_ops_heartbeat( $request ) {
 }
 
 function swg_cfg_scheduled_values() {
-    $flags=swg_event_current_flags(swg_event_validate(get_option('swg_event_calendar',[])));
+    $calendar=swg_event_validate(get_option('swg_event_calendar',[]));
+    $flags=swg_event_current_flags($calendar);
     $scheduled=[];
+    foreach (swg_esb_switches($calendar) as $name=>$enabled) $scheduled['Custom.'.$name]=$enabled?'on':'off';
     foreach ($flags as $name=>$active) $scheduled['GameServer.'.$name]=$active?'on':'off';
     return $scheduled;
 }

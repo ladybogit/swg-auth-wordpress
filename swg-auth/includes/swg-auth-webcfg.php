@@ -121,6 +121,12 @@ validateClientVersion=<?php echo get_option( 'swg-auth-validateClientVersion', '
 validateStationKey=<?php echo get_option( 'swg-auth-validateStationKey', '' ) === 'on' ? 'true' : 'false'; echo PHP_EOL; ?>
 
 [Custom]
+<?php
+$schedule = swg_event_validate(get_option('swg_event_calendar', []));
+foreach (swg_esb_switches($schedule) as $key=>$enabled) {
+    echo $key.'='.($enabled ? 'true' : 'false').PHP_EOL;
+}
+?>
 dailyMissionXpLimit=<?php echo get_option( 'swg-auth-dailyMissionXpLimit', '10' ) . PHP_EOL; ?>
 grantElderBuff=<?php echo get_option( 'swg-auth-grantElderBuff', '' ) === 'on' ? 'true' : 'false'; echo PHP_EOL; ?>
 reverseEngineeringBonusMultiplier=<?php echo get_option( 'swg-auth-reverseEngineeringBonusMultiplier', '1.0' ) . PHP_EOL; ?>
@@ -163,7 +169,6 @@ harvesterExtractionRateMultiplier=<?php echo get_option( 'swg-auth-harvesterExtr
 xpMultiplier=<?php echo get_option( 'swg-auth-xpMultiplier', '3' ) . PHP_EOL; ?>
 
 <?php
-$schedule = swg_event_validate(get_option('swg_event_calendar', []));
 $flags = swg_event_current_flags($schedule);
 foreach (swg_event_calendar() as $id => $event) {
     $key = $schedule[$id]['key'];
