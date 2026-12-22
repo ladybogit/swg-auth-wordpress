@@ -92,6 +92,12 @@ function ops_inventory( $cfg, $proc = '/proc' ) {
     $managers = array();
     foreach ( glob( $proc . '/[0-9]*', GLOB_ONLYDIR ) as $path ) {
         $exe = @readlink( $path . '/exe' );
+        // Linux retains the old executable after a rebuild until the process exits.
+        // Verify the inode was unlinked before matching the original allowlisted path.
+        if ( is_string( $exe ) && substr( $exe, -10 ) === ' (deleted)' ) {
+            $info = @stat( $path . '/exe' );
+            if ( ( $info['nlink'] ?? -1 ) === 0 ) $exe = substr( $exe, 0, -10 );
+        }
         if ( ! isset( $allowed[ $exe ] ) ) continue;
         $name = $allowed[ $exe ];
         $stat = @file_get_contents( $path . '/stat' );
