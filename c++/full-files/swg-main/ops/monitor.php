@@ -51,6 +51,22 @@ function ops_command( $cfg, $node ) {
     return $cmd;
 }
 
+function ops_response_issue( $name, $id, $state, $pulse, $now ) {
+    static $central = '', $initial = false, $observed = false;
+    if ( 'CentralServer' === $name ) {
+        // A pulse left behind by an earlier process cannot establish liveness.
+        if ( $central !== $id || ! $pulse || $pulse > $now ) {
+            $central = $id;
+            $initial = $pulse;
+            $observed = false;
+        } elseif ( $pulse !== $initial && $now - $pulse < 15 ) {
+            $observed = true;
+        }
+        if ( $observed && $now - $pulse >= 15 ) return 'pulse';
+    }
+    return in_array( $state, array( 'T', 't' ), true ) ? 'stopped' : '';
+}
+
 function ops_inventory( $cfg, $proc = '/proc' ) {
     $names = array( 'LoginServer', 'CentralServer', 'TaskManager', 'ChatServer', 'SwgDatabaseServer',
         'CommoditiesServer', 'ConnectionServer', 'PlanetServer', 'SwgGameServer', 'LogServer',
@@ -93,7 +109,9 @@ function ops_inventory( $cfg, $proc = '/proc' ) {
         }
         $node = compact( 'name', 'scene', 'pid' );
         $node['blocked'] = $blocked;
-        $rows[ md5( "$exe:$pid:$fields[19]:$scene" ) ] = $node;
+        $id = md5( "$exe:$pid:$fields[19]:$scene" );
+        $node['responseIssue'] = ops_response_issue( $name, $id, $fields[0], $pulse, time() );
+        $rows[ $id ] = $node;
         unset( $expected[ $name ] );
     }
     foreach ( $rows as $id => $node ) {

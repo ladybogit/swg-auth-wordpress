@@ -34,6 +34,14 @@ if ( isset( $_GET['action'] ) && $_GET['action'] === 'swg-auth-metrics' ) {
 
   // Add our own timestamp so that we know when this data was received
   $data['timestamp'] = time();
+  // Keep only the readiness fields for each configured galaxy.
+  foreach ( swg_ops_galaxies() as $galaxy => $unused ) {
+    if ( is_string( $data['clusterName'] ?? null ) && 0 === strcasecmp( trim( $data['clusterName'] ), trim( $galaxy ) ) ) {
+      $fields = array( 'timestamp', 'clusterName', 'webUpdateIntervalSeconds', 'clusterStartupTime',
+        'timeClusterWentIntoLoadingState', 'preloadFinished', 'readyPlanetScenes', 'readyGameScenes', 'connectedServices' );
+      update_option( swg_ops_prefix( $galaxy ) . 'readiness', array_intersect_key( $data, array_flip( $fields ) ), false );
+    }
+  }
 
   // Have we set a new record for the highest population?
   $old_data = get_option( 'swg-auth-metrics-data' );

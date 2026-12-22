@@ -46,6 +46,7 @@ function swg_ops_heartbeat( $request ) {
             'name' => sanitize_text_field( $node['name'] ?? '' ),
             'scene' => sanitize_text_field( $node['scene'] ?? '' ),
             'pid' => absint( $node['pid'] ?? 0 ),
+            'responseIssue' => in_array( $node['responseIssue'] ?? '', array( 'pulse', 'stopped' ), true ) ? $node['responseIssue'] : '',
             'restart' => ! empty( $node['restart'] ),
             'blocked' => is_array( $node['blocked'] ?? null ) ? array_values( array_filter(
                 array( 'monitorOnly', 'missingPulse', 'stalePulse' ),
@@ -133,6 +134,36 @@ add_action( 'admin_menu', function () {
     add_submenu_page( 'swg-auth-settings', 'Server monitor', 'Server monitor', 'manage_options', 'swg-ops', 'swg_ops_page' );
 }, 20 );
 
+function swg_ops_readiness( $node, $fresh, $galaxy, $data ) {
+    if ( ! $fresh ) return 'Unknown';
+    if ( ! $node['pid'] ) return 'Offline';
+    if ( 'stopped' === ( $node['responseIssue'] ?? '' ) ) return 'Not responding (paused)';
+    if ( 'CentralServer' === $node['name'] && 'pulse' === ( $node['responseIssue'] ?? '' ) ) return 'Not responding (pulse overdue)';
+    $age = time() - (int) ( $data['timestamp'] ?? 0 );
+    $ttl = max( 20, min( 300, 3 * (int) ( $data['webUpdateIntervalSeconds'] ?? 0 ) ) );
+    if ( $age < 0 || $age > $ttl || ! is_string( $data['clusterName'] ?? null )
+        || strcasecmp( trim( $galaxy ), trim( $data['clusterName'] ) ) ) return 'Unknown';
+
+    $name = $node['name'];
+    $scene = $node['scene'] ?? '';
+    $fields = array( 'PlanetServer' => 'readyPlanetScenes', 'SwgGameServer' => 'readyGameScenes' );
+    if ( $scene !== '' && isset( $fields[$name] ) && is_string( $data[$fields[$name]] ?? null ) ) {
+        return in_array( $scene, explode( ',', $data[$fields[$name]] ), true ) ? 'Ready (scene)' : 'Loading (scene)';
+    }
+    if ( in_array( $name, array( 'TaskManager', 'LoginServer', 'ChatServer', 'ConnectionServer' ), true )
+        && is_string( $data['connectedServices'] ?? null ) ) {
+        return in_array( $name, explode( ',', $data['connectedServices'] ), true ) ? 'Connected' : 'Waiting for link';
+    }
+    if ( in_array( $data['preloadFinished'] ?? null, array( 0, 1, '0', '1' ), true ) ) {
+        $ready = (bool) $data['preloadFinished'];
+    } elseif ( is_numeric( $data['clusterStartupTime'] ?? null ) && is_numeric( $data['timeClusterWentIntoLoadingState'] ?? null ) ) {
+        $ready = $data['clusterStartupTime'] >= 0 && 0 === (int) $data['timeClusterWentIntoLoadingState'];
+    } else {
+        return 'Unknown';
+    }
+    return $ready ? 'Ready (galaxy)' : 'Loading (galaxy)';
+}
+
 function swg_ops_page() {
     if ( ! current_user_can( 'manage_options' ) ) {
         return;
@@ -183,13 +214,18 @@ function swg_ops_page() {
             }
             echo '</p></div>';
         }
+        $metrics = get_option( $prefix . 'readiness' );
+        if ( ! $metrics ) $metrics = get_option( 'swg-auth-metrics-data', array() );
         foreach ( $groups as $group => $rows ) {
             echo '<details open data-group="' . esc_attr( $galaxy . '/' . $group ) . '" style="margin:12px 0"><summary style="cursor:pointer;font-weight:600;padding:10px;background:#fff">' . esc_html( $group ) . '</summary>';
-            echo '<table class="widefat striped"><thead><tr><th>Service</th><th>Process</th><th>PID</th><th>Action</th></tr></thead><tbody>';
+            echo '<table class="widefat striped"><thead><tr><th>Service</th><th>Process</th><th>Readiness</th><th>PID</th><th>Action</th></tr></thead><tbody>';
             foreach ( $rows as $id => $node ) {
                 $all = 'CentralServer' === $node['name'];
                 $status = ! $fresh ? 'Unknown' : ( $node['pid'] ? 'Running' : 'Offline' );
-                echo '<tr><td>' . esc_html( $node['name'] ) . '</td><td>' . esc_html( $status ) . '</td><td>' . ( $node['pid'] ?: '—' ) . '</td><td>';
+                $state = swg_ops_readiness( $node, $fresh, $galaxy, $metrics );
+                $colors = array( 'Ready' => '#006b32', 'Connected' => '#006b32', 'Loading' => '#895000', 'Waiting' => '#895000', 'Offline' => '#b32d2e', 'Not' => '#b32d2e' );
+                $color = $colors[explode( ' ', $state )[0]] ?? '#50575e';
+                echo '<tr><td>' . esc_html( $node['name'] ) . '</td><td>' . esc_html( $status ) . '</td><td><strong style="color:' . $color . '">' . esc_html( $state ) . '</strong></td><td>' . ( $node['pid'] ?: '—' ) . '</td><td>';
                 if ( $fresh && $node['pid'] && $node['restart'] && ! $job ) {
                     $scope = $all ? 'ALL servers in ' . $galaxy : $node['name'] . ' ' . $node['scene'] . ' PID ' . $node['pid'];
                     if ( 'TaskManager' === $node['name'] ) $scope .= ' and its game services (players may disconnect)';
