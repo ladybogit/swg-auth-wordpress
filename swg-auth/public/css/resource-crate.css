@@ -15,6 +15,27 @@ body.swg-profile {
 }
 .swg-profile :focus-visible {outline:2px solid #a6fffa; outline-offset:2px;}
 .swg-profile .swg-crate [role=alert] {color:#ffb9af;}
+.swg-profile .swg-support h3 {
+  margin:20px 0 10px; color:white; font:bold 18px/1.3 Arial,sans-serif;
+}
+.swg-profile .swg-support :is(select, textarea) {
+  display:block; width:100%; min-width:0; margin:5px 0 0; padding:10px;
+  font:16px/1.4 Arial,sans-serif; background:#091f25; color:#eef9f8;
+  border:1px solid var(--rim); border-radius:3px;
+}
+.swg-profile .swg-support textarea {resize:vertical; min-height:7em;}
+.swg-support .crate-option {text-decoration:none;}
+.swg-support .crate-text {min-width:0;}
+.swg-support .crs-state {
+  border:1px solid var(--rim); border-radius:4px; padding:2px 8px;
+  font:bold 12px/1.5 Arial,sans-serif; color:var(--ice);
+}
+.swg-support .swg-crs article {
+  margin:12px 0; padding:12px 14px; background:#091e25;
+  border:1px solid #2a5057; border-radius:6px; color:#a2cecf; font-size:13px;
+}
+.swg-support .swg-crs .crs-staff {border-left:3px solid #78c9c6; background:#103139;}
+.swg-support .swg-crs article p {margin:6px 0 0; color:white; font-size:15px;}
 .swg-crate :where(button, select, label, input[type=radio], form, table, td, tr, tbody) {
   all: revert;
   box-sizing: border-box;

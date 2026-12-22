@@ -136,9 +136,11 @@ function swg_crs_render( $agent ) {
     $base = $agent ? admin_url( 'admin.php?page=swg-crs' ) :
         ( get_the_ID() > 0 ? get_permalink() : home_url( '/swg-support/' ) );
     ob_start();
-    echo '<section class="swg-crs"><h2>Support tickets</h2>';
+    echo '<section class="swg-crs">';
+    if ( $agent ) echo '<h2>Support tickets</h2>';
+    elseif ( ! $id ) echo '<h2>My tickets</h2>';
     if ( $id ) {
-        echo '<a href="' . esc_url( $base ) . '">All tickets</a>';
+        echo '<div class="crate-path"><a href="' . esc_url( $base ) . '">All tickets</a></div>';
         $t = swg_crs_thread( $id, $agent );
         if ( ! $t ) {
             echo '<p>Ticket unavailable.</p></section>';
@@ -156,7 +158,7 @@ function swg_crs_render( $agent ) {
             if ( $staff && $agent ) {
                 $label .= ' #' . $m->author . ' · ' . $m->state;
             }
-            echo '<article><strong>' . esc_html( $label ) . '</strong> · ' . esc_html( $m->created ) . ' UTC<p>' . nl2br( esc_html( $m->body ) ) . '</p></article>';
+            echo '<article class="' . ( $staff ? 'crs-staff' : 'crs-player' ) . '"><strong>' . esc_html( $label ) . '</strong> · ' . esc_html( $m->created ) . ' UTC<p>' . nl2br( esc_html( $m->body ) ) . '</p></article>';
         }
         if ( $agent ) {
             swg_crs_form( true, $id );
@@ -169,18 +171,29 @@ function swg_crs_render( $agent ) {
         $offset = (int) ( ( $page - 1 ) * 25 );
         $rows = $wpdb->get_results( "SELECT t.*, (SELECT MAX(r.id) FROM $table r WHERE r.parent=t.id) AS latest
             FROM $table t WHERE t.parent=0 $where ORDER BY t.state DESC, COALESCE(latest,t.id) DESC LIMIT 26 OFFSET $offset" );
+        if ( ! $agent && $rows ) echo '<div class="crate-list">';
         foreach ( array_slice( $rows, 0, 25 ) as $row ) {
+            if ( ! $agent ) {
+                echo '<a class="crate-option" href="' . esc_url( add_query_arg( 'crs_ticket', $row->id, $base ) ) . '"><span class="crate-text">' .
+                    esc_html( "#$row->id $row->subject" ) . '<small>' . esc_html( $row->avatar ) . '</small></span><span class="crs-state">' .
+                    esc_html( ucfirst( $row->state ) ) . '</span></a>';
+                continue;
+            }
             echo '<p><a href="' . esc_url( add_query_arg( 'crs_ticket', $row->id, $base ) ) . '">' .
                 esc_html( "#$row->id $row->subject" ) . '</a> · ' . esc_html( "$row->avatar · $row->state" ) . '</p>';
         }
+        if ( ! $agent && $rows ) echo '</div>';
         if ( ! $rows ) {
             echo '<p>No tickets yet.</p>';
         }
+        $paginate = ! $agent && ( $page > 1 || count( $rows ) > 25 );
+        if ( $paginate ) echo '<nav class="crate-actions" aria-label="Ticket pages">';
         foreach ( array( -1 => 'Previous', 1 => 'Next' ) as $step => $label ) {
             if ( $page + $step > 0 && ( $step < 0 || count( $rows ) > 25 ) ) {
                 echo '<a href="' . esc_url( add_query_arg( 'crs_page', $page + $step, $base ) ) . '">' . $label . '</a> ';
             }
         }
+        if ( $paginate ) echo '</nav>';
     }
     if ( ! $id && ! $agent ) {
         $chars = swg_crs_characters( swg_crs_station( get_current_user_id() ) );
@@ -194,8 +207,9 @@ function swg_crs_render( $agent ) {
         foreach ( $chars as $key => $row ) {
             echo '<option value="' . esc_attr( $key ) . '">' . esc_html( $row['CHARACTER_NAME'] . ' · Cluster ' . $row['CLUSTER_ID'] ) . '</option>';
         }
-        echo '</select></label><p><label>Subject <input required name="subject" maxlength="160"></label></p>';
+        echo '</select></label><label>Subject <input type="text" required name="subject" maxlength="160"></label>';
     } elseif ( $id && 'open' === $t->state ) {
+        if ( ! $agent ) echo '<h3>Reply</h3>';
         swg_crs_form( $agent, $id );
     } else {
         echo '</section>';
@@ -208,11 +222,32 @@ function swg_crs_render( $agent ) {
             echo '<p><strong>Relay key missing. Replies will remain queued until the relay is configured.</strong></p>';
         }
     }
-    echo '<button class="button button-primary">' . ( $agent ? 'Reply and queue StationChat' : ( $id ? 'Update ticket' : 'Open ticket' ) ) . '</button></form></section>';
+    if ( $agent ) {
+        echo '<button class="button button-primary">Reply and queue StationChat</button>';
+    } else {
+        echo '<div class="crate-actions"><button type="submit">' . ( $id ? 'Update ticket' : 'Open ticket' ) . '</button></div>';
+    }
+    echo '</form></section>';
     return ob_get_clean();
 }
 
-add_shortcode( 'swg_support', function () { return swg_crs_render( false ); } );
+add_action( 'template_redirect', static function () {
+    global $post;
+    if ( ! is_singular() || ! has_shortcode( $post->post_content ?? '', 'swg_support' ) ) return;
+    nocache_headers();
+    swg_auth_load_crate_style();
+}, 2 );
+
+add_shortcode( 'swg_support', function () {
+    swg_auth_load_crate_style();
+    $body = swg_crs_render( false );
+    if ( ! is_user_logged_in() ) {
+        $return = get_the_ID() > 0 ? get_permalink() : home_url( '/swg-support/' );
+        $body .= '<div class="crate-actions"><a href="' . esc_url( wp_login_url( $return ) ) . '">Sign in</a></div>';
+    }
+    return '<div class="swg-profile"><section class="swg-crate swg-support" aria-label="Support tickets">' .
+        '<div class="crate-bar">Support tickets</div><div class="crate-body">' . $body . '</div></section></div>';
+} );
 add_action( 'init', function () {
     if ( ! is_admin() && ! get_page_by_path( 'swg-support' ) ) {
         new SWG_AUTH_VIRTUAL_PAGE( array(
