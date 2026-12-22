@@ -9,7 +9,7 @@ After installation, run the read-only check as swg.
     bash ~/swg-main/ops/logging-control.sh check
 The installer backs up monitor.json and monitor.php and restarts the monitor alone. Existing HTTPS and key settings are retained. Monitor settings require a fresh pulse. PlanetServer keeps its native handler. The monitor can schedule a five-minute warning and then request termination of an eligible TaskManager child via SIGTERM. TaskManager, CentralServer or PlanetServer must replace it. The monitor checks for a new process and reports unconfirmed if it cannot verify replacement.
 
-The profile covers named SwgGameServer scenes, ChatServer, ConnectionServer, CommoditiesServer, CommodityServer, LogServer, TransferServer and MetricsServer. A direct TaskManager parent, PHP POSIX and absence of exe/linux/.norestart are required. Keep SwgDatabaseServer under database-specific maintenance. StationChat needs a separately managed swg-stationchat.service. The stock launcher does not start it.
+The profile covers named SwgGameServer scenes, ChatServer, ConnectionServer, CommoditiesServer, CommodityServer, LogServer, TransferServer and MetricsServer. A direct TaskManager parent, PHP POSIX and absence of exe/linux/.norestart are required. Keep SwgDatabaseServer under database-specific maintenance. The managed launcher starts ~/swg-main/chat/stationchat first. Stop any manual copy before a cold start.
 
 ## Next scheduled downtime
 
@@ -21,7 +21,7 @@ Stop the galaxy normally. Confirm no game processes remain. Ensure your user sys
 
 Use this start command instead of startWithLogging.sh for future cold starts. Ctrl+C exits tail only. The script runs the create_symlinks and webcfg Ant targets, prepares a private user environment file and starts LoginServer and TaskManager through user units with the same arguments and four-second delay. It skips the stock Ant stop target. Output appends to output.log. Existing different unit files require manual review. It does not enable boot-time startup.
 
-LoginServer and TaskManager controls require their active owning units. TaskManager restarts affect its children. CentralServer's full restart uses the native shutdown hook and swg-galaxy.target, which owns LoginServer and TaskManager and their children. An independent StationChat service is outside this target. Keep restartCentral disabled in TaskManager to avoid conflicting restarts. The five-minute warning is galaxy-wide. Confirm application health and player login after maintenance.
+LoginServer and TaskManager controls require their active owning units. TaskManager restarts affect its children. CentralServer's full restart uses the native shutdown hook and swg-galaxy.target, which owns LoginServer and TaskManager and their children. StationChat belongs to the same target and stops after TaskManager and LoginServer. Keep restartCentral disabled in TaskManager to avoid conflicting restarts. The five-minute warning is galaxy-wide. Confirm application health and player login after maintenance.
 
 ## Recovery
 

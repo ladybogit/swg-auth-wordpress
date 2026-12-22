@@ -1,7 +1,7 @@
 [Unit]
 Description=SWG TaskManager
 PartOf=swg-galaxy.target
-After=swg-login.service
+After=swg-login.service swg-stationchat.service
 
 [Service]
 WorkingDirectory=%h/swg-main/exe/linux

@@ -7,5 +7,6 @@ PartOf=swg-galaxy.target
 WorkingDirectory=%h/swg-main/chat
 Environment=SWG_OPS_DIR=%h/.swg-ops
 Environment=SWG_CRS_DIR=%h/.swg-crs
+ExecStartPre=/bin/bash -c '! /usr/bin/pgrep -u %u -x stationchat >/dev/null'
 ExecStart=%h/swg-main/chat/stationchat
 TimeoutStopSec=180

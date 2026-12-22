@@ -1,0 +1,15 @@
+[Unit]
+Description=SWG stationchat
+PartOf=swg-galaxy.target
+
+
+[Service]
+Type=exec
+Environment=SWG_CRS_DIR=%h/.swg-crs
+EnvironmentFile=%h/.config/swg-logging.env
+WorkingDirectory=%h/swg-main/chat
+Environment=SWG_OPS_DIR=%h/swg-main/swg-ops
+
+ExecStartPre=/bin/bash -c '! /usr/bin/pgrep -u %u -x stationchat >/dev/null'
+ExecStart=%h/swg-main/chat/stationchat
+TimeoutStopSec=180

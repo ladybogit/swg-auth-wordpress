@@ -36,7 +36,7 @@ case "$mode" in
         echo "Local stop and restart begin a graceful drain immediately. Warn players first."
         exit 0 ;;
     status)
-        exec systemctl --user --no-pager --full status swg-galaxy.target swg-login.service swg-taskmanager.service ;;
+        exec systemctl --user --no-pager --full status swg-galaxy.target swg-stationchat.service swg-login.service swg-taskmanager.service ;;
     monitor)
         action=${2:-status}
         case "$action" in
@@ -125,11 +125,11 @@ check_stopped() {
     local exe
     for exe in /proc/[0-9]*/exe; do
         case "$(readlink "$exe" 2>/dev/null || true)" in
-            */TaskManager|*/LoginServer|*/CentralServer|*/PlanetServer|*/SwgGameServer|*/ChatServer|*/SwgDatabaseServer|*/LogServer|*/ConnectionServer|*/MetricsServer|*/CommoditiesServer)
+            */stationchat|*/TaskManager|*/LoginServer|*/CentralServer|*/PlanetServer|*/SwgGameServer|*/ChatServer|*/SwgDatabaseServer|*/LogServer|*/ConnectionServer|*/MetricsServer|*/CommoditiesServer)
                 fail "Existing game processes detected. No additional stack will be started." ;;
         esac
     done
-    for unit in swg-taskmanager.service swg-login.service swg-galaxy.target; do
+    for unit in swg-taskmanager.service swg-login.service swg-stationchat.service swg-galaxy.target; do
         if systemctl --user is-active --quiet "$unit"; then fail "$unit is already active."; fi
     done
 }
@@ -149,11 +149,14 @@ stock_unit() {
     exit(normalized($argv[1])===normalized($argv[2])?0:1);
     ' "$1" "$2"
 }
-for unit in swg-taskmanager.service swg-login.service swg-galaxy.target; do
+for unit in swg-taskmanager.service swg-login.service swg-stationchat.service swg-galaxy.target; do
     if [[ -e "$units/$unit" || -L "$units/$unit" ]]; then
         cmp -s "logging-units/$unit" "$units/$unit" && continue
         [[ -f "$units/$unit" && ! -L "$units/$unit" && -s "systemd/$unit" ]] || fail "Review $unit before replacing a linked or unknown unit."
-        if ! stock_unit "$units/$unit" "systemd/$unit"; then
+        # Also recognise the previous stock layout without StationChat ordering.
+        if ! stock_unit "$units/$unit" "systemd/$unit" &&
+           ! stock_unit "$units/$unit" <(sed -e '/^ExecStartPre=.*pgrep/d' -e '/^After=swg-stationchat.service$/d' "systemd/$unit") &&
+           ! cmp -s "$units/$unit" <(sed -e '/^After=swg-stationchat.service$/d' -e 's/ swg-stationchat.service$//' -e 's/=swg-stationchat.service swg-login/=swg-login/' "logging-units/$unit"); then
             fail "Custom $unit detected. Compare locally with: diff -u ~/.config/systemd/user/$unit logging-units/$unit"
         fi
         replace+=("$unit")
@@ -161,6 +164,7 @@ for unit in swg-taskmanager.service swg-login.service swg-galaxy.target; do
 done
 (cd "$root" && ant create_symlinks webcfg)
 check_stopped
+[[ -x "$root/chat/stationchat" ]] || fail "Missing chat/stationchat binary."
 for exe in LoginServer TaskManager; do [[ -x "$root/exe/linux/bin/$exe" ]] || fail "Missing $exe binary."; done
 if (( ${#replace[@]} )); then
     backup=$(mktemp -d "$HOME/swg-unit-backup.XXXXXX")
@@ -168,7 +172,7 @@ if (( ${#replace[@]} )); then
     for unit in "${replace[@]}"; do cp -p "$units/$unit" "$backup/"; done
     for unit in "${replace[@]}"; do install -m 644 "logging-units/$unit" "$units/$unit"; done
 fi
-for unit in swg-taskmanager.service swg-login.service swg-galaxy.target; do
+for unit in swg-taskmanager.service swg-login.service swg-stationchat.service swg-galaxy.target; do
     [[ -e "$units/$unit" ]] || install -m 644 "logging-units/$unit" "$units/$unit"
 done
 php -r '
@@ -184,6 +188,7 @@ if (!file_put_contents($tmp,$lines) || !rename($tmp,$argv[1])) exit(1);
 ' "$HOME/.config/swg-logging.env"
 systemctl --user daemon-reload
 systemctl --user start swg-galaxy.target
+systemctl --user is-active swg-stationchat.service
 systemctl --user is-active swg-login.service
 systemctl --user is-active swg-taskmanager.service
 echo "Game units started. Check ~/swg-main/output.log and WordPress for a fresh pulse."

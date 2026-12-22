@@ -41,12 +41,13 @@ try {
         if ($case==='busy') fclose($lock);
         if ($case==='pending') unlink("$dir/state.json");
         expect_control($failed===!in_array($case,array('stop','restart'),true));
-        $expected=array('stop'=>array('drain','stop'),'restart'=>array('drain','stop','start','is-active','is-active'),
+        $expected=array('stop'=>array('drain','stop'),'restart'=>array('drain','stop','start','is-active','is-active','is-active'),
             'changed'=>array('drain'),'rejected'=>array('drain'),'leftover'=>array('drain','stop'));
         expect_control($calls===($expected[$case]??array()));
     }
-    foreach (array('offline','partial','orphan','duplicate') as $case) {
-        $inventory=array(array('name'=>'stationchat','pid'=>501));
+    foreach (array('offline','partial','orphan','duplicate','chat') as $case) {
+        $inventory=array();
+        if ($case==='chat') $inventory[]=array('name'=>'stationchat','pid'=>501);
         if ($case==='partial') $inventory[]=$nodes['id1'];
         if ($case==='orphan') $inventory[]=array('name'=>'PlanetServer','pid'=>500);
         if ($case==='duplicate') $inventory=array_merge(array_values($nodes),array($nodes['id0']));
@@ -59,7 +60,7 @@ try {
             if ($case==='partial') expect_control(strpos($e->getMessage(),'LoginServer, CentralServer')!==false);
         }
     }
-    echo "Twelve local control simulations passed.\n";
+    echo "Thirteen local control simulations passed.\n";
 } finally {
     chdir($cwd);
     foreach (array('config.json','state.json','control.lock') as $file) if (file_exists("$dir/$file")) unlink("$dir/$file");

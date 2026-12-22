@@ -1,6 +1,7 @@
 [Unit]
 Description=SWG LoginServer
 PartOf=swg-galaxy.target
+After=swg-stationchat.service
 
 [Service]
 WorkingDirectory=%h/swg-main/exe/linux

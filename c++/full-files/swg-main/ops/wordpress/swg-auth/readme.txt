@@ -41,6 +41,10 @@ Insert one of these in a WordPress Shortcode block on a page with any slug. Leav
 3. Get the SWG Server Config you need from SWG Auth -> Server Config
 4. Open the dashboard as an administrator after configuring Oracle. Check for account table setup errors.
 
+== Process readiness ==
+
+Update the VM monitor.php and restart swg-monitor.service to see per-process connections, listening sockets and the CentralServer heartbeat. Galaxy readiness is displayed separately. Unverified means no individual signal is available.
+
 == Optional monitor recovery ==
 
 The WordPress ZIP contains the plugin only. On the logging VM, follow the WordPress monitor recovery section of swg-main/ops/README.md to install swg-recovery.timer. The timer checks WordPress every 30 seconds. Once a galaxy has reported, a heartbeat gap of 60 seconds triggers a request to restart swg-monitor.service. The galaxy stays online.

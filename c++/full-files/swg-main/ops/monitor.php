@@ -51,7 +51,7 @@ function ops_command( $cfg, $node ) {
     return $cmd;
 }
 
-function ops_response_issue( $name, $id, $state, $pulse, $now ) {
+function ops_response_issue( $name, $id, $state, $pulse, $now, &$freshPulse = null ) {
     static $central = '', $initial = false, $observed = false;
     if ( 'CentralServer' === $name ) {
         // A pulse left behind by an earlier process cannot establish liveness.
@@ -63,8 +63,54 @@ function ops_response_issue( $name, $id, $state, $pulse, $now ) {
             $observed = true;
         }
         if ( $observed && $now - $pulse >= 15 ) return 'pulse';
+        $freshPulse = $observed;
     }
     return in_array( $state, array( 'T', 't' ), true ) ? 'stopped' : '';
+}
+
+// Read kernel tables once per heartbeat. Only the signal, never addresses or ports,
+// leaves the VM. Match established connections to the actual local peer by tuple.
+function ops_process_signals( &$nodes, $proc = '/proc' ) {
+    $sockets = $pairs = $owners = array();
+    foreach ( array('tcp','tcp6','udp','udp6') as $proto ) {
+        $file = @fopen( "$proc/net/$proto", 'r' );
+        if ( ! $file ) continue;
+        fgets( $file );
+        while ( false !== ( $line = fgets( $file ) ) ) {
+            $f = preg_split( '/\s+/', trim( $line ), 11 );
+            if ( empty( $f[9] ) ) continue;
+            $inode = $f[9];
+            if ( $proto[0] === 'u' ) {
+                $sockets[$inode] = 'udp';
+            } elseif ( $f[3] === '0A' ) {
+                $sockets[$inode] = 'listen';
+            } elseif ( $f[3] === '01' ) {
+                $pairs[$f[1].'/'.$f[2]] = $inode;
+                $sockets[$inode] = $f[2].'/'.$f[1];
+            }
+        }
+        fclose( $file );
+    }
+    $owned = array();
+    foreach ( $nodes as $id => $node ) {
+        if ( ! $node['pid'] ) continue;
+        foreach ( glob( "$proc/{$node['pid']}/fd/[0-9]*" ) ?: array() as $fd ) {
+            if ( ! preg_match( '/^socket:\[(\d+)\]$/D', (string) @readlink($fd), $m ) || !isset($sockets[$m[1]]) ) continue;
+            $owners[$m[1]] = $node['name'];
+            $owned[$id][$m[1]] = $sockets[$m[1]];
+        }
+    }
+    foreach ( $owned as $id => $list ) {
+        $signal = in_array('listen',$list,true) ? 'listen' : 'udp';
+        foreach ( $list as $reverse ) {
+            if ( $reverse === 'udp' || $reverse === 'listen' ) continue;
+            $peer = $owners[$pairs[$reverse] ?? 0] ?? '';
+            if ( $peer === 'CentralServer' ) { $signal = 'central'; break; }
+            if ( $peer ) $signal = 'peer';
+            elseif ( $signal !== 'peer' ) $signal = 'tcp';
+        }
+        $nodes[$id]['signal'] = $signal;
+    }
 }
 
 function ops_inventory( $cfg, $proc = '/proc' ) {
@@ -116,7 +162,9 @@ function ops_inventory( $cfg, $proc = '/proc' ) {
         $node = compact( 'name', 'scene', 'pid' );
         $node['blocked'] = $blocked;
         $id = md5( "$exe:$pid:$fields[19]:$scene" );
-        $node['responseIssue'] = ops_response_issue( $name, $id, $fields[0], $pulse, time() );
+        $freshPulse = false;
+        $node['responseIssue'] = ops_response_issue( $name, $id, $fields[0], $pulse, time(), $freshPulse );
+        if ( $freshPulse ) $node['pulseFresh'] = true;
         $rows[ $id ] = $node;
         unset( $expected[ $name ] );
     }
@@ -231,6 +279,7 @@ function ops_read_log( $root, &$cursor, $recent = false ) {
 }
 
 function ops_heartbeat( $cfg, $nodes, $job, $timeout ) {
+    ops_process_signals( $nodes );
     static $cursor = array(), $batch = null;
     if ( $batch === null ) {
         // Import the tail once on upgrade. Subsequent service restarts keep cleared history clear.
@@ -314,12 +363,6 @@ function ops_replaced( $job, $nodes ) {
     $after = array();
     foreach ( $nodes as $id=>$node ) {
         if ( ! $node['pid'] ) continue;
-        // Logging installations run stationchat outside swg-galaxy.target.
-        // Count it for availability while allowing the same process to survive.
-        if ( $all && $node['name'] === 'stationchat' ) {
-            $after[] = $node['name'] . ':' . $node['scene'];
-            continue;
-        }
         if ( isset( $before[ $id ] ) ) {
             if ( $all || $id === $job['target'] ) return false;
             continue;
@@ -468,7 +511,7 @@ function ops_local_galaxy( $action, $path, $dir, $inventory='ops_inventory', $na
     }
     if ( !$core && $action === 'restart' ) {
         foreach ( $nodes as $node ) {
-            if ( $node['pid'] && $node['name'] !== 'stationchat' )
+            if ( $node['pid'] )
                 throw new RuntimeException('Core services absent but '.$node['name'].' is still running. Check service status.');
         }
         // The launcher reacquires the lock and checks /proc and systemd before starting.
@@ -495,7 +538,7 @@ function ops_local_galaxy( $action, $path, $dir, $inventory='ops_inventory', $na
         if ( $node['pid'] && isset($core[$node['name']]) && $core[$node['name']] !== $key )
             throw new RuntimeException('A core process was replaced during shutdown. Check the supervisor.');
     }
-    $units = array('swg-galaxy.target','swg-taskmanager.service','swg-login.service');
+    $units = array('swg-galaxy.target','swg-taskmanager.service','swg-login.service','swg-stationchat.service');
     if ( !$run($cfg, array_merge($base, array('stop'), $units)) )
         throw new RuntimeException('Failed to stop managed services. Check systemctl --user status.');
     echo "Managed galaxy services stopped.\n";

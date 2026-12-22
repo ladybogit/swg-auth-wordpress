@@ -22,6 +22,16 @@ function sanitize_text_field($s){return trim(strip_tags($s));}
 function check_alert($ok){if(!$ok)throw new Exception('Failed at line '.debug_backtrace()[0]['line']);}
 function render_alerts(){ob_start();swg_ops_alerts_page();return ob_get_clean();}
 require __DIR__.'/../swg-auth/admin/swg-auth-server-monitor.php';
+$metrics = array('timestamp'=>time(),'clusterName'=>'Demo','preloadFinished'=>1);
+$proc = array('name'=>'SwgGameServer','scene'=>'naboo','pid'=>12);
+check_alert(swg_ops_galaxy_readiness('Demo',$metrics)==='Ready for players');
+check_alert(swg_ops_readiness($proc,true,'Demo',$metrics)==='Unverified');
+$proc['signal']='central';
+check_alert(swg_ops_readiness($proc,true,'Demo',$metrics)==='Connected to CentralServer');
+check_alert(swg_ops_readiness($proc,false,'Demo',$metrics)==='Unknown');
+check_alert(swg_ops_readiness(array('pid'=>0)+$proc,true,'Demo',$metrics)==='Offline');
+check_alert(swg_ops_readiness(array('responseIssue'=>'stopped')+$proc,true,'Demo',$metrics)==='Not responding (paused)');
+check_alert(swg_ops_readiness(array('name'=>'stationchat','pid'=>91,'signal'=>'udp'),true,'Demo',$metrics)==='UDP bound');
 $recovery = swg_ops_prefix('RecoveryTest');
 $GLOBALS['opts'][$recovery.'snapshot'] = array('time'=>1000);
 check_alert(!swg_ops_recovery_due($recovery,1059));

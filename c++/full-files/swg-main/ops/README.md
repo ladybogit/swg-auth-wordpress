@@ -34,7 +34,7 @@ After installation, run as swg. Choose one command at a time. Use status to see 
     bash ~/swg-main/ops/logging-control.sh shutdown
     bash ~/swg-main/ops/logging-control.sh restart
 
-Warn players first. Local shutdown (also called stop) and restart immediately request a graceful CentralServer shutdown. Keep the terminal open until the operation finishes. The script waits up to two hours for CentralServer to exit before stopping the managed target, LoginServer and TaskManager. Restart brings the same target back up. A shutdown leaves the monitor running. Successful galaxy starts and restarts automatically restart the monitor, display service status and recent user journal messages, and test the WordPress HTTPS route. The same checks run with monitor restart. A failed check leaves the galaxy running. Confirm the authenticated heartbeat on the dashboard. Independently launched StationChat is unaffected. The WordPress buttons retain the five-minute countdown.
+Warn players first. Local shutdown (also called stop) and restart immediately request a graceful CentralServer shutdown. Keep the terminal open until the operation finishes. The script waits up to two hours for CentralServer to exit before stopping the managed target, LoginServer and TaskManager. Restart brings the same target back up. A shutdown leaves the monitor running. Successful galaxy starts and restarts automatically restart the monitor, display service status and recent user journal messages, and test the WordPress HTTPS route. The same checks run with monitor restart. A failed check leaves the galaxy running. Confirm the authenticated heartbeat on the dashboard. The managed target starts ~/swg-main/chat/stationchat before LoginServer and TaskManager. It stops StationChat last. Avoid starting a separate copy. The WordPress buttons retain the five-minute countdown.
 
 A running galaxy requires the managed logging profile, a recent pulse and no pending operation. If the galaxy is fully offline, restart uses the normal guarded start path. It refuses a partial stack and reports missing core services. A missing acknowledgement or timed-out drain requires manual review. Check the actual service status before retrying. For the first transition from the old launcher, shut down using your original method and follow the steps below.
 
@@ -73,6 +73,10 @@ Wait for the game to initialize. Confirm ~/swg-main/swg-ops/pulse updates and ch
     ls -l ~/swg-main/swg-ops/pulse
 
 If monitor installation fails, check the printed backup path. With no pending job, stop the monitor, restore its previous files and unit from that directory, reload systemd and start the monitor. For a game-service rollback, stop the managed stack during downtime, confirm all processes exited, restore the previous units and run systemctl --user daemon-reload. See LOGGING-SETUP.md for service ownership and recovery notes.
+### Process readiness
+
+Update both the plugin and monitor.php and restart swg-monitor.service. Galaxy readiness comes from cluster metrics. Individual rows use the CentralServer pulse or sockets owned by each PID. Connected means an established TCP link. Listening and UDP bound show an open socket. These checks cannot confirm a successful login or message delivery. Unverified means the monitor has no process-specific signal. Unknown means the inventory is stale. Scene readiness appears separately when supplied by the game.
+
 ### WordPress monitor recovery
 
 Install the updated WordPress plugin and main monitor first. On the logging VM, run these commands as swg from the updated transfer directory. Skip the helper copy if working directly in ~/swg-main/ops. The service uses the monitor's certificate settings, environment file and state directory. The heartbeat URL must end in /heartbeat. The helper replaces this suffix with /recovery. Omit the corresponding PHP extension flags in the service unit if OpenSSL or JSON is built into PHP.
