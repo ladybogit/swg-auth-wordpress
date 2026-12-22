@@ -8,6 +8,10 @@ $param = static function ( $key ) {
 $selected = $param( 'resource-class' );
 $display = $param( 'display' );
 $name = $param( 'resource-name' );
+$page_size = 50;
+$resource_page = min( 1000000, max( 1, (int) $param( 'resource-page' ) ) );
+$offset = ( $resource_page - 1 ) * $page_size;
+$has_next = false;
 
 // Use the complete path to distinguish identically named branches.
 $paths = $children = $parents = $labels = array();
@@ -61,10 +65,19 @@ if ( $listing || $single ) {
                 }
             }
             // All keys in this list come from the bundled resource metadata.
-            $sql = "SELECT RESOURCE_NAME, RESOURCE_CLASS, ATTRIBUTES, DEPLETED_TIMESTAMP FROM RESOURCE_TYPES WHERE RESOURCE_NAME NOT LIKE '@%' AND RESOURCE_CLASS IN ('"
-                . implode( "', '", $branch ) . "') ORDER BY RESOURCE_NAME";
+            // ROWNUM supports the older Oracle versions used by SWG. Fetch one extra row.
+            $sql = "SELECT * FROM (SELECT r.*, ROWNUM AS row_num FROM (
+                SELECT RESOURCE_NAME, RESOURCE_CLASS, ATTRIBUTES, DEPLETED_TIMESTAMP
+                FROM RESOURCE_TYPES WHERE RESOURCE_NAME NOT LIKE '@%' AND RESOURCE_CLASS IN ('"
+                . implode( "', '", $branch ) . "') ORDER BY RESOURCE_NAME, RESOURCE_CLASS, ROWID
+                ) r WHERE ROWNUM <= :last_row) WHERE row_num > :first_row ORDER BY row_num";
         }
         $statement = oci_parse( $connection, $sql );
+        if ( $statement && ! $single ) {
+            $last_row = $offset + $page_size + 1;
+            oci_bind_by_name( $statement, ':first_row', $offset );
+            oci_bind_by_name( $statement, ':last_row', $last_row );
+        }
         if ( ! $statement || ( $single && ! oci_bind_by_name( $statement, ':resource_name', $name ) ) || ! oci_execute( $statement ) ) {
             $error = 'Unable to load resources.';
         } elseif ( $single ) {
@@ -77,6 +90,10 @@ if ( $listing || $single ) {
             }
         } else {
             while ( $row = oci_fetch_array( $statement, OCI_ASSOC | OCI_RETURN_NULLS ) ) {
+                if ( count( $rows ) === $page_size ) {
+                    $has_next = true;
+                    break;
+                }
                 $rows[] = $row;
             }
         }
@@ -97,6 +114,7 @@ for ( $id = $selected; '' !== $id; $id = $parents[ $id ] ) {
 }
 $back = $single ? $url( $selected, 'class' ) :
     $url( $listing && isset( $children[ $selected ] ) ? $selected : ( $parents[ $selected ] ?? '' ) );
+if ( $single && $resource_page > 1 ) $back .= '&resource-page=' . $resource_page;
 $choices = $single || $listing ? array() : $children[ $selected ];
 natcasesort( $choices );
 $title = $single ? $name : ( $labels[ $selected ] ?? 'Select a resource class' );
@@ -133,9 +151,10 @@ $title = $single ? $name : ( $labels[ $selected ] ?? 'Select a resource class' )
                 <input type="hidden" name="page_id" value="resources">
                 <input type="hidden" name="display" value="<?php echo $listing ? 'single' : 'browse'; ?>">
                 <?php if ( $listing ) : ?>
+                    <input type="hidden" name="resource-page" value="<?php echo $resource_page; ?>">
                     <input type="hidden" name="resource-class" value="<?php echo esc_attr( $selected ); ?>">
                     <div class="swg-stat-sort" hidden>
-                        <label>Sort by <select data-stat-key></select></label>
+                        <label>Sort this page by <select data-stat-key></select></label>
                         <select aria-label="Sort order" data-order><option value="high">High to Low</option><option value="low">Low to High</option></select>
                     </div>
                     <table class="crate-list" aria-label="Choose a resource"><tbody>
@@ -173,6 +192,17 @@ $title = $single ? $name : ( $labels[ $selected ] ?? 'Select a resource class' )
                     <button type="submit">OK</button>
                 </div>
             </form>
+        <?php endif; ?>
+        <?php if ( $listing && ! $error && ( $resource_page > 1 || $has_next ) ) : ?>
+            <nav class="crate-actions" aria-label="Resource pages">
+                <?php if ( $resource_page > 1 ) : ?>
+                    <a href="<?php echo esc_url( $url( $selected, 'class' ) . '&resource-page=' . ( $resource_page - 1 ) ); ?>">Previous</a>
+                <?php endif; ?>
+                <span>Page <?php echo $resource_page; ?></span>
+                <?php if ( $has_next ) : ?>
+                    <a href="<?php echo esc_url( $url( $selected, 'class' ) . '&resource-page=' . ( $resource_page + 1 ) ); ?>">Next</a>
+                <?php endif; ?>
+            </nav>
         <?php endif; ?>
         <?php if ( $single || $error || ( $listing && ! $rows ) ) : ?>
             <div class="crate-actions"><a href="<?php echo esc_url( $back ); ?>">Back</a></div>

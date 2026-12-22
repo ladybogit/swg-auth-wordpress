@@ -277,8 +277,12 @@ $feature_ids = get_user_meta( $user->ID, 'swg-auth-feature-ids', true );
         <p><?php echo swg_auth_email_override($user->ID) ? 'Email unverified · Admin override active' : 'Email unverified · Free Trial and base game only'; ?></p>
         <?php if (current_user_can('manage_options') && current_user_can('edit_user',$user->ID) && swg_auth_email_identity($user->ID)) : ?>
           <?php wp_nonce_field('swg_email_override_'.$user->ID.'_'.swg_auth_email_identity($user->ID),'swg_email_override_nonce',false); ?>
-          <label><input type="checkbox" name="swg_email_override" value="on" <?php checked(swg_auth_email_override($user->ID)); ?>> Override email verification for game access</label>
-          <p class="description">Use the assigned subscription and expansion flags on the next game login. Uncheck to revoke. Changing the email resets the override.</p>
+          <label for="swg_email_override">Email verification for game access</label>
+          <select id="swg_email_override" name="swg_email_override">
+            <option value="off" <?php selected(swg_auth_email_override($user->ID), false); ?>>Require verification (Free Trial until verified)</option>
+            <option value="on" <?php selected(swg_auth_email_override($user->ID), true); ?>>Override verification (use assigned plan)</option>
+          </select>
+          <p class="description">The override allows the assigned subscription and expansions without an email code on the next game login. Changing the email resets the override.</p>
         <?php endif; ?>
       <?php endif; ?>
       <select name="swg-auth-subscription-state">
@@ -342,7 +346,9 @@ $feature_ids = get_user_meta( $user->ID, 'swg-auth-feature-ids', true );
     </th>
     <td>
       <input type="date" name="swg-auth-account-extract-close-date" value="<?php echo esc_attr( $extract_close_date ); ?>">
-      <span class="description">Optional; leave blank for no close date.</span>
+      <span class="description">Optional override for ACCOUNT_EXTRACT. Leave blank to use the rolling subscription expiry.</span>
+      <p><strong>Subscription time remaining</strong> <?php swg_auth_subscription_clock( $user->ID ); ?></p>
+      <p class="description">Resets to 30 days on every successful game login.</p>
     </td>
   </tr>
 

@@ -123,7 +123,7 @@ validateStationKey=<?php echo get_option( 'swg-auth-validateStationKey', '' ) ==
 [Custom]
 dailyMissionXpLimit=<?php echo get_option( 'swg-auth-dailyMissionXpLimit', '10' ) . PHP_EOL; ?>
 grantElderBuff=<?php echo get_option( 'swg-auth-grantElderBuff', '' ) === 'on' ? 'true' : 'false'; echo PHP_EOL; ?>
-reverseEngineeringBonusMultiplier=<?php echo get_option( 'swg-auth-reverseEngineeringBonusMultipliert', '1.0' ) . PHP_EOL; ?>
+reverseEngineeringBonusMultiplier=<?php echo get_option( 'swg-auth-reverseEngineeringBonusMultiplier', '1.0' ) . PHP_EOL; ?>
 
 [dbProcess]
 centralServerAddress=<?php echo get_option( 'swg-auth-server-ip', '192.168.0.0' ) . PHP_EOL; ?>
@@ -167,12 +167,19 @@ $schedule = swg_event_validate(get_option('swg_event_calendar', []));
 $flags = swg_event_current_flags($schedule);
 foreach (swg_event_calendar() as $id => $event) {
     $key = $schedule[$id]['key'];
+    if ($id==='spring') {
+        if (isset($flags[$key])) {
+            foreach ([$key,'allowPlayersToPackAbandonedStructures'] as $switch) {
+                echo $switch.'='.($flags[$switch]?'true':'false').PHP_EOL;
+            }
+        }
+        continue;
+    }
     if (!$event[3] && !isset($flags[$key])) continue;
     $active = $flags[$key] ?? (get_option('swg-auth-'.$key, '') === 'on');
     echo $key.'='.($active ? 'true' : 'false').PHP_EOL;
 }
 ?>
-foolsDay=<?php echo get_option( 'swg-auth-foolsDay', '' ) === 'on' ? 'true' : 'false'; echo PHP_EOL; ?>
 
 adminGodToAll=<?php echo get_option( 'swg-auth-adminGodToAll', '' ) === 'on' ? 'true' : 'false'; echo PHP_EOL; ?>
 adminGodToAllGodLevel=<?php echo get_option( 'swg-auth-adminGodToAllGodLevel', '50' ) . PHP_EOL; ?>
@@ -277,7 +284,7 @@ spaceGcwTokenAward=<?php echo get_option( 'swg-auth-spaceGcwTokenAward', '25' ) 
 spaceGcwTotalSupportSpawn=<?php echo get_option( 'swg-auth-spaceGcwTotalSupportSpawn', '60' ) . PHP_EOL; ?>
 spaceGcwWinPointModifier=<?php echo get_option( 'swg-auth-spaceGcwWinPointModifier', '2.0' ) . PHP_EOL; ?>
 spaceGcwWinTokenModifier=<?php echo get_option( 'swg-auth-spaceGcwWinTokenModifier', '2.0' ) . PHP_EOL; ?>
-spawnAllResources=<?php echo get_option( 'swg-auth-spawnAllResourcess', 'on' ) === 'on' ? 'true' : 'false'; echo PHP_EOL; ?>
+spawnAllResources=<?php echo get_option( 'swg-auth-spawnAllResources', 'on' ) === 'on' ? 'true' : 'false'; echo PHP_EOL; ?>
 startX=<?php echo get_option( 'swg-auth-startX', '3585.0' ) . PHP_EOL; ?>
 startY=<?php echo get_option( 'swg-auth-startY', '10.0' ) . PHP_EOL; ?>
 startZ=<?php echo get_option( 'swg-auth-startZ', '2578.0' ) . PHP_EOL; ?>

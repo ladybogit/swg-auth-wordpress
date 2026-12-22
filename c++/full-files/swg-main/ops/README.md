@@ -4,7 +4,9 @@ Use this one folder for the Shadhowfire installation. It replaces the separate H
 
 ## Live CFG
 
-Update WordPress and place both `monitor.php` and `swg-live-cfg.php` in the existing Ops directory. With no restart pending, run `bash ~/swg-main/ops/logging-control.sh monitor restart`. Refresh **SWG Server Settings → Live CFG** after 30–60 seconds. The monitor reads supported fields from `exe/linux/servercommon.cfg` and its includes within the configured game root. It sends a filtered report through the existing heartbeat. No write access to CFG files is needed.
+Update WordPress and place `monitor.php`, `swg-live-cfg.php` and `cfg-write.php` in the existing Ops directory. With no restart pending, run `bash ~/swg-main/ops/logging-control.sh monitor restart`. Refresh **SWG Server Settings → Live CFG** after 30–60 seconds. The monitor reads supported fields from `exe/linux/servercommon.cfg` and its includes within the configured game root. It sends a filtered report through the existing heartbeat.
+
+To apply selected differences, the monitor user needs write access to the affected Linux CFG files, their parent directory and the backup location under `cfg-backups/`. The monitor checks the old values after the warning countdown, backs up and updates the files, verifies the result and then drains the galaxy. Keep `monitorOnly` enabled for reporting alone. Hosts using `webcfg.properties` cannot apply direct edits.
 
 ## Existing openSUSE server
 
@@ -71,3 +73,19 @@ Wait for the game to initialize. Confirm ~/swg-main/swg-ops/pulse updates and ch
     ls -l ~/swg-main/swg-ops/pulse
 
 If monitor installation fails, check the printed backup path. With no pending job, stop the monitor, restore its previous files and unit from that directory, reload systemd and start the monitor. For a game-service rollback, stop the managed stack during downtime, confirm all processes exited, restore the previous units and run systemctl --user daemon-reload. See LOGGING-SETUP.md for service ownership and recovery notes.
+### WordPress monitor recovery
+
+Install the updated WordPress plugin and main monitor first. On the logging VM, run these commands as swg from the updated transfer directory. Skip the helper copy if working directly in ~/swg-main/ops. The service uses the monitor's certificate settings, environment file and state directory. The heartbeat URL must end in /heartbeat. The helper replaces this suffix with /recovery. Omit the corresponding PHP extension flags in the service unit if OpenSSL or JSON is built into PHP.
+
+```bash
+install -m 600 recover-monitor.php ~/swg-main/ops/
+install -m 644 logging-units/swg-recovery.{service,timer} ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user start swg-recovery.service
+systemctl --user enable --now swg-recovery.timer
+```
+
+The timer checks WordPress every 30 seconds. After 60 seconds without a heartbeat, WordPress can request a monitor restart. Administrators can also use **Server monitor → Restart ops monitor**. Manual requests expire after two minutes. Requests are limited to one per five minutes and blocked during pending galaxy operations. WordPress must be reachable for recovery. The timer only controls swg-monitor.service.
+
+For intentional monitor downtime, stop swg-recovery.timer first and start it again after maintenance. Check the timer with `systemctl --user list-timers swg-recovery.timer`.
+

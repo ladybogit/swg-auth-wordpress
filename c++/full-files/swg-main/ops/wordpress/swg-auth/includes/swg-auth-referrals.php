@@ -34,7 +34,7 @@ function swg_buddy_profile($id) {
     }
     $code = swg_buddy_code($id);
     if (!$code) return;
-    $link = add_query_arg('ref',$code,wp_registration_url());
+    $link = add_query_arg('ref',$code, is_multisite() ? wp_registration_url() : home_url('/register/'));
     ?>
     <p>Earn <?php echo (int)$award; ?> buddy <?php echo $award===1?'point':'points'; ?> when a friend registers with your code and first signs into the game.</p>
     <p>Your code: <strong><?php echo esc_html($code); ?></strong></p>

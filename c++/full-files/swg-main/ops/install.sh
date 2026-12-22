@@ -18,7 +18,7 @@ chmod 700 "$spool"
 if [[ -e "$units/$unit" ]] && ! cmp -s "$units/$unit" "logging-units/$unit" && ! cmp -s "$units/$unit" "systemd/$unit"; then
     fail "Review the custom monitor unit before migration. Compare it to logging-units/$unit."
 fi
-for f in monitor.php check.php logging-profile.php swg-live-cfg.php; do /usr/bin/php -l "$f"; done
+for f in monitor.php check.php logging-profile.php swg-live-cfg.php cfg-write.php; do /usr/bin/php -l "$f"; done
 stage=$(mktemp -d "$HOME/swg-install.XXXXXX")
 trap 'rm -f "$stage/monitor.json"; rmdir "$stage"' EXIT
 config=monitor.shadhowfire.json
@@ -33,7 +33,7 @@ check_idle() {
 check_idle
 backup=$(mktemp -d "$HOME/swg-ops-backup.XXXXXX")
 echo "Backup: $backup"
-files=(monitor.php swg-live-cfg.php monitor.json logging-control.sh logging-profile.php check.php install.sh
+files=(monitor.php swg-live-cfg.php cfg-write.php monitor.json logging-control.sh logging-profile.php check.php install.sh
        monitor.shadhowfire.json monitor.example.json swg-monitor.env.example
        README.md LOGGING-SETUP.md SETUP.md test-control.php systemd/swg-stationchat.service)
 if [[ ! -e "$ops/xampp-public.crt" ]]; then files+=(xampp-public.crt); fi

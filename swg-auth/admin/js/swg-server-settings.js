@@ -7,6 +7,29 @@
     const filter = root.querySelector('#cfg-filter');
     const total = root.querySelector('#cfg-total');
     const editor = root.querySelector('.cfg-editor');
+    const apply = root.querySelector('.cfg-apply');
+    if (apply) {
+        const button = apply.querySelector('button[type=submit]');
+        const checked = () => [...apply.querySelectorAll('input[name="changes[]"]:checked')];
+        function updateSelection() {
+            const count = checked().length;
+            button.disabled = !count;
+            button.textContent = count ? 'Apply selected changes (' + count + ') and restart galaxy'
+                : 'Select changes to restart galaxy';
+        }
+        apply.addEventListener('change', updateSelection);
+        apply.addEventListener('submit', event => {
+            const summary = checked().map(input => {
+                const [key, [before, after]] = JSON.parse(input.value);
+                return key + '   ' + before + ' → ' + after;
+            });
+            if (!summary.length || !window.confirm('Apply these changes and restart ' +
+                apply.elements.galaxy.value + ' after a five-minute warning?\n\n' + summary.join('\n'))) {
+                event.preventDefault();
+            }
+        });
+        updateSelection();
+    }
     const live = new Set(editor ? JSON.parse(editor.dataset.live) : []);
     const rows = [...root.querySelectorAll('tr[data-section], .cfg-editor .form-table tr')];
     for (const row of rows) {

@@ -1,0 +1,10 @@
+[Unit]
+Description=Check WordPress for SWG monitor recovery
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/swg-main/ops
+EnvironmentFile=%h/.config/swg-monitor.env
+Environment=SWG_OPS_DIR=%h/swg-main/swg-ops
+ExecStart=/usr/bin/php -n -d extension=openssl -d extension=json %h/swg-main/ops/recover-monitor.php
+TimeoutStartSec=45

@@ -1,7 +1,7 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 
-// Use the core forms so recovery, reauthentication and MFA keep their hooks.
+// Keep core styles for recovery links, reauthentication and MFA challenges.
 add_action( 'login_enqueue_scripts', function () {
     $css = 'public/css/swg-account.css';
     wp_enqueue_style( 'swg-account', plugins_url( $css, dirname( __DIR__ ) . '/swg-auth.php' ),
@@ -21,19 +21,88 @@ add_action( 'template_redirect', function () {
     global $wp;
     if ( ! is_404() || 'GET' !== $_SERVER['REQUEST_METHOD'] ) return;
     $slug = trim( $wp->request, '/' );
-    if ( in_array( $slug, array( 'login', 'register', 'swg-login', 'swg-register' ), true ) ) {
-        $login = in_array( $slug, array( 'login', 'swg-login' ), true );
-        $redirect = isset( $_GET['redirect_to'] ) && is_string( $_GET['redirect_to'] )
-            ? wp_validate_redirect( wp_unslash( $_GET['redirect_to'] ), '' ) : '';
-        nocache_headers();
-        $url = $login ? wp_login_url( $redirect ) : wp_registration_url();
-        if ( !$login && isset($_GET['ref']) && swg_buddy_input() !== '' ) {
-            $url = add_query_arg('ref', rawurlencode(swg_buddy_input()), $url);
-        }
-        wp_safe_redirect( $url );
+    $route = array( 'swg-login' => 'login', 'swg-register' => 'register' )[ $slug ] ?? $slug;
+    $titles = array( 'login' => 'Sign in', 'register' => 'Create account', 'lostpassword' => 'Recover account' );
+    if ( ! isset( $titles[ $route ] ) ) return;
+    if ( 'register' === $route && is_multisite() ) {
+        wp_safe_redirect( wp_registration_url() );
         exit;
     }
+    swg_auth_account_page( $slug, $titles[ $route ], 'swg_auth_' . $route );
 }, 1 );
+
+function swg_auth_account_styles() {
+    $css = 'public/css/swg-account.css';
+    wp_enqueue_style( 'swg-account', plugins_url( $css, dirname( __DIR__ ) . '/swg-auth.php' ),
+        array(), filemtime( dirname( __DIR__ ) . '/' . $css ) );
+}
+
+function swg_auth_render_login_form( $args ) {
+    // Keep fields added by login extensions inside the submitted form.
+    $fields = static function ( $markup ) {
+        ob_start();
+        do_action( 'login_form' );
+        return $markup . ob_get_clean();
+    };
+    add_filter( 'login_form_middle', $fields );
+    try {
+        wp_login_form( $args );
+    } finally {
+        remove_filter( 'login_form_middle', $fields );
+    }
+}
+
+function swg_auth_account_form( $attributes, $content, $tag ) {
+    $route = substr( $tag, strlen( 'swg_auth_' ) );
+    $titles = array( 'login' => 'Sign in', 'register' => 'Create account', 'lostpassword' => 'Recover account' );
+    if ( 'register' === $route && is_multisite() ) {
+        return '<a href="' . esc_url( wp_registration_url() ) . '">Create account</a>';
+    }
+    $redirect = home_url( '/user/' );
+    if ( isset( $_GET['redirect_to'] ) && is_string( $_GET['redirect_to'] ) ) {
+        $redirect = wp_validate_redirect( wp_unslash( $_GET['redirect_to'] ), $redirect );
+    }
+    swg_auth_account_styles();
+    ob_start();
+        ?>
+        <div class="login"><div id="login">
+        <h1><a href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php echo esc_html( get_bloginfo( 'name' ) ); ?></a></h1>
+        <h2><?php echo esc_html( $titles[ $route ] ); ?></h2>
+        <?php if ( 'login' === $route ) : ?>
+            <?php swg_auth_render_login_form( array( 'redirect' => $redirect ) ); ?>
+        <?php elseif ( 'register' === $route && ! get_option( 'users_can_register' ) ) : ?>
+            <p class="message">Registration is currently closed.</p>
+        <?php elseif ( 'register' === $route ) : ?>
+            <form id="registerform" method="post" action="<?php echo esc_url( site_url( 'wp-login.php?action=register', 'login_post' ) ); ?>">
+                <p><label for="user_login">Username</label><br>
+                <input class="input" id="user_login" name="user_login" type="text" autocomplete="username" required></p>
+                <p><label for="user_email">Email</label><br>
+                <input class="input" id="user_email" name="user_email" type="email" autocomplete="email" required></p>
+                <?php do_action( 'register_form' ); ?>
+                <p id="reg_passmail">Check your email for a link to set your password.</p>
+                <button class="button-primary" type="submit">Create account</button>
+            </form>
+        <?php else : ?>
+            <form id="lostpasswordform" method="post" action="<?php echo esc_url( network_site_url( 'wp-login.php?action=lostpassword', 'login_post' ) ); ?>">
+                <p><label for="user_login">Username or email address</label><br>
+                <input class="input" id="user_login" name="user_login" type="text" autocomplete="username" required></p>
+                <?php do_action( 'lostpassword_form' ); ?>
+                <button class="button-primary" type="submit">Send reset link</button>
+            </form>
+        <?php endif; ?>
+        <nav id="nav">
+        <?php foreach ( $titles as $path => $label ) :
+            if ( $route === $path || ( 'register' === $path && ! get_option( 'users_can_register' ) ) ) continue; ?>
+            <p><a href="<?php echo esc_url( home_url( '/' . $path . '/' ) ); ?>"><?php echo esc_html( $label ); ?></a></p>
+        <?php endforeach; ?>
+        </nav>
+        </div></div>
+        <?php
+    return ob_get_clean();
+}
+add_shortcode( 'swg_auth_login', 'swg_auth_account_form' );
+add_shortcode( 'swg_auth_register', 'swg_auth_account_form' );
+add_shortcode( 'swg_auth_lostpassword', 'swg_auth_account_form' );
 
 function swg_auth_attempt_key( $scope, $source ) {
     return 'swg_attempt_' . wp_hash( $scope . '|' . $source );

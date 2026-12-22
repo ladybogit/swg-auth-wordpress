@@ -234,6 +234,8 @@ function ops_heartbeat( $cfg, $nodes, $job, $timeout ) {
     }
     $data = array( 'nodes'=>$nodes, 'status'=>array_intersect_key( $job, array_flip( array( 'id','phase','due' ) ) ) );
     $data['logReport'] = $batch;
+    $data['cfgWrite'] = empty($cfg['monitorOnly']) && is_file(__DIR__.'/cfg-write.php')
+        && !is_file($cfg['root'].'/webcfg.properties');
     static $nextConfig = 0;
     if ( time() >= $nextConfig && is_file(__DIR__.'/swg-live-cfg.php') ) {
         require_once __DIR__.'/swg-live-cfg.php';
@@ -288,6 +290,10 @@ function ops_begin( $request, $nodes, $now ) {
     $job = array( 'id'=>$request['id'], 'target'=>$target, 'phase'=>'changed', 'due'=>0 );
     if ( empty( $nodes[ $target ]['restart'] ) || $request['expires'] < $now || $request['expires'] > $now+60 ) return $job;
     $job['node'] = $nodes[ $target ];
+    if (isset($request['edits'])) {
+        if ($job['node']['name']!=='CentralServer' || !$request['edits']) return $job;
+        $job['edits']=$request['edits'];
+    }
     $job['phase'] = 'warning';
     $job['before'] = array();
     foreach ( $nodes as $key=>$node ) {
@@ -302,6 +308,12 @@ function ops_replaced( $job, $nodes ) {
     $after = array();
     foreach ( $nodes as $id=>$node ) {
         if ( ! $node['pid'] ) continue;
+        // Logging installations run stationchat outside swg-galaxy.target.
+        // Count it for availability while allowing the same process to survive.
+        if ( $all && $node['name'] === 'stationchat' ) {
+            $after[] = $node['name'] . ':' . $node['scene'];
+            continue;
+        }
         if ( isset( $before[ $id ] ) ) {
             if ( $all || $id === $job['target'] ) return false;
             continue;
@@ -357,6 +369,18 @@ function ops_advance( &$job, $cfg, $nodes, $now, $native = 'ops_native', $execut
                 if ( ! $job['command'] ) {
                     $job['phase'] = 'failed';
                     break;
+                }
+                if (isset($job['edits'])) {
+                    try {
+                        require_once __DIR__.'/cfg-write.php';
+                        if (!empty($cfg['monitorOnly']) || !ops_cfg_write($cfg['root'],$job['edits'])) {
+                            $job['phase']='failed';
+                            break;
+                        }
+                    } catch (Throwable $e) {
+                        $job['phase']='failed';
+                        break;
+                    }
                 }
                 $job['phase'] = 'draining';
                 ops_save( $job );
@@ -517,11 +541,13 @@ function ops_run( $path ) {
                 flock($control, LOCK_UN);
             }
             ops_advance( $job, $cfg, $nodes, $now );
-            $next = $now + 4;
+            // Stay within the dashboard's 20-second freshness window even after a missed poll.
+            $next = $now + ( $job && ! ops_terminal( $job ) ? 4 : 8 );
             if ( $due && $now < $due && $due - $now <= 6 ) continue;
             try {
                 $request = ops_heartbeat( $cfg, $nodes, $job, 3 );
             } catch ( Throwable $e ) {
+                $next = $now + 4;
                 fwrite( STDERR, $e->getMessage() . "\n" );
                 continue;
             }

@@ -14,16 +14,44 @@ Star Wars Galaxies Authentication for WordPress with Oracle database integration
 
 If you're running a Star Wars Galaxies server, now you can use WordPress to manage your users.
 
+== SWG Login widget ==
+
+Go to Appearance → Widgets and add SWG Login to the sidebar. Guests can sign in, recover a password or register when registration is open. Signed-in players see their display name, View Profile, Edit Profile when permitted, and Sign Out. Keep signed-in pages out of shared caches.
+
+== Menu visibility ==
+
+In Appearance → Menus, expand an item and choose **Show menu item to**. Select Everyone (default), Logged-out visitors only, or Logged-in users only. Save Menu to apply. A hidden parent also hides its submenu. Visibility controls navigation only. Page permissions still apply separately.
+
+== Page shortcodes ==
+
+Insert one of these in a WordPress Shortcode block on a page with any slug. Leave the default routes in place for links between forms. Exclude account pages from full-page caching.
+
+* Sign in — `[swg_auth_login]`
+* Register — `[swg_auth_register]`
+* Recover password — `[swg_auth_lostpassword]`
+* My profile — `[swg_auth_profile]`
+* Edit profile — `[swg_auth_edit_profile]`
+* Resources — `[swg_auth_resources]`
+* Player support — `[swg_support]`
+
 == Installation ==
 
 1. Upload the plugin files to the `wp-content/plugins/swg-auth/` directory or install the plugin through the WordPress Admin Panel.
 2. Activate the plugin through the WordPress Admin Panel.
 3. Get the SWG Server Config you need from SWG Auth -> Server Config
-4. Done!
+4. Open the dashboard as an administrator after configuring Oracle. Check for account table setup errors.
+
+== Optional monitor recovery ==
+
+The WordPress ZIP contains the plugin only. On the logging VM, follow the WordPress monitor recovery section of swg-main/ops/README.md to install swg-recovery.timer. The timer checks WordPress every 30 seconds. Once a galaxy has reported, a heartbeat gap of 60 seconds triggers a request to restart swg-monitor.service. The galaxy stays online.
+
+Administrators can choose SWG Auth > Server monitor > Restart ops monitor. Check that the last update advances. Manual requests expire after two minutes. Pending server jobs and a five-minute cooldown prevent repeated restarts. WordPress must be reachable. Stop the timer before intentional monitor downtime.
 
 == Changelog ==
 
 = 1.0.0 =
+* Added manual and automatic ops monitor recovery with a separate VM timer.
+* Reduced Oracle login writes and added a 30-day subscription countdown, login widget, menu visibility controls and 50-row resource pages.
 * Added Resources-style login, registration, recovery and private profile pages without a membership plugin.
 * Added login and registration limits and prevented account sync after denied game logins.
 * Updated the resource browser, server metrics, command reference and Oracle connection settings.

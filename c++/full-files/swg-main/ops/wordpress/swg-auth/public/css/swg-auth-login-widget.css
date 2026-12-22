@@ -1,0 +1,14 @@
+.swg-login-widget form { display:grid; gap:10px; min-width:0; margin:0; }
+.swg-login-widget form p { margin:0; min-width:0; }
+.swg-login-widget form label { color:#b9ecea; }
+.swg-login-widget form .input, .swg-login-widget form .button-primary {
+  display:block; box-sizing:border-box; width:100%; min-width:0; margin:4px 0 0;
+  padding:9px; border:1px solid #549fa3; border-radius:4px;
+  background:#091f25; color:#eef9f8; font:16px Arial,sans-serif;
+}
+.swg-login-widget form .button-primary {
+  cursor:pointer; background:linear-gradient(#37747a,#19434c); font-weight:bold;
+}
+.swg-login-widget .swgm a { color:#b9ecea; text-decoration:underline; }
+.swg-login-widget .swgm a:hover { color:white; }
+.swg-login-widget :focus-visible { outline:2px solid #a6fffa; outline-offset:2px; }

@@ -351,14 +351,18 @@ void ClientConnection::handleClientIdMessage(const ClientIdMsg& msg)
 
 			const char * accountBitsURL = ConfigConnectionServer::getAccountBitsURL();
 			const char * accountBitsSecretKey = ConfigConnectionServer::getAccountBitsSecretKey();
-			// A configured WordPress bridge must confirm access before granting expansions.
-			// An unavailable or incomplete bridge can only grant base game + Free Trial.
-			if ((accountBitsURL && *accountBitsURL) || (accountBitsSecretKey && *accountBitsSecretKey))
+			const bool hasURL = accountBitsURL && std::string(accountBitsURL).find_first_not_of(" \t\r\n") != std::string::npos;
+			const bool hasKey = accountBitsSecretKey && std::string(accountBitsSecretKey).find_first_not_of(" \t\r\n") != std::string::npos;
+			const bool enforceSubscriptions = hasURL && hasKey;
+			const char *subscriptionSource = "server defaults";
+			if (hasURL || hasKey)
 			{
+				// Never fall back to the all-features defaults on a partial setup or outage.
+				subscriptionSource = enforceSubscriptions ? "WordPress unavailable" : "incomplete configuration";
 				gameFeatures = 0x00000001u;
 				subscriptionFeatures = 0x00000002u;
 			}
-			if (accountBitsURL && *accountBitsURL && accountBitsSecretKey && *accountBitsSecretKey)
+			if (enforceSubscriptions)
 			{
 				StellaBellum::webAPI api(accountBitsURL);
 				api.addJsonData<int>("stationID", static_cast<int32>(m_suid));
@@ -375,17 +379,20 @@ void ClientConnection::handleClientIdMessage(const ClientIdMsg& msg)
 					entitlementEntitledTimeSinceLogin = api.getNullableValue<unsigned int>("entitlementEntitledTimeSinceLastLogin");
 					buddyPoints = api.getNullableValue<int>("buddyPoints");
 
-					if (gameFeatures == 0 || subscriptionFeatures == 0)
+					if (gameFeatures == 0 || (subscriptionFeatures != 0x01u && subscriptionFeatures != 0x02u && subscriptionFeatures != 0x20u))
 					{
+						subscriptionSource = "invalid WordPress response";
 						gameFeatures = 0x00000001u;
 						subscriptionFeatures = 0x00000002u;
 					}
+					else
+						subscriptionSource = "WordPress";
 				}
 			}
 
-			LOG("CustomerService", ("AccountBits: Suid %u account %s game=0x%x sub=0x%x entitlement=%u buddy=%d",
+			LOG("CustomerService", ("AccountBits: Suid %u account %s game=0x%x sub=0x%x entitlement=%u buddy=%d source=%s",
 			                        m_suid, m_accountName.c_str(), gameFeatures, subscriptionFeatures,
-			                        entitlementEntitledTime, buddyPoints));
+			                        entitlementEntitledTime, buddyPoints, subscriptionSource));
 
 			onValidateClient(m_suid, m_accountName, m_isSecure, nullptr,
 			                 gameFeatures, subscriptionFeatures,
@@ -1349,15 +1356,21 @@ ClientConnection::onValidateClient(StationId suid, const std::string &username, 
 
     m_featureBitsGame &= ~ConfigConnectionServer::getDisabledFeatureBits();
 
+    // Only legacy providers may promote beta or preorder flags to retail access.
+    const char *bitsUrl = ConfigConnectionServer::getAccountBitsURL();
+    const char *bitsKey = ConfigConnectionServer::getAccountBitsSecretKey();
+    const bool wordpressBits = !ConfigConnectionServer::getValidateStationKey() &&
+        bitsUrl && *bitsUrl && bitsKey && *bitsKey;
+
     //Configoption to enable JTL features for beta players so that our code can pretend everything uses the JTL Retail bit
-    if (ConfigConnectionServer::getSetJtlRetailIfBetaIsSet()) {
+    if (!wordpressBits && ConfigConnectionServer::getSetJtlRetailIfBetaIsSet()) {
         if (ClientGameFeature::SpaceExpansionBeta & m_featureBitsGame) {
             m_featureBitsGame |= ClientGameFeature::SpaceExpansionRetail;
         }
     }
 
     //Configoption to enable Obiwan features for beta players so that our code can pretend everything uses the Obiwan Retail bit
-    if (ConfigConnectionServer::getSetTrialsOfObiwanRetailIfBetaIsSet()) {
+    if (!wordpressBits && ConfigConnectionServer::getSetTrialsOfObiwanRetailIfBetaIsSet()) {
         if (ClientGameFeature::TrialsOfObiwanBeta & m_featureBitsGame) {
             //-- add retail bit only if player does not have the preorder bit
             if ((m_featureBitsGame & ClientGameFeature::TrialsOfObiwanPreorder) == 0) {
@@ -1371,7 +1384,7 @@ ClientConnection::onValidateClient(StationId suid, const std::string &username, 
     }
 
     //-- Obiwan Preorders get the Retail bit as well... All rewards etc...
-    if (ClientGameFeature::TrialsOfObiwanPreorder & m_featureBitsGame) {
+    if (!wordpressBits && (ClientGameFeature::TrialsOfObiwanPreorder & m_featureBitsGame)) {
         m_featureBitsGame |= ClientGameFeature::TrialsOfObiwanRetail;
     }
 

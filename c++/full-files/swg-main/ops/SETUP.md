@@ -4,6 +4,8 @@ For the combined openSUSE restart-button package, follow [README.md](README.md) 
 
 SWG Auth → Server monitor is available to administrators with manage_options. This package targets Linux SWG-Source with one monitored host per galaxy. Use a separate monitor, key, working directory and executable tree for each galaxy. It tracks processes, not network health. Another host's processes are not discovered automatically.
 
+For automatic recovery and the Restart ops monitor button, install the [separate recovery timer](README.md#wordpress-monitor-recovery) on the logging VM. Match the working directory, monitor script location and SWG_OPS_DIR to your installation.
+
 ## WordPress
 
 In SWG Auth → Settings → Secret Keys, enter the galaxy from monitor.json beside SWG_OPS_KEY. Click Generate New Key, then Save Settings. Copy the saved value into the monitor's private SWG_OPS_KEY environment variable and restart the monitor. Keep the LoginServer and ticket keys separate.

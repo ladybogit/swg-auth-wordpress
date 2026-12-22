@@ -6,7 +6,11 @@ function add_action(...$args){}
 function wp_nonce_field($action){}
 function current_user_can($cap){return $cap==='manage_options' && !empty($GLOBALS['admin']);}
 function get_option($key,$default=false){return $GLOBALS['opts'][$key]??$default;}
-function update_option($key,$value){$GLOBALS['opts'][$key]=$value;}
+function update_option($key,$value){
+    $GLOBALS['opts'][$key]=$value;
+    $GLOBALS['writes'][$key]=($GLOBALS['writes'][$key]??0)+1;
+    return true;
+}
 function esc_html($s){return htmlspecialchars($s,ENT_QUOTES);}
 function esc_attr($s){return esc_html($s);}
 function esc_url($s){return esc_html($s);}
@@ -18,6 +22,18 @@ function sanitize_text_field($s){return trim(strip_tags($s));}
 function check_alert($ok){if(!$ok)throw new Exception('Failed at line '.debug_backtrace()[0]['line']);}
 function render_alerts(){ob_start();swg_ops_alerts_page();return ob_get_clean();}
 require __DIR__.'/../swg-auth/admin/swg-auth-server-monitor.php';
+$recovery = swg_ops_prefix('RecoveryTest');
+$GLOBALS['opts'][$recovery.'snapshot'] = array('time'=>1000);
+check_alert(!swg_ops_recovery_due($recovery,1059));
+$GLOBALS['opts'][$recovery.'job'] = array('phase'=>'countdown');
+check_alert(!swg_ops_recovery_due($recovery,1060));
+unset($GLOBALS['opts'][$recovery.'job']);
+check_alert(swg_ops_recovery_due($recovery,1060));
+check_alert(!swg_ops_recovery_due($recovery,1359));
+$GLOBALS['opts'][$recovery.'snapshot'] = array('time'=>1360);
+$GLOBALS['opts'][$recovery.'recovery'] = array('until'=>1480);
+check_alert(swg_ops_recovery_due($recovery,1360));
+check_alert(!swg_ops_recovery_due($recovery,1361));
 require __DIR__.'/../c++/full-files/swg-main/ops/monitor.php';
 $dir=sys_get_temp_dir().'/ops-alerts-'.bin2hex(random_bytes(6));
 mkdir($dir,0700);
@@ -111,7 +127,20 @@ try {
     check_alert(strpos(render_alerts(),'Recent log scan')!==false);
     check_alert(strpos(render_alerts(),'Warning next')!==false);
     check_alert(strpos(render_alerts(),'privatevalue')===false);
-    echo "Server alert checks passed\n";
+    $request->data['config']=['values'=>[], 'files'=>[]];
+    swg_ops_heartbeat($request);
+    $opts[$prefix.'snapshot']['cfgTime']=time()-85;
+    swg_ops_heartbeat($request);
+    check_alert($writes[$prefix.'live_cfg']===1);
+    check_alert($opts[$prefix.'snapshot']['cfgTime']>=time()-1);
+    $opts[$prefix.'snapshot']['cfgTime']=1;
+    unset($request->data['config']);
+    swg_ops_heartbeat($request);
+    check_alert($opts[$prefix.'snapshot']['cfgTime']===1);
+    $request->data['config']=['values'=>[], 'files'=>['exe/linux/localOptions.cfg']];
+    swg_ops_heartbeat($request);
+    check_alert($writes[$prefix.'live_cfg']===2);
+    echo "Server alert and configuration heartbeat checks passed\n";
 } finally {
     foreach([$file,$file.'.old'] as $path)if(is_file($path))unlink($path);
     rmdir($dir);

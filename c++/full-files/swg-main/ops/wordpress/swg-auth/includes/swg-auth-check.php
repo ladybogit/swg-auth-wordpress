@@ -75,20 +75,25 @@ if ( isset( $_GET['action'] ) && $_GET['action'] === 'swg-auth' ) {
   // parser currently consumes only "message"; a matching server patch can
   // read these fields and propagate them into the Connection/Game servers.
   if ( 'success' === $response['message'] ) {
+    $login_time = time();
+    $entitlement_entitled = swg_auth_refresh_veteran_time( $user, $login_time );
+    swg_auth_renew_subscription( $user->ID, $login_time );
+    $response['subscriptionSecondsRemaining'] = swg_auth_subscription_remaining( $user->ID );
+    $access = swg_auth_email_access( $user->ID );
     swg_buddy_credit($user->ID);
-    $entitlement_entitled = swg_auth_refresh_veteran_time( $user );
     if ( $station_id > 0 ) {
       update_user_meta( $user->ID, 'swg-auth-station-id', $station_id );
-      swg_auth_sync_account_features_to_oci( $user->ID, $station_id );
+      swg_auth_index_station( $station_id, $user->ID );
+      swg_auth_sync_account_features_to_oci( $user->ID, $station_id, $entitlement_entitled, $access );
     }
 
-    $jtl_setting = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-jtl' );
-    $ep3_setting = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-ep3' );
-    $tow_setting = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-tow' );
-    $cu_setting = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-cu' );
-    $nge_setting = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-nge' );
-    $coa_setting = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-coa' );
-    $subscription_state = swg_auth_game_setting( $user->ID, 'swg-auth-subscription-state' );
+    $jtl_setting = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-jtl', $access );
+    $ep3_setting = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-ep3', $access );
+    $tow_setting = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-tow', $access );
+    $cu_setting = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-cu', $access );
+    $nge_setting = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-nge', $access );
+    $coa_setting = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-coa', $access );
+    $subscription_state = swg_auth_game_setting( $user->ID, 'swg-auth-subscription-state', $access );
     $skip_tutorial = get_user_meta( $user->ID, 'swg-auth-skip-tutorial', true );
     $track = absint( get_user_meta( $user->ID, 'swg-auth-track', true ) );
     $buddy_points = intval( get_user_meta( $user->ID, 'swg-auth-buddy-points', true ) );
@@ -148,9 +153,6 @@ if ( isset( $_GET['action'] ) && $_GET['action'] === 'swg-auth' ) {
       }
     }
 
-    if ( $station_id > 0 ) {
-      swg_auth_sync_native_account_tables( $station_id, $entitlement_entitled, array(), array(), $user->ID );
-    }
 
     $response['subscriptionBits'] = $subscription_bits;
     $response['gameBits'] = $game_bits;

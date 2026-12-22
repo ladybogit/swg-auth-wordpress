@@ -7,16 +7,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 // This class will build a virtual page
 class SWG_AUTH_VIRTUAL_PAGE {
+  public $args;
 
   function __construct( $args ) {
     // Make the arguments accessible for later
     $this->args = $args;
     // Filter the_posts
-    add_filter( 'the_posts', array( $this, 'build_page' ) );
+    add_filter( 'the_posts', array( $this, 'build_page' ), 10, 2 );
   }
 
-  function build_page( $posts ) {
+  function build_page( $posts, $query = null ) {
     global $wp, $wp_query, $post;
+    if ( $query && ! $query->is_main_query() ) return $posts;
     // Is the user asking for the virtual page?
     if ( $wp->request === $this->args['slug'] || ( isset( $wp->query_vars['page_id'] ) && $wp->query_vars['page_id'] === $this->args['slug'] ) ) {
       // Build a WP_Post object for the virtual page
@@ -78,3 +80,30 @@ class SWG_AUTH_VIRTUAL_PAGE {
   }
 
 }
+
+// Called after the main query so published pages always take precedence.
+function swg_auth_account_page( $slug, $title, $shortcode ) {
+    global $wp_query;
+    $page = new SWG_AUTH_VIRTUAL_PAGE( array(
+        'slug' => $slug, 'post_title' => $title, 'post_content' => '[' . $shortcode . ']',
+    ) );
+    $page->build_page( array(), $wp_query );
+    remove_filter( 'the_posts', array( $page, 'build_page' ) );
+    status_header( 200 );
+    nocache_headers();
+    header( 'X-Robots-Tag: noindex, nofollow' );
+    remove_action( 'template_redirect', 'redirect_canonical' );
+}
+
+// Load the same styles before the theme prints its head on published pages.
+add_action( 'template_redirect', static function () {
+    if ( ! is_singular() ) return;
+    $content = (string) get_post_field( 'post_content', get_queried_object() );
+    $profile = has_shortcode( $content, 'swg_auth_profile' ) || has_shortcode( $content, 'swg_auth_edit_profile' );
+    $login = has_shortcode( $content, 'swg_auth_login' ) || has_shortcode( $content, 'swg_auth_register' )
+        || has_shortcode( $content, 'swg_auth_lostpassword' );
+    if ( ! $profile && ! $login ) return;
+    nocache_headers();
+    if ( $profile ) swg_auth_load_crate_style();
+    if ( $login ) swg_auth_account_styles();
+}, 2 );

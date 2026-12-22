@@ -35,8 +35,8 @@ function swg_auth_save_email_override($id) {
 }
 
 // Read effective settings only on game-facing paths. Preserve the saved plan and flags.
-function swg_auth_game_setting($id,$key) {
-    if (!swg_auth_email_access($id)) {
+function swg_auth_game_setting($id,$key,$access=null) {
+    if (!($access ?? swg_auth_email_access($id))) {
         if ($key === 'swg-auth-subscription-state') return 'freetrial';
         if (strpos($key,'swg-auth-expansion-') === 0) return 'off';
     }

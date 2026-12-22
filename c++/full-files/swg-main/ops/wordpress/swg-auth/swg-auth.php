@@ -60,11 +60,14 @@ function swg_auth_get_theme_font() {
 
 // Include some includes
 require_once __DIR__ . '/includes/swg-auth-veteran-time.php';
+require_once __DIR__ . '/includes/swg-auth-subscription.php';
 require_once __DIR__ . '/includes/swg-auth-email.php';
 require_once __DIR__ . '/admin/swg-auth-user-defaults.php';
 require_once __DIR__ . '/includes/swg-auth-referrals.php';
 include( plugin_dir_path( __FILE__ ) . 'includes/swg-auth-oci.php' );
 include( plugin_dir_path( __FILE__ ) . 'includes/swg-auth-account-store.php' );
+register_activation_hook( __FILE__, 'swg_auth_prepare_oracle' );
+add_action( 'admin_init', 'swg_auth_prepare_oracle' );
 require_once plugin_dir_path( __FILE__ ) . 'includes/swg-auth-tickets.php';
 require_once plugin_dir_path( __FILE__ ) . 'admin/swg-auth-server-monitor.php';
 include( plugin_dir_path( __FILE__ ) . 'includes/swg-auth-admin-commands.php' );
@@ -74,24 +77,40 @@ include( plugin_dir_path( __FILE__ ) . 'includes/swg-auth-account-bits.php' );
 require_once __DIR__ . '/includes/swg-event-calendar.php';
 add_action( 'wp_loaded', 'swg_auth_run' );
 function swg_auth_run() {
-  include( plugin_dir_path( __FILE__ ) . 'includes/swg-auth-check.php' );
-  include( plugin_dir_path( __FILE__ ) . 'includes/swg-auth-admin-level-check.php' );
-  include( plugin_dir_path( __FILE__ ) . 'includes/swg-auth-metrics-listener.php' );
-  include( plugin_dir_path( __FILE__ ) . 'includes/swg-auth-webcfg.php' );
+  $routes = array(
+    'swg-auth' => 'swg-auth-check.php',
+    'swg-auth-admin-level' => 'swg-auth-admin-level-check.php',
+    'swg-auth-metrics' => 'swg-auth-metrics-listener.php',
+    'swg-auth-webcfg' => 'swg-auth-webcfg.php',
+  );
+  $action = $_GET['action'] ?? '';
+  if ( is_string( $action ) && isset( $routes[ $action ] ) ) {
+    include __DIR__ . '/includes/' . $routes[ $action ];
+  }
 }
 
 // Run Admin Stuff
 include( plugin_dir_path( __FILE__ ) . 'admin/swg-auth-admin-menus.php' );
 include( plugin_dir_path( __FILE__ ) . 'admin/swg-auth-settings.php' );
-include( plugin_dir_path( __FILE__ ) . 'admin/swg-auth-server-settings.php' );
+if ( is_admin() && ( ( $_GET['page'] ?? '' ) === 'swg-auth-server-settings'
+    || in_array( $_POST['option_page'] ?? '', array(
+      'swg-auth-general-server-settings', 'swg-auth-advanced-server-settings',
+      'swg-auth-character-builder-settings', 'swg-auth-custom-server-settings',
+      'swg-auth-dungeons-settings', 'swg-auth-events-settings', 'swg-auth-vendor-timer-settings',
+      'swg-auth-zones-settings', 'swg-auth-server-settings',
+    ), true ) ) ) {
+  require_once __DIR__ . '/admin/swg-auth-server-settings.php';
+}
 include( plugin_dir_path( __FILE__ ) . 'admin/swg-auth-user-settings.php' );
 
 // Run Public Stuff
 require_once plugin_dir_path( __FILE__ ) . 'includes/swg-auth-login.php';
+require_once __DIR__ . '/includes/swg-auth-menu-visibility.php';
 include( plugin_dir_path( __FILE__ ) . 'public/swg-auth-virtual-page.php' );
 include( plugin_dir_path( __FILE__ ) . 'public/swg-auth-resources.php' );
 require_once plugin_dir_path( __FILE__ ) . 'public/swg-auth-profile.php';
 include( plugin_dir_path( __FILE__ ) . 'public/swg-auth-metrics-widget.php' );
+require_once __DIR__ . '/public/swg-auth-login-widget.php';
 
 // Prevent null post errors when checking virtual page URLs in menus
 add_filter( 'wp_get_nav_menu_items', 'swg_auth_fix_virtual_page_menu_items', 10, 3 );
@@ -234,6 +253,18 @@ function swg_auth_enqueue_public_styles() {
 // Add custom CSS based on settings
 add_action( 'wp_head', 'swg_auth_custom_styles_output' );
 function swg_auth_custom_styles_output() {
+  // Batch missing and non-autoloaded settings without caching theme-dependent CSS.
+  if ( function_exists( 'wp_prime_option_caches' ) ) {
+    $names = array( 'swg-auth-match-theme', 'swg-auth-global-style' );
+    foreach ( array( '', 'general-', 'resources-', 'widget-' ) as $prefix ) {
+      foreach ( array( 'primary-color', 'background-color', 'text-color', 'border-color', 'font-family',
+        'font-size', 'font-weight', 'line-height', 'letter-spacing', 'padding', 'margin', 'border-size',
+        'border-radius', 'box-shadow', 'opacity', 'custom-css' ) as $key ) {
+        $names[] = 'swg-auth-' . $prefix . $key;
+      }
+    }
+    wp_prime_option_caches( $names );
+  }
   // Only apply custom styles if "Match Theme" is not enabled
   if ( get_option( 'swg-auth-match-theme' ) !== 'on' ) {
     $global_style = get_option( 'swg-auth-global-style' ) === 'on';

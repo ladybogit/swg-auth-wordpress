@@ -16,6 +16,28 @@ function swg_auth_station_id_from_wire( $raw ) {
 	return $id < 0 ? $id + 4294967296 : $id;
 }
 
+// Cache only the lookup, never permissions. Revalidate links after account edits.
+function swg_auth_index_station( $station_id, $user_id ) {
+	$key = 'swg_station_' . $station_id;
+	if ( (int) get_transient( $key ) !== (int) $user_id ) {
+		set_transient( $key, (int) $user_id, DAY_IN_SECONDS );
+	}
+}
+
+function swg_auth_station_user( $station_id ) {
+	$id = (int) get_transient( 'swg_station_' . $station_id );
+	if ( $id && (string) get_user_meta( $id, 'swg-auth-station-id', true ) === (string) $station_id ) {
+		$user = get_userdata( $id );
+		if ( $user ) return $user;
+	}
+	$users = get_users( array(
+		'meta_key' => 'swg-auth-station-id', 'meta_value' => (string) $station_id, 'number' => 1,
+	) );
+	if ( empty( $users ) ) return false;
+	swg_auth_index_station( $station_id, $users[0]->ID );
+	return $users[0];
+}
+
 /**
  * Return per-account game and subscription feature bits.
  *
@@ -56,15 +78,8 @@ function swg_auth_account_bits_listener() {
 		die;
 	}
 
-	$users = get_users(
-		array(
-			'meta_key' => 'swg-auth-station-id',
-			'meta_value' => strval( $station_id ),
-			'number' => 1,
-		)
-	);
-
-	if ( empty( $users ) ) {
+	$user = swg_auth_station_user( $station_id );
+	if ( ! $user ) {
 		status_header( 404 );
 		header( 'Content-Type: application/json' );
 		echo wp_json_encode(
@@ -75,14 +90,14 @@ function swg_auth_account_bits_listener() {
 		die;
 	}
 
-	$user = $users[0];
-	$jtl = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-jtl' );
-	$ep3 = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-ep3' );
-	$tow = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-tow' );
-	$cu = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-cu' );
-	$nge = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-nge' );
-	$coa = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-coa' );
-	$subscription_state = swg_auth_game_setting( $user->ID, 'swg-auth-subscription-state' );
+	$access = swg_auth_email_access( $user->ID );
+	$jtl = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-jtl', $access );
+	$ep3 = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-ep3', $access );
+	$tow = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-tow', $access );
+	$cu = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-cu', $access );
+	$nge = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-nge', $access );
+	$coa = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-coa', $access );
+	$subscription_state = swg_auth_game_setting( $user->ID, 'swg-auth-subscription-state', $access );
 
 	$jtl_enabled = $jtl === '' || $jtl === 'on';
 	$ep3_enabled = $ep3 === '' || $ep3 === 'on';
@@ -114,13 +129,18 @@ function swg_auth_account_bits_listener() {
 		$game_bits |= 0x00040000;
 	}
 
-	$entitlement_entitled = swg_auth_refresh_veteran_time( $user );
+	// The successful LoginServer request already saved the entitlement for this login.
+	// Standalone lookups still compute current age without writing it back.
+	$renewed = (int) get_user_meta( $user->ID, 'swg-auth-subscription-until', true ) - SWG_AUTH_SUBSCRIPTION_SECONDS;
+	$elapsed = time() - $renewed;
+	$saved = get_user_meta( $user->ID, 'swg-auth-entitlement-entitled', true );
+	$entitlement_entitled = $elapsed >= 0 && $elapsed < 60 && is_numeric( $saved )
+		? min( 4294967295, max( 0, (int) $saved ) + $elapsed )
+		: swg_auth_veteran_seconds( $user );
 	$entitlement_total = $entitlement_entitled;
 	$entitlement_total_since_login = absint( get_user_meta( $user->ID, 'swg-auth-entitlement-total-since-login', true ) );
 	$entitlement_entitled_since_login = absint( get_user_meta( $user->ID, 'swg-auth-entitlement-entitled-since-login', true ) );
 
-	swg_auth_sync_account_features_to_oci( $user->ID, $station_id );
-	swg_auth_sync_native_account_tables( $station_id, $entitlement_entitled, array(), array(), $user->ID );
 	update_user_meta( $user->ID, 'swg-auth-last-bits-report', array(
 		'time' => time(), 'bits' => $game_bits, 'veteran_days' => swg_auth_veteran_days($entitlement_entitled),
 	) );
@@ -131,6 +151,7 @@ function swg_auth_account_bits_listener() {
 			'message' => 'success',
 			'gameBits' => $game_bits,
 			'subscriptionBits' => $subscription_bits,
+			'subscriptionSecondsRemaining' => swg_auth_subscription_remaining( $user->ID ),
 			'entitlementTotalTime' => min( 4294967295, $entitlement_total ),
 			'entitlementEntitledTime' => swg_auth_veteran_days( $entitlement_entitled ),
 			'entitlementTotalTimeSinceLastLogin' => min( 4294967295, $entitlement_total_since_login ),

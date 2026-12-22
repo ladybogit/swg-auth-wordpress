@@ -134,7 +134,7 @@ footer,aside p{color:var(--dim);font-size:14px}
 <p>The inviter receives the amount set at registration once the friend successfully signs into the game. The inviter can see the balance on their profile and refresh it in game by signing back in. Check the friend's status under Users → Edit User → Buddy Points.</p>
 <p>Open <strong>SWG Auth → User Defaults</strong>. Select expansion flags and a subscription, then set tutorial skipping, track, buddy points and extra account age in seconds. Optional starting feature IDs use one ID and quantity per line, such as <code>12345:1</code>. Save before creating accounts. Existing players remain unchanged. Use Users → Edit User for individual changes.</p>
 <h3>Load the current server configuration</h3>
-<p><strong>Annual events.</strong> Open SWG Server Settings → Event Schedule. Check Auto for each event, choose the first and last months and save. Both months are included, even across New Year. With Life Day Auto enabled, grantGift turns on at midnight on December 26 in WordPress time and turns off when the scheduled event ends. Spring Cleaning and Festival of Harmony require matching GameServer switches. WebCFG uses the WordPress timezone and updates on request. Reload the configuration on the game host to apply changes. The calendar never restarts the galaxy.</p>
+<p><strong>Annual events.</strong> Open SWG Server Settings → Event Schedule. Check Auto for each event, choose the first and last months where available and save. Both months are included, even across New Year. With Life Day Auto enabled, grantGift turns on at midnight on December 26 in WordPress time and turns off when the scheduled event ends. April Fools' Day runs on April 1 only. WebCFG uses the WordPress timezone and updates on request. Reload the configuration on the game host to apply changes. The calendar never restarts the galaxy.</p>
 <p>Update the plugin and copy <code>monitor.php</code> and <code>swg-live-cfg.php</code> into <code>~/swg-main/ops/</code> on a configured Ops host. When no restart is pending, run <code>bash ~/swg-main/ops/logging-control.sh monitor restart</code>. Wait up to a minute, then open <strong>SWG Server Settings → Live CFG</strong> and click Refresh.</p>
 <p>Choose a galaxy to compare the latest files on disk with WordPress. Running processes may still use older values. The monitor follows includes from <code>exe/linux/servercommon.cfg</code> about every 30 seconds. Editor tabs use saved values for missing, stale or conflicting settings. Use <strong>Show saved values</strong> to discard the live preview. Saving updates the whole tab in WordPress for all galaxies sharing WebCFG. Linux files remain unchanged.</p>
 <ol>
@@ -148,7 +148,7 @@ footer,aside p{color:var(--dim);font-size:14px}
 <tr><td>ServerUtility</td><td>Administrator level lookup.</td></tr>
 <tr><td>CentralServer</td><td>Game metrics sent to WordPress.</td></tr>
 <tr><td>ConnectionServer / AdminCommandBridge</td><td>Optional features for compatible server builds.</td></tr></table>
-<p class="note">Keep <code>SWG_OPS_KEY</code> in the monitor environment file. The monitor’s HTTPS configuration applies only to its heartbeat. It does not change the WordPress site URL or secure other HTTP endpoints.</p>
+<p class="note">Keep <code>SWG_OPS_KEY</code> in the monitor environment file. The heartbeat and recovery check share the monitor’s HTTPS settings. These settings do not change the WordPress site URL or secure other HTTP endpoints.</p>
 </section>
 <section id="players"><small>04 / Website</small><h2>Publish player pages</h2>
 <p>Choose a non-Plain structure under <strong>Settings → Permalinks</strong> and save. Use <strong>Appearance → Menus → Custom Links</strong> or the Navigation block in the Site Editor. These paths assume WordPress is installed at the website root. Remove conflicting page slugs before using the account shortcuts.</p>
@@ -200,7 +200,20 @@ nano ~/.config/swg-monitor.env</code></pre>
 <pre><code>cd ~/ops
 bash install.sh
 systemctl --user status swg-monitor.service --no-pager --full</code></pre>
-<p>The installer validates HTTPS and the stock launch scripts, backs up monitor files under <code>~/swg-ops-backup.*</code> and starts the monitor. It leaves the game running. Open <strong>SWG Auth &rarr; Server monitor</strong> and check for fresh updates. The monitor reports about every four seconds. WordPress refreshes every ten seconds and marks data stale after twenty seconds.</p>
+<p>The installer validates HTTPS and the stock launch scripts, backs up monitor files under <code>~/swg-ops-backup.*</code> and starts the monitor. It leaves the game running. Open <strong>SWG Auth &rarr; Server monitor</strong> and check for fresh updates. The monitor reports every eight seconds when idle and every four seconds during active jobs or retries. WordPress refreshes every ten seconds and marks data stale after twenty seconds.</p>
+<h3>Optional &nbsp; Recover the monitor from WordPress</h3>
+<p>Update the WordPress plugin first. The ZIP contains only the plugin. On the logging VM, run these commands as <code>swg</code> from the updated transfer folder. The helper uses the same HTTPS settings and key as the monitor. Check that both services use the same <code>SWG_OPS_DIR</code>.</p>
+<pre><code>cd ~/ops
+install -m 600 recover-monitor.php ~/swg-main/ops/
+install -m 644 logging-units/swg-recovery.{service,timer} ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user start swg-recovery.service
+systemctl --user enable --now swg-recovery.timer
+systemctl --user list-timers swg-recovery.timer</code></pre>
+<p>After the first heartbeat, WordPress can request recovery after 60 seconds without an update. The timer checks every 30 seconds, even with the dashboard closed. WordPress must be reachable. For manual recovery, choose <strong>SWG Auth &rarr; Server monitor &rarr; Restart ops monitor</strong>. Only the monitor restarts. Check that the last update advances.</p>
+<p>Manual requests expire after two minutes. Pending server operations block recovery. After dispatch, WordPress waits five minutes before another attempt. Stop the timer before planned monitor downtime and start it again afterwards. If updates remain stale, check the timer and service logs.</p>
+<pre><code>systemctl --user status swg-recovery.timer swg-monitor.service --no-pager
+sudo journalctl _SYSTEMD_USER_UNIT=swg-recovery.service -n 20 --no-pager</code></pre>
 <h3>4 &nbsp; Enable core restart buttons during downtime</h3>
 <p class="note">Stop the entire game stack normally first. Leave the monitor running. Use one launcher only. Starting another copy can disrupt the galaxy.</p>
 <pre><code>bash ~/swg-main/ops/logging-control.sh start

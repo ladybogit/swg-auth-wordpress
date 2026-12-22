@@ -5450,11 +5450,38 @@ PlayerObject const *PlayerObject::asPlayerObject() const
 // Quest System functions
 // ======================================================================
 
+namespace
+{
+	uint32 requiredQuestFeatures(std::string const &path)
+	{
+		bool const space = path.compare(0, 11, "spacequest/") == 0;
+		std::string const name = path.substr(path.find_last_of('/') + 1);
+		// The new-player tutorial is part of the base game.
+		uint32 bits = space && name.compare(0, 4, "npe_") != 0 ? 0x10u : 0u;
+		if (name.compare(0, 4, "ep3_") == 0)
+			bits |= 0x200u;
+		if (name.compare(0, 4, "som_") == 0)
+			bits |= 0x8000u;
+		return bits;
+	}
+
+	bool meetsQuestFeatures(CreatureObject const *player, Quest const &quest)
+	{
+		uint32 const required = requiredQuestFeatures(quest.getName().getString());
+		if (!required)
+			return true;
+		Client const *client = player ? player->getClient() : nullptr;
+		return client && (client->getGameFeatures() & required) == required;
+	}
+}
+
 PlayerObject::QuestResult PlayerObject::questCanActivateQuest(uint32 const questCrc) const
 {
 	Quest const * const quest=QuestManager::getQuest(questCrc);
 	if (!quest)
 		return QR_noSuchQuest;
+	if (!meetsQuestFeatures(getCreatureObject(), *quest))
+		return QR_failedPrerequisites;
 
 	if (questHasActiveQuest(questCrc))
 		return QR_alreadyActive;
@@ -5600,6 +5627,8 @@ PlayerObject::QuestResult PlayerObject::questCompleteQuest(uint32 const questCrc
 	Quest const * const quest = QuestManager::getQuest(questCrc);
 	if (!quest)
 		return QR_noSuchQuest;
+	if (!meetsQuestFeatures(getCreatureObject(), *quest))
+		return QR_failedPrerequisites;
 
 	if(!questHasActiveQuest(questCrc))
 		return QR_questNotActive;
@@ -5662,6 +5691,8 @@ PlayerObject::QuestResult PlayerObject::questGrantQuestReward(uint32 const quest
 	Quest const * const quest=QuestManager::getQuest(questCrc);
 	if (!quest)
 		return QR_noSuchQuest;
+	if (!meetsQuestFeatures(getCreatureObject(), *quest))
+		return QR_failedPrerequisites;
 
 	if(!questHasCompletedQuest(questCrc))
 		return QR_questNotCompleted;
@@ -5753,6 +5784,8 @@ PlayerObject::QuestResult PlayerObject::questCanActivateQuestTask(uint32 const q
 	Quest const * const quest = QuestManager::getQuest(questCrc);
 	if (!quest)
 		return QR_noSuchQuest;
+	if (!meetsQuestFeatures(getCreatureObject(), *quest))
+		return QR_failedPrerequisites;
 	QuestTask const * const questTask = quest->getTask(taskId);
 	if (!questTask)
 		return QR_noSuchTask;
@@ -5854,7 +5887,9 @@ PlayerObject::QuestResult PlayerObject::questCompleteQuestTask(uint32 const ques
 {
 	Quest const * const quest = QuestManager::getQuest(questCrc);
 	if (!quest)
-		return QR_noSuchQuest; // Quest has been removed from the data table, apparently
+		return QR_noSuchQuest;
+	if (!meetsQuestFeatures(getCreatureObject(), *quest))
+		return QR_failedPrerequisites; // Quest has been removed from the data table, apparently
 	QuestTask const * const questTask = quest->getTask(taskId);
 	if (!questTask)
 		return QR_noSuchTask;

@@ -247,8 +247,7 @@ function swg_auth_sync_profile_account_features( $user_id ) {
   $station_id = absint( get_user_meta( $user_id, 'swg-auth-station-id', true ) );
   if ( $station_id > 0 ) {
     $entitled = swg_auth_refresh_veteran_time( get_userdata( $user_id ) );
-    swg_auth_sync_account_features_to_oci( $user_id, $station_id );
-    swg_auth_sync_native_account_tables( $station_id, $entitled, array(), array(), $user_id );
+    swg_auth_sync_account_features_to_oci( $user_id, $station_id, $entitled );
   }
 }
 
@@ -342,8 +341,7 @@ function swg_auth_handle_manage_user_ban_action() {
 	$station_id = absint( get_user_meta( $user_id, 'swg-auth-station-id', true ) );
 	if ( $station_id > 0 ) {
 		$entitled = swg_auth_refresh_veteran_time( get_userdata( $user_id ) );
-		swg_auth_sync_account_features_to_oci( $user_id, $station_id );
-		swg_auth_sync_native_account_tables( $station_id, $entitled, array(), array(), $user_id );
+		swg_auth_sync_account_features_to_oci( $user_id, $station_id, $entitled );
 	}
 
 	if ( function_exists( 'swg_auth_admin_command_history_add' ) ) {

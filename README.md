@@ -1,12 +1,60 @@
 # SWG Authentication for WordPress v1.0.0
 
+### Login and Oracle setup
+
+After updating the plugin or changing the Oracle connection, open the WordPress dashboard as an administrator to prepare the account tables. Check for setup errors before testing game logins. After a failure, wait one minute before retrying setup.
+
+Successful game logins reset the subscription to 30 days and sync account features in one Oracle transaction. The account-bits request reads WordPress permissions without repeating that sync. Oracle connections use one attempt. The rebuilt game web client allows two seconds to connect and eight seconds per request.
+
+Resource lists show up to 50 entries per page. Stat sorting applies to the current page.
+
+### SWG Login widget
+
+Go to Appearance → Widgets and add SWG Login to the sidebar. Guests can sign in, recover a password or register when registration is open. Signed-in players see their display name, View Profile, Edit Profile when permitted, and Sign Out. Keep signed-in pages out of shared caches.
+
+### Menu visibility
+
+In Appearance → Menus, expand an item and choose **Show menu item to**. Select Everyone (default), Logged-out visitors only, or Logged-in users only. Save Menu to apply. A hidden parent also hides its submenu. Visibility controls navigation only. Page permissions still apply separately.
+
+### Page shortcodes
+
+Insert one of these in a WordPress Shortcode block on a page with any slug. Leave the default routes in place for links between forms. Exclude account pages from full-page caching.
+
+* Sign in — `[swg_auth_login]`
+* Register — `[swg_auth_register]`
+* Recover password — `[swg_auth_lostpassword]`
+* My profile — `[swg_auth_profile]`
+* Edit profile — `[swg_auth_edit_profile]`
+* Resources — `[swg_auth_resources]`
+* Player support — `[swg_support]`
+
+### Subscription time remaining
+
+Each successful game login resets the subscription timer to 30 days. My Profile and Edit User display the remaining time, including time spent offline. Refresh an open profile after a new login. Failed logins, website visits and account lookups do not renew the timer. At zero, the next successful login renews it. Veteran age, game access and expansion settings are independent of this timer.
+
+The login and account-bits responses report subscriptionSecondsRemaining. ACCOUNT_EXTRACT.CLOSE_DATE uses the expiry in UTC unless an administrator sets a manual close date.
+
 ### Email verification
 
-In **Users → Edit User → Subscription State**, administrators can check **Override email verification for game access** for an unverified player. Save the profile and have the player sign back into the game. The override preserves the assigned plan and flags. Uncheck it to restore the verification requirement. Changing the email clears the override.
+In **Users → Edit User → Subscription State**, administrators can select **Override verification (use assigned plan)** under **Email verification for game access** for an unverified player. Save the profile and have the player sign back into the game. The override preserves the assigned plan and flags. Select **Require verification** to restore the verification requirement. Changing the email clears the override.
 
 Set up WordPress mail delivery before rollout. All accounts without a verified email receive Free Trial (subscription 2) and base game only (game bits 1) through the WordPress bridge. This includes existing users. Verification leaves the assigned plan and expansion flags intact. New accounts and email changes trigger a message. Existing players can request one at `/user/`. Codes expire after 30 minutes or five failed attempts. Sign back into the game after verification. WordPress login and roles are unaffected.
 
 Use the configured ConnectionServer account-bits bridge. Rebuild and deploy ConnectionServer with the updated `ClientConnection.cpp` in `c++/full-files` for the Free Trial fallback during bridge outages. Hosts without the bridge or using a separate session provider do not receive this policy from WordPress.
+
+### Expansion access
+
+Configure both `accountBitsURL` and `accountBitsSecretKey` under ConnectionServer with `validateStationKey=0`. Players must sign in again after a WordPress plan or expansion change. An incomplete bridge or unavailable response gives base game and Free Trial. With neither setting, local server defaults apply.
+
+| WordPress expansion | Game bit | Content checked |
+| --- | --- | --- |
+| Jump to Lightspeed | 0x10 | Space travel, atmospheric launches and space missions |
+| Rage of the Wookiees | 0x200 | Kashyyyk scenes, dungeons and ep3_ quests |
+| Trials of Obi-Wan | 0x8000 | Mustafar and som_ quests |
+
+Kashyyyk space requires both Jump to Lightspeed and Rage of the Wookiees. The new-player tutorial scenes and npe_ quests are exempt from the new restrictions. Characters logging into a restricted scene return to Mos Eisley. Quest progress is retained. Custom scenes and quests outside these naming patterns need explicit rules.
+
+Build ConnectionServer and SwgGameServer and compile the server Java scripts together. From the VM's swg-main directory, run `bash check-expansion-access.sh` to check the quest table and compiled scene rules.
 
 ### Refer a friend
 
@@ -16,11 +64,15 @@ Use **SWG Auth → User Defaults** to set expansion flags, subscription, tutoria
 
 ## Live server settings
 
-Under **SWG Server Settings → Event Schedule**, enable Auto for each event you want to manage and save. Months are inclusive and repeat annually in WordPress time. Life Day crosses New Year. With Life Day Auto enabled, grantGift turns on at midnight on December 26 in WordPress time and turns off when the scheduled event ends. Spring Cleaning and Festival of Harmony need confirmed boolean GameServer keys from your game scripts. WebCFG calculates the switches on request. A running server needs to load the updated configuration for changes to take effect.
+Under **SWG Server Settings → Event Schedule**, enable Auto for each event you want to manage and save. April Fools' Day Auto sets oolsDay on April 1 only, in WordPress time. Other events repeat annually for the selected months, inclusive. Life Day crosses New Year. With Life Day Auto enabled, grantGift turns on at midnight on December 26 in WordPress time and turns off when the scheduled event ends. Spring Cleaning (House Demolition Program) schedules both `enableAbandonedHousePackup` and `allowPlayersToPackAbandonedStructures` for May by default. With Auto off, the game host keeps its existing values. Apply both differences together in Live CFG when the schedule changes. WebCFG calculates the switches on request. A running server needs to load the updated configuration for changes to take effect.
 
-Open **SWG Server Settings → Live CFG** to compare supported settings on disk with WordPress. Select a galaxy and click Refresh to see the latest report. The editor tabs load fresh values automatically. Use **Show saved values** to review WordPress alone. Saving applies the entire tab to the shared WordPress settings, including hidden rows. It never writes Linux files.
+Save the editor tab to WordPress. This saves every field on the tab, including filtered fields. **Load live values** copies the latest reported values into the form. Open **SWG Server Settings → Live CFG**, select a galaxy and refresh. Filter by **Differences**, check the changes you want, then choose **Apply selected changes and restart galaxy**. Scheduled values take precedence over manual switches. Schedule transitions require another apply and restart.
 
-For an existing Ops installation, update the plugin and copy `monitor.php` and `swg-live-cfg.php` from the Ops folder to `~/swg-main/ops/`. When no restart is pending, run `bash ~/swg-main/ops/logging-control.sh monitor restart`. Allow up to a minute for a report.
+The monitor warns players for five minutes, checks the selected values again, backs up the affected files under `~/swg-main/cfg-backups/`, writes and verifies the changes, then requests a graceful galaxy restart. Follow the job in **Server Monitor**. If the restart fails after writing, check Live CFG before retrying. Backups may contain private server settings.
+
+Direct writes support existing, unique, unquoted scalar fields in supported `exe/linux/*.cfg` files. Repeated planet lists, credentials, custom text and missing fields require manual editing. Direct writes are disabled in monitor-only mode and when `webcfg.properties` is present.
+
+For an existing Ops installation, update the plugin and copy `monitor.php`, `cfg-write.php` and `swg-live-cfg.php` from the Ops folder to `~/swg-main/ops/`. When no restart is pending, run `bash ~/swg-main/ops/logging-control.sh monitor restart`. Allow up to a minute for a report.
 
 [Setup and operations guide](SWG-Auth-Guide.html) — Open the downloaded HTML file in a browser for WordPress installation, game server configuration, openSUSE monitoring and troubleshooting.
 
@@ -37,7 +89,7 @@ Under **Appearance → Menus → Custom Links**, add the following links. Use pr
 
 Visitors who open a profile link return to that page after signing in. Players can edit only their own profile. Username, email and Station ID are read-only.
 
-Use `/login/` and `/register/` with pretty permalinks. SWG Auth directs these paths and the aliases `/swg-login/` and `/swg-register/` to the styled WordPress screens unless an existing page owns the path. Direct links are `/wp-login.php` and `/wp-login.php?action=register`. No membership plugin is required.
+With pretty permalinks, account pages use the active theme layout, including its header, sidebar and footer. Use `/login/`, `/register/`, `/lostpassword/`, `/user/` and `/user-edit/`. The aliases `/swg-login/` and `/swg-register/` use the same layout. Existing pages keep their routes. WordPress handles form submissions, password reset links and authentication challenges on its core screens.
 
 To open registration, check that the default role is Subscriber and enable **Anyone can register** under **Settings → General**. WordPress emails new users a password setup link. When registration is disabled, visitors see a closed notice.
 
@@ -72,6 +124,12 @@ Use HTTPS before accepting public logins. Web login failures and registration su
 
 ## Configuration
 
+### Restart the ops monitor
+
+Under **SWG Auth → Server monitor**, choose **Restart ops monitor** to restart the reporting service while the galaxy stays online. The dashboard marks reports stale after 20 seconds. Once a galaxy has reported, WordPress requests automatic recovery after 60 seconds without an update. The separate VM timer checks every 30 seconds, even with the dashboard closed. WordPress must be reachable.
+
+Install the [VM recovery timer](c++/full-files/swg-main/ops/README.md#wordpress-monitor-recovery) separately after updating the plugin. Manual requests expire after two minutes. Recovery pauses during pending server jobs and for five minutes after a request is dispatched. Verify that the last update advances. Stop the timer before intentionally taking the monitor offline.
+
 ### Server monitor key
 
 Open **SWG Auth → Errors & Warnings** to see current service problems and recent events. The page refreshes every 30 seconds. The updated monitor watches new lines in the game root's `output.log` and sends matching lines and counts. Expand each row to view details. Refresh pauses while open. Install the updated monitor.php and restart the monitor to capture new lines. See [Ops setup](c++/full-files/swg-main/ops/README.md) for installation and log coverage.
@@ -102,6 +160,10 @@ Navigate to **SWG Auth → Settings → General** to configure:
 ### Version 1.0.0 (2026-12-21)
 
 #### WordPress changes
+
+- Added manual and automatic ops monitor recovery for VMs running the recovery timer.
+- Combined game login writes into one Oracle transaction and removed duplicate account sync from the account-bits request.
+- Added a subscription countdown, login widget, menu visibility controls and paginated resource lists.
 
 - Added Resources-style login, registration, password recovery and private profile pages. Ultimate Member is no longer required. See [Account pages](#account-pages) for menu links and registration settings.
 - Added separate limits for login failures and registration submissions. Denied game logins no longer update Station IDs or sync account features.

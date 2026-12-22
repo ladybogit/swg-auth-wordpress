@@ -26,21 +26,22 @@ function swg_auth_profile_changes( $input ) {
 add_action( 'template_redirect', function () {
     global $wp;
     $slug = trim( $wp->request, '/' );
-    if ( ! in_array( $slug, array( 'user', 'user-edit' ), true ) || ! is_404() ) return;
+    $virtual = is_404() && in_array( $slug, array( 'user', 'user-edit' ), true );
+    $editor = is_singular() && has_shortcode( (string) get_post_field( 'post_content', get_queried_object() ), 'swg_auth_edit_profile' );
+    if ( ! $virtual && ! ( $editor && isset( $_POST['swg_nonce'] ) ) ) return;
 
     nocache_headers();
     $view = home_url( '/user/' );
     $edit = home_url( '/user-edit/' );
-    $editing = 'user-edit' === $slug;
+    $editing = $editor || 'user-edit' === $slug;
     if ( ! is_user_logged_in() ) {
-        wp_safe_redirect( wp_login_url( $editing ? $edit : $view ) );
+        wp_safe_redirect( add_query_arg( 'redirect_to', rawurlencode( $editing ? $edit : $view ), home_url( '/login/' ) ) );
         exit;
     }
     $user = wp_get_current_user();
     if ( $editing && ! current_user_can( 'edit_user', $user->ID ) ) {
         wp_die( 'Profile editing is unavailable.', 'Profile', array( 'response' => 403 ) );
     }
-    $error = '';
     $action = 'swg_profile_' . $user->ID;
     if ( $editing && 'POST' === $_SERVER['REQUEST_METHOD'] ) {
         if ( ! isset( $_POST['swg_nonce'] ) || ! is_string( $_POST['swg_nonce'] )
@@ -55,25 +56,41 @@ add_action( 'template_redirect', function () {
             wp_safe_redirect( add_query_arg( 'saved', '1', $view ), 303 );
             exit;
         }
-        $error = $result->get_error_message();
+        $GLOBALS['swg_auth_profile_error'] = $result->get_error_message();
     }
 
-    status_header( 200 );
+    if ( $virtual ) {
+        swg_auth_account_page( $slug, $editing ? 'Edit profile' : 'My profile',
+            $editing ? 'swg_auth_edit_profile' : 'swg_auth_profile' );
+    }
+}, 1 );
+
+function swg_auth_profile_shortcode( $attributes, $content, $tag ) {
+    $editing = 'swg_auth_edit_profile' === $tag;
+    $view = home_url( '/user/' );
+    $edit = home_url( '/user-edit/' );
+    if ( ! is_user_logged_in() ) {
+        $target = is_singular() ? get_permalink() : ( $editing ? $edit : $view );
+        $login = add_query_arg( 'redirect_to', rawurlencode( $target ), home_url( '/login/' ) );
+        return '<a href="' . esc_url( $login ) . '">Sign in to view your profile</a>';
+    }
+    $user = wp_get_current_user();
+    if ( $editing && ! current_user_can( 'edit_user', $user->ID ) ) {
+        return '<p>Profile editing is unavailable.</p>';
+    }
+    if ( $editing && is_singular() && has_shortcode( (string) get_post_field( 'post_content', get_queried_object() ), $tag )
+        && get_queried_object_id() > 0 ) {
+        $edit = get_permalink( get_queried_object_id() );
+    }
+    $action = 'swg_profile_' . $user->ID;
+    $error = $GLOBALS['swg_auth_profile_error'] ?? '';
     $title = $editing ? 'Edit profile' : 'My profile';
     swg_auth_load_crate_style();
+    ob_start();
     ?>
-    <!doctype html>
-    <html <?php language_attributes(); ?>>
-    <head>
-        <meta charset="<?php bloginfo( 'charset' ); ?>">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="robots" content="noindex,nofollow">
-        <title><?php echo esc_html( $title . ' | ' . get_bloginfo( 'name' ) ); ?></title>
-        <?php wp_print_styles( array( 'swg-auth-resource-crate' ) ); ?>
-    </head>
-    <body class="swg-profile">
-    <main class="swg-crate">
-        <h1 class="crate-bar"><?php echo esc_html( $title ); ?></h1>
+    <div class="swg-profile">
+    <section class="swg-crate">
+        <div class="crate-bar"><?php echo esc_html( $title ); ?></div>
         <div class="crate-body">
         <?php if ( $editing ) : ?>
             <h2><?php echo esc_html( $user->user_login ); ?></h2>
@@ -106,6 +123,8 @@ add_action( 'template_redirect', function () {
                     <div class="crate-detail"><dt><?php echo esc_html( $label ); ?></dt>
                         <dd><?php echo esc_html( '' === $value ? '—' : $value ); ?></dd></div>
                 <?php endforeach; ?>
+                <div class="crate-detail"><dt>Subscription time remaining</dt>
+                    <dd><?php swg_auth_subscription_clock( $user->ID ); ?></dd></div>
             </dl>
             <?php swg_auth_email_panel($user->ID); ?>
             <?php swg_buddy_profile($user->ID); ?>
@@ -118,9 +137,10 @@ add_action( 'template_redirect', function () {
             </div>
         <?php endif; ?>
         </div>
-    </main>
-    </body>
-    </html>
+    </section>
+    </div>
     <?php
-    exit;
-}, 1 );
+    return ob_get_clean();
+}
+add_shortcode( 'swg_auth_profile', 'swg_auth_profile_shortcode' );
+add_shortcode( 'swg_auth_edit_profile', 'swg_auth_profile_shortcode' );

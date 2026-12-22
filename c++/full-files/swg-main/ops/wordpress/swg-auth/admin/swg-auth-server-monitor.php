@@ -1,6 +1,7 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 require_once __DIR__ . '/swg-auth-server-alerts.php';
+require_once __DIR__ . '/swg-ops-recovery.php';
 require_once __DIR__ . '/swg-live-cfg.php';
 
 // Each key is dedicated to one galaxy. Agents report process identities, never commands.
@@ -54,12 +55,17 @@ function swg_ops_heartbeat( $request ) {
             ) ) : null,
         );
     }
-    $snapshot = array( 'time' => time(), 'nodes' => $nodes );
+    $snapshot = array( 'time' => time(), 'nodes' => $nodes, 'cfgWrite'=>($data['cfgWrite']??false)===true );
+    $previous = get_option( $prefix . 'snapshot', array() );
+    $snapshot['cfgTime'] = $previous['cfgTime'] ?? 0;
     if ( isset( $data['config'] ) ) {
         $config = swg_cfg_clean( $data['config'] );
         if ( $config !== null ) {
-            $config['time'] = $snapshot['time'];
-            update_option( $prefix . 'live_cfg', $config, false );
+            // Refresh the small heartbeat timestamp even when the CFG is identical.
+            if ( get_option( $prefix . 'live_cfg' ) === $config
+                || update_option( $prefix . 'live_cfg', $config, false ) ) {
+                $snapshot['cfgTime'] = $snapshot['time'];
+            }
         }
     }
     swg_ops_record_alerts( $prefix, $snapshot, $data['logReport'] ?? null );
@@ -85,10 +91,75 @@ function swg_ops_heartbeat( $request ) {
         return array( 'job' => null );
     }
     // Never reissue a previously acknowledged action to a new agent instance.
+    if (isset($job['edits']) && !$snapshot['cfgWrite'] && $job['phase']==='queued') {
+        swg_ops_finish($prefix,$job,'failed');
+        return ['job'=>null];
+    }
     return array( 'job' => 'queued' === $job['phase'] ? array(
         'id' => $job['id'], 'target' => $job['target'], 'expires' => $job['requested'] + 45,
-    ) : null );
+    ) + array_intersect_key($job,['edits'=>true]) : null );
 }
+
+function swg_cfg_scheduled_values() {
+    $flags=swg_event_current_flags(swg_event_validate(get_option('swg_event_calendar',[])));
+    $scheduled=[];
+    foreach ($flags as $name=>$active) $scheduled['GameServer.'.$name]=$active?'on':'off';
+    return $scheduled;
+}
+
+function swg_cfg_proposals($values, $scheduled=null) {
+    if ($scheduled===null) $scheduled=swg_cfg_scheduled_values();
+    $edits=[];
+    foreach ($values as $key=>[$old,$file]) {
+        if (!isset(swg_cfg_map()[$key]) || !preg_match('~^exe/linux/[\w.-]+\.cfg$~D',$file)) continue;
+        [$option,$type]=swg_cfg_map()[$key];
+        if ($type==='planet') continue;
+        if (!isset($scheduled[$key]) && in_array($key,['GameServer.enableAbandonedHousePackup','GameServer.allowPlayersToPackAbandonedStructures'],true)) continue;
+        $value=$scheduled[$key]??get_option($option,null);
+        if ($value===null || !is_scalar($value)) continue;
+        if ($type==='bool' && !$value) $value='off';
+        $new=swg_cfg_value($type,(string)$value);
+        if ($new!==null && $new!==$old) $edits[$key]=[$old,$new];
+    }
+    return $edits;
+}
+
+function swg_cfg_queue($galaxy,$selected,$by) {
+    $prefix=swg_ops_prefix($galaxy);
+    $snap=get_option($prefix.'snapshot');
+    $cfg=get_option($prefix.'live_cfg');
+    if (!isset(swg_ops_galaxies()[$galaxy]) || empty($snap['cfgWrite']) ||
+        time()-$snap['time']>20 || !isset($cfg['values']) || time()-($snap['cfgTime']??$cfg['time']??0)>75 || !$selected || !is_array($selected)) return false;
+    $proposals=swg_cfg_proposals($cfg['values']);
+    $edits=[];
+    foreach ($selected as $token) {
+        if (!is_string($token)) return false;
+        $item=json_decode($token,true);
+        $key=$item[0]??null;
+        if (!is_string($key) || !isset($proposals[$key]) || $item!==[$key,$proposals[$key]]) return false;
+        $edits[$key]=$proposals[$key];
+    }
+    foreach ($snap['nodes'] as $id=>$node) {
+        if ($node['name']!=='CentralServer' || !$node['restart'] || !$node['pid']) continue;
+        return add_option($prefix.'job',[
+            'id'=>wp_generate_uuid4(),'target'=>$id,'requested'=>time(),'phase'=>'queued',
+            'label'=>'CFG and galaxy restart: '.implode(', ',array_keys($edits)),
+            'by'=>$by,'due'=>0,'edits'=>$edits
+        ],'',false);
+    }
+    return false;
+}
+
+add_action('admin_post_swg_cfg_apply',function(){
+    if (!current_user_can('manage_options')) wp_die('Administrator access required.');
+    $galaxy=sanitize_text_field(wp_unslash($_POST['galaxy']??''));
+    check_admin_referer('swg_cfg_apply_'.$galaxy);
+    if (!swg_cfg_queue($galaxy,wp_unslash($_POST['changes']??[]),wp_get_current_user()->user_login)) {
+        wp_die('No changes queued. Refresh Live CFG, check monitor readiness and select current differences.');
+    }
+    wp_safe_redirect(admin_url('admin.php?page=swg-ops'));
+    exit;
+});
 
 add_action( 'rest_api_init', function () {
     register_rest_route( 'swg-ops/v1', '/heartbeat', array(
@@ -189,6 +260,7 @@ function swg_ops_page() {
         }
         ksort( $groups, SORT_NATURAL );
         echo '<h2>' . esc_html( $galaxy ) . ' · ' . ( $fresh ? $running . ' processes running' : 'Monitor offline · last known inventory' ) . '</h2>';
+        swg_ops_recovery_form( $galaxy, $prefix, $job );
         if ( $snap ) {
             echo '<p>Last update ' . esc_html( gmdate( 'Y-m-d H:i:s', $snap['time'] ) ) . ' UTC</p>';
         }

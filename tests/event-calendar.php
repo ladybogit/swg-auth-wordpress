@@ -7,43 +7,49 @@ function current_datetime(){return new DateTimeImmutable('2027-01-01');}
 function get_option($name,$default=''){
     global $input;
     if ($name==='swg_event_calendar') return $input;
-    if ($name==='swg-auth-loveday') return 'on';
+    if ($name==='swg-auth-loveday' || $name==='swg-auth-foolsDay') return 'on';
+    if ($name==='swg-auth-reverseEngineeringBonusMultiplier') return '2.75';
+    if ($name==='swg-auth-spawnAllResources') return 'off';
     return $default;
 }
 require __DIR__.'/../swg-auth/includes/swg-event-calendar.php';
 function verify_event($ok){if (!$ok) throw new RuntimeException('Calendar failed at '.debug_backtrace()[0]['line']);}
 verify_event(!swg_event_flags(swg_event_validate([]),2,1));
 foreach (swg_event_calendar() as $id=>$event) $input[$id]=['auto'=>1];
-verify_event(count(swg_event_flags(swg_event_validate($input),1,1))===5);
-$input['spring']['key']='sampleSpring';
-$input['harmony']['key']='sampleHarmony';
+verify_event(count(swg_event_flags(swg_event_validate($input),1,1))===8);
+$input['harmony']=['auto'=>1,'key'=>'sampleHarmony'];
 $rows=swg_event_validate($input);
 verify_event($rows===swg_event_validate($rows));
-$expected=[1=>'lifeday',2=>'loveday',5=>'sampleSpring',6=>'sampleHarmony',7=>'empireday_ceremony',10=>'halloween',12=>'lifeday'];
+$expected=[1=>'lifeday',2=>'loveday',4=>'foolsDay',5=>'enableAbandonedHousePackup',7=>'empireday_ceremony',10=>'halloween',12=>'lifeday'];
 for($m=1;$m<=12;$m++){
     $flags=swg_event_flags($rows,$m,1);
     verify_event($flags['grantGift']===($m===1));
     unset($flags['grantGift']);
+    verify_event($flags['allowPlayersToPackAbandonedStructures']===($m===5));
+    unset($flags['allowPlayersToPackAbandonedStructures']);
     $active=array_keys(array_filter($flags));
     verify_event($active===(isset($expected[$m])?[$expected[$m]]:[]));
 }
+$fools=swg_event_validate(['fools'=>['auto'=>1,'start'=>3,'end'=>5]]);
+foreach ([[3,31,false],[4,1,true],[4,2,false],[4,30,false],[5,1,false]] as [$month,$day,$active]) {
+    verify_event(swg_event_flags($fools,$month,$day)===['foolsDay'=>$active]);
+}
 $bad=$input;
 $bad['spring']['key']='lifeDay';
-$bad['harmony']['key']="a\nb";
-verify_event(count(swg_event_flags(swg_event_validate($bad),1,1))===5);
+verify_event(count(swg_event_flags(swg_event_validate($bad),1,1))===8);
 foreach ([[12,25,false],[12,26,true],[12,31,true],[1,31,true],[2,1,false]] as [$m,$d,$gift]) {
     verify_event(swg_event_flags($rows,$m,$d)['grantGift']===$gift);
 }
 $rows['life']['end']=12;
 verify_event(!swg_event_flags($rows,1,1)['grantGift']);
-$bad['spring']['key']='grantGift';
-verify_event(!swg_event_validate($bad)['spring']['auto']);
+verify_event(!isset($rows['harmony']));
 $_GET['action']='swg-auth-webcfg';
 ob_start();
 register_shutdown_function(function(){
     $cfg=ob_get_clean();
+    verify_event(strpos($cfg,'sampleHarmony=')===false);
     verify_event(substr_count($cfg,'grantGift=')===1);
-    foreach (['grantGift=true','lifeday=true','loveday=false','sampleHarmony=false','sampleSpring=false','foolsDay=false'] as $line){
+    foreach (['reverseEngineeringBonusMultiplier=2.75','spawnAllResources=false','grantGift=true','lifeday=true','loveday=false','enableAbandonedHousePackup=false','allowPlayersToPackAbandonedStructures=false','foolsDay=false'] as $line){
         verify_event(substr_count($cfg,$line)===1);
     }
     echo "Calendar and WebCFG checks passed\n";

@@ -7,6 +7,9 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 
 // Delete installation settings
 delete_option( 'swg_user_defaults' );
+delete_option( 'swg_auth_oci_schema' );
+delete_transient( 'swg_auth_oci_wait' );
+delete_metadata( 'post', 0, '_swg_auth_menu_visibility', '', true );
 delete_metadata( 'user', 0, 'swg-auth-verified-email', '', true );
 delete_metadata( 'user', 0, 'swg-auth-email-override', '', true );
 delete_metadata( 'user', 0, 'swg-auth-email-challenge', '', true );
@@ -50,6 +53,7 @@ function swg_auth_delete_user_meta() {
     delete_user_meta( $user->ID, 'swg-auth-track' );
     delete_user_meta( $user->ID, 'swg-auth-buddy-points' );
     delete_user_meta( $user->ID, 'swg-auth-entitlement-total' );
+    delete_user_meta( $user->ID, 'swg-auth-subscription-until' );
     delete_user_meta( $user->ID, 'swg-auth-entitlement-entitled' );
     delete_user_meta( $user->ID, 'swg-auth-entitlement-total-since-login' );
     delete_user_meta( $user->ID, 'swg-auth-entitlement-entitled-since-login' );

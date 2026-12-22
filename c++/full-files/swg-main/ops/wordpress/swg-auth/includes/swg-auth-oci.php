@@ -27,7 +27,7 @@ function swg_auth_oci_descriptor( $host, $port, $identifier, $mode = 'sid' ) {
         return false;
     }
     return sprintf(
-        '(DESCRIPTION=(CONNECT_TIMEOUT=5)(TRANSPORT_CONNECT_TIMEOUT=3)(RETRY_COUNT=0)(ADDRESS=(PROTOCOL=TCP)(HOST=%s)(PORT=%d))(CONNECT_DATA=(%s=%s)))',
+        '(DESCRIPTION=(CONNECT_TIMEOUT=3)(TRANSPORT_CONNECT_TIMEOUT=2)(RETRY_COUNT=0)(ADDRESS=(PROTOCOL=TCP)(HOST=%s)(PORT=%d))(CONNECT_DATA=(%s=%s)))',
         $host, $port, 'service' === $mode ? 'SERVICE_NAME' : 'SID', $identifier
     );
 }
@@ -53,29 +53,16 @@ function swg_auth_oci_connect( &$diagnostic = null ) {
         return false;
     }
 
-    $max_attempts = 2;
-    for ( $attempt = 1; $attempt <= $max_attempts; $attempt++ ) {
-        $conn = @oci_connect( $username, $password, $conn_str, 'AL32UTF8' );
-
-        if ( $conn ) {
-            return $conn;
-        }
-
-        $error = oci_error();
-        $code = isset( $error['code'] ) ? intval( $error['code'] ) : 0;
-
-        $transient_codes = array( 12170, 12541, 12152, 12156, 12537, 3113, 3114, 3135 );
-        $can_retry = in_array( $code, $transient_codes, true ) && $attempt < $max_attempts;
-
-        if ( $can_retry ) {
-            usleep( 250000 );
-        } else {
-            $diagnostic = $code ? sprintf( 'Oracle connection failed (ORA-%05d).', $code ) : 'Oracle connection failed.';
-            error_log( 'SWG Auth: ' . $diagnostic );
-            break;
-        }
+    // A retry on the request thread used to stall both login stages.
+    $conn = @oci_connect( $username, $password, $conn_str, 'AL32UTF8' );
+    if ( $conn ) {
+        if ( function_exists( 'oci_set_call_timeout' ) ) oci_set_call_timeout( $conn, 2000 );
+        return $conn;
     }
-
+    $error = oci_error();
+    $code = (int) ( $error['code'] ?? 0 );
+    $diagnostic = $code ? sprintf( 'Oracle connection failed (ORA-%05d).', $code ) : 'Oracle connection failed.';
+    error_log( 'SWG Auth: ' . $diagnostic );
     return false;
 }
 

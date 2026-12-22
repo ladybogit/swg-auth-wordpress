@@ -23,6 +23,7 @@ define('ABSPATH',__DIR__);
 function current_user_can($cap){return $cap==='manage_options';}
 function swg_ops_galaxies(){return ['Test'=>''];}
 function swg_ops_prefix($g){return 'test_';}
+function swg_cfg_scheduled_values(){return [];}
 function get_option($k,$default=''){
     global $report,$age,$filters;
     if ($k==='test_live_cfg') return $report+['time'=>time()-$age];
@@ -41,15 +42,25 @@ function submit_button($s){}
 function add_filter($k,$f){$GLOBALS['filters'][$k]=$f;}
 function remove_filter($k,$f){unset($GLOBALS['filters'][$k]);}
 function do_settings_sections($s){echo 'XP='.get_option('swg-auth-xpMultiplier','1').'!';}
-function render_cfg($page){
-    $_GET=['tab'=>$page];
+function render_cfg($page,$query=[]){
+    $_GET=['tab'=>$page]+$query;
     ob_start();
     include __DIR__.'/../swg-auth/admin/html/swg-auth-server-settings-html.php';
     return ob_get_clean();
 }
 $age=0;
 verify_cfg(strpos(render_cfg('live'),'exe/linux/localOptions.cfg')!==false);
-verify_cfg(strpos(render_cfg('general'),'XP=2.5!')!==false && empty($filters));
-$age=100;
 verify_cfg(strpos(render_cfg('general'),'XP=1!')!==false);
+verify_cfg(strpos(render_cfg('general',['source'=>'live','settings-updated'=>'true']),'XP=1!')!==false);
+verify_cfg(strpos(render_cfg('general',['source'=>'live']),'XP=2.5!')!==false && empty($filters));
+$age=100;
+verify_cfg(strpos(render_cfg('general',['source'=>'live']),'XP=1!')!==false);
+$map=swg_cfg_map();
+verify_cfg($map['Custom.reverseEngineeringBonusMultiplier'][0]==='swg-auth-reverseEngineeringBonusMultiplier');
+verify_cfg($map['GameServer.spawnAllResources'][0]==='swg-auth-spawnAllResources');
+function add_action(...$args){}
+require __DIR__.'/../swg-auth/admin/swg-auth-server-settings.php';
+ob_start();
+swg_auth_spaceGcwPrepatoryTime_html([]);
+verify_cfg(strpos(ob_get_clean(),'name="swg-auth-spaceGcwPrepatoryTime"')!==false);
 echo "Live CFG checks passed\n";

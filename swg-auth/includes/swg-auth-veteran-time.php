@@ -11,9 +11,9 @@ function swg_auth_veteran_seconds($user, $now = null) {
     return (int)min(4294967295, $age + $extra);
 }
 
-function swg_auth_refresh_veteran_time($user) {
+function swg_auth_refresh_veteran_time($user, $now = null) {
     if (!$user) return 0;
-    $seconds = swg_auth_veteran_seconds($user);
+    $seconds = swg_auth_veteran_seconds($user, $now);
     // Replace legacy first-login grants. Previously synchronized values are snapshots,
     // never a source of additional days on the next login.
     update_user_meta($user->ID, 'swg-auth-entitlement-total', $seconds);

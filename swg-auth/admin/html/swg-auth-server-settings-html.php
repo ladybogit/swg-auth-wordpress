@@ -18,10 +18,16 @@ $galaxy = in_array($requested, $galaxies, true) ? $requested : ($galaxies[0] ?? 
 $prefix = swg_ops_prefix($galaxy);
 $config = $galaxy !== '' ? get_option($prefix.'live_cfg', array()) : array();
 $snapshot = $galaxy !== '' ? get_option($prefix.'snapshot', array()) : array();
+$config['time'] = $snapshot['cfgTime'] ?? $config['time'] ?? 0;
 $online = time() - ($snapshot['time'] ?? 0) <= 20;
 $fresh = $online && time() - ($config['time'] ?? 0) <= 75;
 $values = $config['values'] ?? array();
 $map = swg_cfg_map();
+$scheduled = swg_cfg_scheduled_values();
+$proposals = $fresh && !empty($snapshot['cfgWrite']) ? swg_cfg_proposals($values,$scheduled) : array();
+$pending = $galaxy !== '' ? get_option($prefix.'job') : false;
+$monitorUrl = admin_url('admin.php?page=swg-ops');
+$liveUrl = add_query_arg(array('page'=>'swg-auth-server-settings','tab'=>'live','galaxy'=>$galaxy),admin_url('admin.php'));
 $options = $conflicts = $rows = $sections = array();
 $differences = 0;
 foreach ( $values as $key => $row ) {
@@ -31,16 +37,20 @@ foreach ( $values as $key => $row ) {
     $options[$option] = $row[0];
     $saved = (string) get_option($option,'');
     if ( $type === 'bool' || $type === 'planet' ) $saved = $saved === 'on' ? 'on' : 'off';
+    if (isset($scheduled[$key])) $saved=$scheduled[$key];
+    $manualSpring = !isset($scheduled[$key]) && in_array($key, ['GameServer.enableAbandonedHousePackup','GameServer.allowPlayersToPackAbandonedStructures'],true);
+    if ($manualSpring) $saved='Manual';
     list($section,$setting) = explode('.', $key, 2);
     $sections[$section] = $section;
-    $changed = $saved !== $row[0];
+    $changed = !$manualSpring && $saved !== $row[0];
     if ( $changed ) ++$differences;
-    $rows[] = array($section,$setting,$row[0],$saved,$row[1],$changed,$option);
+    $rows[] = array($section,$setting,$row[0],$saved,$row[1],$changed,$option,$key);
 }
 $options = array_diff_key($options,$conflicts);
-$useLive = $fresh && $options && $tab !== 'custom' && ($_GET['source'] ?? '') !== 'saved';
+$mode = ($_GET['source'] ?? '') === 'live' && empty($_GET['settings-updated']) ? 'live' : 'saved';
+$useLive = $fresh && $options && $tab !== 'custom' && $mode === 'live';
 $base = add_query_arg(array('page'=>'swg-auth-server-settings','galaxy'=>$galaxy),admin_url('admin.php'));
-$mode = ($_GET['source'] ?? '') === 'saved' ? 'saved' : 'live';
+
 settings_errors();
 ?>
 <div class="wrap" id="swg-cfg">
@@ -64,9 +74,13 @@ settings_errors();
 </div>
 <nav class="nav-tab-wrapper" aria-label="Server settings">
 <?php foreach ($tabs as $slug=>$definition) : ?>
- <a class="nav-tab <?php echo $tab===$slug ? 'nav-tab-active' : ''; ?>" href="<?php echo esc_url(add_query_arg(array('tab'=>$slug,'source'=>$mode),$base)); ?>"><?php echo esc_html($definition[0]); ?></a>
+ <a class="nav-tab <?php echo $tab===$slug ? 'nav-tab-active' : ''; ?>" href="<?php echo esc_url(add_query_arg(array('tab'=>$slug,'source'=>'saved'),$base)); ?>"><?php echo esc_html($definition[0]); ?></a>
 <?php endforeach; ?>
 </nav>
+<?php if ($pending) : ?>
+ <div class="notice notice-info inline"><p>Restart status — <?php echo esc_html($pending['phase']); ?>.
+ <a href="<?php echo esc_url($monitorUrl); ?>">Track restart</a></p></div>
+<?php endif; ?>
 <?php if ($tab==='calendar') : ?>
  <?php swg_event_form($fresh ? $values : array()); ?>
 <?php elseif ($tab==='live') : ?>
@@ -78,7 +92,7 @@ settings_errors();
  <?php if (!$galaxies) : ?>
  <p>Configure the monitor galaxy and key under <a href="<?php echo esc_url(admin_url('admin.php?page=swg-auth-settings&tab=keys')); ?>">Secret Keys</a>.</p>
  <?php elseif (!$config) : ?>
- <div class="notice notice-info inline"><p>To load configuration, copy the updated <code>monitor.php</code> and <code>swg-live-cfg.php</code> into <code>~/swg-main/ops/</code> on the game host. Run <code>bash ~/swg-main/ops/logging-control.sh monitor restart</code> and allow up to a minute for the first report.</p></div>
+ <div class="notice notice-info inline"><p>Copy <code>monitor.php</code>, <code>cfg-write.php</code> and <code>swg-live-cfg.php</code> into <code>~/swg-main/ops/</code> on the game host. Run <code>bash ~/swg-main/ops/logging-control.sh monitor restart</code> and allow up to a minute for the first report.</p></div>
  <?php elseif (!$fresh) : ?>
  <div class="notice notice-warning inline"><p>Last known configuration. Check the monitor before using these values. Editors are showing WordPress settings.</p></div>
  <?php endif; ?>
@@ -89,6 +103,17 @@ settings_errors();
  <details><summary>Configuration files read</summary><ul><?php foreach ($config['files'] as $file) echo '<li><code>'.esc_html($file).'</code></li>'; ?></ul></details>
  <?php endif; ?>
  <?php if ($rows) : ?>
+ <?php if ($fresh && empty($snapshot['cfgWrite'])) : ?>
+ <p>Direct editing is unavailable. Check the monitor version, monitor-only mode and webcfg.properties on the game host.</p>
+ <?php elseif ($fresh) : ?>
+ <p>WordPress values include automatic event schedules. Select only the differences you want to write to <?php echo esc_html($galaxy); ?>. The monitor backs up each affected file before writing. Repeated planet lists and settings outside the supported Linux files require manual editing.</p>
+ <?php endif; ?>
+ <?php $canApply = $proposals && !$pending; if ($canApply) : ?>
+ <form class="cfg-apply" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" method="post">
+ <input type="hidden" name="action" value="swg_cfg_apply">
+ <input type="hidden" name="galaxy" value="<?php echo esc_attr($galaxy); ?>">
+ <?php wp_nonce_field('swg_cfg_apply_'.$galaxy); ?>
+ <?php endif; ?>
  <div class="cfg-tools">
  <input type="search" aria-label="Search settings" placeholder="Search settings, files or values">
  <select aria-label="Section" id="cfg-section"><option value="">All sections</option>
@@ -96,14 +121,21 @@ settings_errors();
  <select aria-label="Comparison" id="cfg-filter"><option value="">All settings</option><option value="different">Differences</option><option value="conflict">Conflicts</option></select>
  <span aria-live="polite" id="cfg-total"></span></div>
  <div class="cfg-scroll"><table class="widefat striped"><thead><tr><th>Section / setting</th><th>CFG value</th><th>WordPress</th><th>Comparison</th><th>Source file</th></tr></thead><tbody>
- <?php foreach ($rows as list($section,$name,$value,$saved,$file,$changed,$option)) : ?>
+ <?php foreach ($rows as list($section,$name,$value,$saved,$file,$changed,$option,$key)) : ?>
  <tr data-section="<?php echo esc_attr($section); ?>" data-diff="<?php echo (int)$changed; ?>" data-conflict="<?php echo (int)isset($conflicts[$option]); ?>">
  <td><small><?php echo esc_html($section); ?></small><strong><?php echo esc_html($name); ?></strong></td>
- <td><?php echo esc_html($value); ?></td><td><?php echo $saved===''?'—':esc_html($saved); ?></td>
- <td><?php echo isset($conflicts[$option])?'Shared field conflict':($changed?'Different':'Matches'); ?></td>
+ <td><?php echo esc_html($value); ?></td><td><?php echo $saved===''?'—':esc_html($saved); ?><?php if (isset($scheduled[$key])) : ?> <small>Scheduled</small><?php endif; ?></td>
+ <td><?php if ($canApply && isset($proposals[$key])) : ?>
+ <label><input type="checkbox" name="changes[]" value="<?php echo esc_attr(wp_json_encode([$key,$proposals[$key]])); ?>"> Apply <?php echo esc_html($name); ?></label>
+ <?php else : echo isset($conflicts[$option])?'Shared field conflict':($changed?'Different':'Matches'); endif; ?></td>
  <td><?php echo esc_html($file); ?></td></tr>
  <?php endforeach; ?>
  </tbody></table></div>
+ <?php if ($canApply) : ?>
+ <p>Selected rows stay selected when filtered. Players receive a five-minute warning before the entire galaxy restarts.</p>
+ <button class="button button-primary" type="submit">Apply selected changes and restart galaxy</button>
+ </form>
+ <?php endif; ?>
  <p>When sections disagree on one WordPress field, the editor keeps its saved value. Repeated planet entries are listed separately. A missing setting does not imply it is disabled.</p>
  <?php endif; ?>
 <?php else : ?>
@@ -115,7 +147,7 @@ settings_errors();
  <?php if ($fresh && $options) : ?><a class="button" href="<?php echo esc_url(add_query_arg(array('tab'=>$tab,'source'=>$useLive?'saved':'live'),$base)); ?>"><?php echo $useLive?'Show saved values':'Load live values'; ?></a><?php endif; ?>
  <input type="search" aria-label="Filter fields" placeholder="Filter fields in this tab"></div>
  <?php endif; ?>
- <p>Saving updates the whole tab in WordPress, including filtered fields. It does not write to Linux. Galaxies that use the same WebCFG endpoint share these settings.</p>
+ <p>Save this tab to WordPress, then <a href="<?php echo esc_url($liveUrl); ?>">review changes in Live CFG</a> to apply selected settings and restart <?php echo esc_html($galaxy); ?>. Saving alone leaves the running game unchanged.</p>
  <form class="cfg-editor" data-live="<?php echo esc_attr(wp_json_encode($useLive ? array_keys($options) : array())); ?>" action="options.php" method="post">
  <?php
  $group=$tabs[$tab][1];

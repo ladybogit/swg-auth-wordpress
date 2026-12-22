@@ -65,7 +65,7 @@ $actions['profile_update'](1,get_userdata(1));
 verify_mail(swg_auth_email_access(1) && !swg_auth_email_verified(1));
 verify_mail(swg_auth_game_setting(1,'swg-auth-subscription-state')==='base');
 verify_mail(swg_auth_game_setting(1,'swg-auth-expansion-ep3')==='off');
-unset($_POST['swg_email_override']);
+$_POST['swg_email_override']='off';
 swg_auth_save_email_override(1);
 verify_mail(!swg_auth_email_access(1));
 $_POST['swg_email_override']='on';

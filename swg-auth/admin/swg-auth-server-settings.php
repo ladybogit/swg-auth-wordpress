@@ -8546,7 +8546,7 @@ function swg_auth_spaceGcwPointAward_html( $args ) {
 
 function swg_auth_spaceGcwPrepatoryTime_html( $args ) {
   ?>
-  <input type="text" name="swg-auth-spaceGcwPrepatoryTimespaceGcwPrepatoryTime" value="<?php echo esc_attr( get_option( 'swg-auth-spaceGcwPrepatoryTime' ) ); ?>">
+  <input type="text" name="swg-auth-spaceGcwPrepatoryTime" value="<?php echo esc_attr( get_option( 'swg-auth-spaceGcwPrepatoryTime' ) ); ?>">
   <?php
 }
 
