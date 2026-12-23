@@ -2980,24 +2980,6 @@ void CentralServer::sendMetricsToWebAPI()
 		api.addJsonData<int>("clusterStartupTime", m_clusterStartupTime);
 		api.addJsonData<int>("timeClusterWentIntoLoadingState", m_timeClusterWentIntoLoadingState);
 		api.addJsonData<int>("webUpdateIntervalSeconds", ConfigCentralServer::getWebUpdateIntervalSeconds());
-		// Report scene readiness separately from the OS process inventory.
-		std::string planets, games, links;
-		for (std::map<std::string, PlanetServerConnection *>::const_iterator p = m_planetServers.begin(); p != m_planetServers.end(); ++p)
-		{
-			if (!p->second || m_planetsWaitingForPreload.count(p->first))
-				continue;
-			planets += p->first + ",";
-			if (m_gameServers.count(p->first))
-				games += p->first + ",";
-		}
-		if (m_taskManager && m_taskManager->isConnected()) links += "TaskManager,";
-		if (!m_loginServerConnectionMap.empty()) links += "LoginServer,";
-		if (!m_chatServerConnections.empty()) links += "ChatServer,";
-		if (!m_connectionServerConnections.empty()) links += "ConnectionServer,";
-		api.addJsonData<int>("preloadFinished", isPreloadFinished() ? 1 : 0);
-		api.addJsonData<std::string>("readyPlanetScenes", planets);
-		api.addJsonData<std::string>("readyGameScenes", games);
-		api.addJsonData<std::string>("connectedServices", links);
 		api.addJsonData<std::string>("secretKey", ConfigCentralServer::getMetricsSecretKey());
 
 #ifdef _DEBUG
