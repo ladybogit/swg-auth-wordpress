@@ -59,7 +59,7 @@ The two WordPress ZIPs contain the same plugin. Rebuild LoginServer with the upd
 
 = 0.10 =
 * Better quality code
-* Don't explode if you don't have OCI8 installed
+* Handled missing database drivers gracefully
 
 = 0.9 =
 * Resources browser lets you see what resources are available on your server

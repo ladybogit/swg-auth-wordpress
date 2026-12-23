@@ -7071,9 +7071,9 @@ function swg_auth_server_settings() {
     array(
       'type' => 'string',
       'description' => 'environmentVariablea',
-      'sanitize_callback' => '', // TODO: A callback function that sanitizes the option's value.
+      'sanitize_callback' => 'swg_auth_game_environment',
       'show_in_rest' => false,
-      'default' => 'NLS_LANG=american_america.utf8'
+      'default' => ''
     )
   );
 
@@ -8978,7 +8978,7 @@ function swg_auth_reservedPortp_html( $args ) {
 
 function swg_auth_environmentVariablea_html( $args ) {
   ?>
-  <input type="text" name="swg-auth-environmentVariablea" value="<?php echo esc_attr( get_option( 'swg-auth-environmentVariablea' ) ); ?>">
+  <input type="text" name="swg-auth-environmentVariablea" value="<?php echo esc_attr( swg_auth_game_environment( get_option( 'swg-auth-environmentVariablea', '' ) ) ); ?>">
   <?php
 }
 

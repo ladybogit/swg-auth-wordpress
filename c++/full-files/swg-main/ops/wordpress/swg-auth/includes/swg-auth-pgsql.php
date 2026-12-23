@@ -72,3 +72,11 @@ function swg_auth_pg_test_connection() {
         return 'Connected, but the SWG PostgreSQL schema is missing or inaccessible.';
     }
 }
+
+// Ignore obsolete NLS locale settings saved by earlier releases.
+function swg_auth_game_environment( $value ) {
+    if ( ! is_string( $value ) ) return '';
+    $value = trim( $value );
+    if ( preg_match( '/^NLS_[A-Z_]+\s*\+?=/i', $value ) || strpbrk( $value, "\r\n\0" ) !== false ) return '';
+    return $value;
+}

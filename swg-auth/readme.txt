@@ -79,7 +79,7 @@ The two WordPress ZIPs contain the same plugin. Rebuild LoginServer with the upd
 * Restored account feature fields in the external authentication response
 * Reads veteran entitled time from ACCOUNT_EXTRACT when available
 * Added an integration contract for matching SWG-Source external-auth server patches
-* Added OCI account tables for account settings and account feature IDs
+* Added account tables for account settings and account feature IDs
 * Synchronized tutorial skip settings with the native ACCOUNT_INFO table
 * Synchronized entitled time with ACCOUNT_EXTRACT
 * Removed synthetic veteran milestone and claim metadata; native ACCOUNT_REWARD_EVENTS and ACCOUNT_REWARD_ITEMS remain server-authoritative
@@ -93,7 +93,7 @@ The two WordPress ZIPs contain the same plugin. Rebuild LoginServer with the upd
 * Added Ban Player and Unban Player quick actions to the WordPress Manage Users page and user profile
 * Added constant-time validation for login, metrics, and server-utility keys
 * Rejects authentication endpoints with missing secret keys
-* Replaced resource-name and Station-ID Oracle SQL concatenation with named binds
+* Replaced resource-name and Station-ID SQL concatenation with named binds
 * Removed entitlement override fallback that could double-count total entitlement
 
 = 0.17 =
@@ -110,14 +110,14 @@ The two WordPress ZIPs contain the same plugin. Rebuild LoginServer with the upd
 * PHP 8.4 full compatibility
 * Complete WordPress coding standards compliance
 * Enhanced security with proper input sanitization for all database settings
-* Improved Oracle OCI8 error handling and logging
+* Improved database error handling and logging
 * Better database connection status indicators
-* Password field masking for Oracle credentials
+* Password field masking for database credentials
 * Port validation (1-65535) with auto-correction
 * PHPDoc blocks added to all functions
 * Internationalization preparation (i18n ready)
 * Improved code formatting and structure throughout
-* Better resource cleanup in OCI operations
+* Better resource cleanup in database operations
 * Enhanced field descriptions and help text
 * All database tab functionality preserved and improved
 
@@ -134,7 +134,7 @@ The two WordPress ZIPs contain the same plugin. Rebuild LoginServer with the upd
 * PHP 8.0, 8.1, 8.2, and 8.3 compatibility
 * WordPress 6.9 compatibility
 * Updated minimum requirements to PHP 7.4 and WordPress 5.0
-* Code modernization while maintaining OCI8 database support
+* Modernized database access code
 
 = 0.13 =
 * Add server settings to admin dashboard (beta)
@@ -151,7 +151,7 @@ The two WordPress ZIPs contain the same plugin. Rebuild LoginServer with the upd
 
 = 0.10 =
 * Better quality code
-* Don't explode if you don't have OCI8 installed
+* Handled missing database drivers gracefully
 
 = 0.9 =
 * Resources browser lets you see what resources are available on your server

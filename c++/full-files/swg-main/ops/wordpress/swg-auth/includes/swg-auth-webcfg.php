@@ -411,9 +411,16 @@ reservedPort=<?php echo get_option( 'swg-auth-reservedPortp', '61242' ) . PHP_EO
 clusterName=<?php echo get_option( 'swg-auth-cluster-name', 'swg' ) . PHP_EOL; ?>
 loginServerAddress=<?php echo get_option( 'swg-auth-server-ip', '192.168.0.0' ) . PHP_EOL; ?>
 node0=<?php echo get_option( 'swg-auth-server-ip', '192.168.0.0' ) . PHP_EOL; ?>
-environmentVariable=<?php echo get_option( 'swg-auth-environmentVariablea', 'NLS_LANG=american_america.utf8' ) . PHP_EOL; ?>
-environmentVariable=<?php echo get_option( 'swg-auth-environmentVariableb', 'PATH+=/usr/lib/jvm/java-11-openjdk/bin:./' ) . PHP_EOL; ?>
-environmentVariable=<?php echo get_option( 'swg-auth-environmentVariablec', 'LD_LIBRARY_PATH+=/usr/lib/jvm/java-11-openjdk/lib:/usr/lib/jvm/java-11-openjdk/lib/server:./' ) . PHP_EOL; ?>
+<?php
+foreach ( array(
+    'a' => '',
+    'b' => 'PATH+=/usr/lib/jvm/java-11-openjdk/bin:./',
+    'c' => 'LD_LIBRARY_PATH+=/usr/lib/jvm/java-11-openjdk/lib:/usr/lib/jvm/java-11-openjdk/lib/server:./',
+) as $slot => $fallback ) {
+    $setting = swg_auth_game_environment( get_option( 'swg-auth-environmentVariable' . $slot, $fallback ) );
+    if ( $setting !== '' ) echo 'environmentVariable=' . $setting . PHP_EOL;
+}
+?>
 <?php echo get_option( 'swg-auth-custom-server-setting' ); ?>
 <?php
 // After outputting the cfg, we don't want WordPress to continue

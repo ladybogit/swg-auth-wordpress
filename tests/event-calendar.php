@@ -6,6 +6,7 @@ function get_site_url(){return 'https://example.test';}
 function current_datetime(){return new DateTimeImmutable('2027-01-01');}
 function get_option($name,$default=''){
     global $input;
+    if ($name==='swg-auth-environmentVariablea') return getenv('SWG_TEST_ENV') ?: $default;
     if ($name==='swg-auth-pg-password') return 'private-db-password';
     if ($name==='swg-auth-pg-game-dsn') return 'postgresql://game-db:5432/swg';
     if ($name==='swg_event_calendar') return $input;
@@ -54,6 +55,10 @@ $_GET['action']='swg-auth-webcfg';
 ob_start();
 register_shutdown_function(function(){
     $cfg=ob_get_clean();
+    $custom = getenv('SWG_TEST_ENV') === 'TZ=UTC';
+    verify_event(substr_count($cfg,'environmentVariable=')===($custom ? 3 : 2));
+    verify_event((strpos($cfg,'environmentVariable=TZ=UTC')!==false)===$custom);
+    verify_event(strpos($cfg,'environmentVariable=PATH+=')!==false && strpos($cfg,'environmentVariable=LD_LIBRARY_PATH+=')!==false);
     verify_event(substr_count($cfg,'databaseProtocol=POSTGRESQL')===2);
     verify_event(substr_count($cfg,'databasePWD=@libpq')===2 && strpos($cfg,'private-db-password')===false);
     verify_event(substr_count($cfg,'DSN=postgresql://game-db:5432/swg')===2);

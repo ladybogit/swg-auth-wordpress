@@ -236,10 +236,10 @@ Use separate credentials for the support relay and monitor. Live message deliver
 - **Native Account Display:** Added profile views for account extracts, login characters, extra slots, mapped accounts, reward events/items, and feature-ID transactions.
 - **Admin Command Page:** Added an allow-listed, nonce-protected, auditable admin command page with signed bridge support.
 - **Player Bans:** Added Ban/Unban quick actions to Manage Users and individual user profiles.
-- **OCI Account Store:** Added `SWG_AUTH_ACCOUNT_FEATURES` and `SWG_AUTH_ACCOUNT_FEATURE_IDS` Oracle tables for account settings and feature-ID persistence.
+- **Account Store:** Added `SWG_AUTH_ACCOUNT_FEATURES` and `SWG_AUTH_ACCOUNT_FEATURE_IDS` tables for account settings and feature-ID persistence.
 - **Native Tutorial Data:** Tutorial skip settings are synchronized to the SWG-Source `ACCOUNT_INFO.COMPLETED_TUTORIAL` table.
 - **Security:** Login, metrics, and server-utility endpoints now reject missing keys and use constant-time key comparison.
-- **Oracle Queries:** Replaced resource-name and Station-ID SQL concatenation with OCI named binds.
+- **Database Queries:** Replaced resource-name and Station-ID SQL concatenation with named parameters.
 - **User Settings:** Removed the entitlement override double-counting fallback.
 
 ### Version 0.17 (2026)
@@ -256,14 +256,14 @@ Use separate credentials for the support relay and monitor. Live message deliver
   - Improved password field handling
   - Enhanced data validation and escaping
 - **Better Error Handling:**
-  - Comprehensive OCI error logging
-  - Graceful degradation when OCI8 unavailable
+  - Comprehensive database error logging
+  - Graceful handling of a missing database driver
   - Improved connection error messages
 - **Code Quality:**
   - PHPDoc blocks for all functions
   - Internationalization ready
   - Improved code formatting and structure
-  - Better resource cleanup in OCI operations
+  - Better resource cleanup in database operations
 - **Database Tab Improvements:**
   - Port validation (1-65535)
   - Connection status indicators
