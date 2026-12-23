@@ -1,6 +1,14 @@
 <?php
 require __DIR__.'/../c++/full-files/swg-main/ops/monitor.php';
+if (!defined('ABSPATH')) define('ABSPATH',__DIR__);
+require __DIR__.'/../swg-auth/includes/swg-auth-pgsql.php';
 function verify_pg($ok) { if (!$ok) throw new RuntimeException('Failed PostgreSQL check at '.debug_backtrace()[0]['line']); }
+foreach (['swg','host=game-db port=5432 dbname=swg','service=galaxy','postgresql://game-db:5432/swg','postgres://[::1]:5432/swg'] as $value) {
+    verify_pg(swg_auth_pg_game_dsn($value)===$value && ops_pg_dsn($value)!=='');
+}
+foreach (['host=game-db','postgresql://user:pass@host:5432/game','postgresql://host:65536/game','postgresql://host:5432/game?password=test',"swg\ndatabaseUID=other"] as $value) {
+    verify_pg(swg_auth_pg_game_dsn($value)==='' && ops_pg_dsn($value)==='');
+}
 $cwd=getcwd();
 $root=sys_get_temp_dir().'/ops-pg-'.bin2hex(random_bytes(6));
 mkdir("$root/exe/linux",0700,true);

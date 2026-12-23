@@ -7,9 +7,14 @@ function swg_auth_has_pgsql() {
 
 // The game connects from its own host. Never export the WordPress database password.
 function swg_auth_pg_game_dsn( $value ) {
-    $value = trim( (string) $value );
+    if ( ! is_string( $value ) || strpbrk( $value, "\r\n\0" ) !== false ) return '';
+    $value = trim( $value );
+    if ( preg_match( '~^postgres(?:ql)?://([a-zA-Z0-9_.-]+|\[[a-fA-F0-9:]+\]):([0-9]{1,5})/([a-zA-Z0-9_.-]+)$~D', $value, $parts ) ) {
+        return (int) $parts[2] > 0 && (int) $parts[2] <= 65535 ? $value : '';
+    }
     if ( preg_match( '/^[A-Za-z0-9_.-]+$/D', $value ) ) return $value;
-    if ( preg_match( '/^(?:(?:host|port|dbname|sslmode|service)=[A-Za-z0-9_.:-]+(?: +|$))+$/D', $value ) ) return $value;
+    if ( preg_match( '/^(?:(?:host|port|dbname|sslmode|service)=[A-Za-z0-9_.:-]+(?: +|$))+$/D', $value )
+        && preg_match( '/(?:^| )(?:dbname|service)=/', $value ) ) return $value;
     return '';
 }
 

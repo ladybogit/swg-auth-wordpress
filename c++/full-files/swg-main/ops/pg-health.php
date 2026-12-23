@@ -5,6 +5,7 @@ if (!function_exists('swg_cfg_scan')) require_once __DIR__.'/swg-live-cfg.php';
 
 function ops_pg_dsn($value) {
     if (preg_match('~^postgres(?:ql)?://([a-zA-Z0-9_.-]+|\[[a-fA-F0-9:]+\]):([0-9]{1,5})/([a-zA-Z0-9_.-]+)$~D',$value,$m)) {
+        if ((int)$m[2]<1 || (int)$m[2]>65535) return '';
         return 'host='.trim($m[1],'[]').' port='.$m[2].' dbname='.$m[3];
     }
     if (preg_match('/^[a-zA-Z0-9_.-]+$/D',$value)) return 'dbname='.$value;

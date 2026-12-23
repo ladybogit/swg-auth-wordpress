@@ -3037,7 +3037,7 @@ function swg_auth_server_settings() {
       'sanitize_callback' => static function ( $value ) {
         $dsn = swg_auth_pg_game_dsn( $value );
         if ( $dsn !== '' ) return $dsn;
-        add_settings_error( 'swg-auth-pg-game-dsn', 'invalid_dsn', 'Enter a PostgreSQL database name or libpq host, port, dbname, service and sslmode parameters without credentials.' );
+        add_settings_error( 'swg-auth-pg-game-dsn', 'invalid_dsn', 'Enter a database name, a PostgreSQL URI with host, port and database, or libpq parameters with dbname or service. Omit credentials.' );
         return get_option( 'swg-auth-pg-game-dsn', 'swg' );
       },
       'show_in_rest' => false,
@@ -7972,6 +7972,7 @@ function swg_auth_databaseProtocol_html( $args ) {
 function swg_auth_DSN_html( $args ) {
   ?>
   <input type="text" name="swg-auth-pg-game-dsn" value="<?php echo esc_attr( get_option( 'swg-auth-pg-game-dsn', 'swg' ) ); ?>">
+  <p class="description">Use a database name, <code>postgresql://game-db:5432/swg</code>, or libpq parameters with dbname or service. Keep credentials out of the DSN.</p>
   <?php
 }
 
