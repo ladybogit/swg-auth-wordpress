@@ -29,6 +29,12 @@ The WordPress ZIP contains the plugin only. On the logging VM, follow the WordPr
 
 Administrators can choose SWG Auth > Server monitor > Restart ops monitor. Check that the last update advances. Manual requests expire after two minutes. Pending server jobs and a five-minute cooldown prevent repeated restarts. WordPress must be reachable. Stop the timer before intentional monitor downtime.
 
+== Yoda-style game login messages ==
+
+The plugin supplies messages for invalid credentials, banned accounts, pending approval, the ten-minute cooldown and authentication configuration errors. For example, pending players see "Approved, your account is not yet. Patience, young Padawan." Successful authentication still returns success.
+
+The two WordPress ZIPs contain the same plugin. Rebuild LoginServer with the updated ClientConnection.cpp and LoginServer.cpp to change its messages for long account names, server startup, failed requests and duplicate connections.
+
 == Changelog ==
 
 = 1.0.0 =

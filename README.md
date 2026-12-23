@@ -172,6 +172,20 @@ Navigate to **SWG Auth → Settings → General** to configure:
 - **Account Approval:** Require manual approval for new accounts
 - **Auth Type:** Choose between WebAPI or JsonWebAPI
 
+### Yoda-style game login messages
+
+The WordPress plugin supplies these messages for game logins. Players see the same wording for an incorrect username or password. The successful response remains `success`.
+
+| Login result | Message |
+|---|---|
+| Invalid credentials | Incorrect, your username or password is. Try again, you must. |
+| Banned account | Banned, this account has been. |
+| Awaiting approval | Approved, your account is not yet. Patience, young Padawan. |
+| Attempt limit reached | Too many attempts, you have made. Wait 10 minutes, then try again. |
+| Authentication configuration error | A problem with the login settings, there is. Contact an administrator, you must. |
+
+The WordPress ZIP includes the plugin messages. LoginServer handles long account names, startup delays, failed requests and duplicate connections locally. To change those messages, rebuild LoginServer with the updated [ClientConnection.cpp](c++/full-files/swg-main/src/engine/server/application/LoginServer/src/shared/ClientConnection.cpp) and [LoginServer.cpp](c++/full-files/swg-main/src/engine/server/application/LoginServer/src/shared/LoginServer.cpp). The wording leaves login permissions and the cooldown unchanged.
+
 ## Security Notes
 - Existing users should create a WordPress account with the **same username** they were using to access their existing characters
 - **HTTPS is strongly recommended** to prevent plain text password transmission

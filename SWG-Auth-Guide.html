@@ -125,6 +125,14 @@ footer,aside p{color:var(--dim);font-size:14px}
 <p>Save and select <strong>Test saved connection</strong> to check the PostgreSQL version and SWG tables. Verify write access in a staging galaxy before deployment.</p>
 </section>
 <section id="connect"><small>03 / WordPress + game host</small><h2>Connect the game server</h2>
+<h3>Yoda-style game login messages</h3>
+<p>The WordPress ZIP includes messages for invalid credentials, banned accounts, pending approval, the ten-minute cooldown and authentication configuration errors. Successful game logins still return <code>success</code>.</p>
+<table><thead><tr><th>Message</th><th>What to do</th></tr></thead><tbody>
+<tr><td>Incorrect, your username or password is. Try again, you must.</td><td>Check the WordPress username and password.</td></tr>
+<tr><td>Approved, your account is not yet. Patience, young Padawan.</td><td>Ask an administrator to check the account approval status.</td></tr>
+<tr><td>Too many attempts, you have made. Wait 10 minutes, then try again.</td><td>Wait for the cooldown to finish before the next attempt.</td></tr>
+</tbody></table>
+<p>LoginServer supplies the messages for account names that are too long, server startup, failed requests and duplicate connections. Rebuild LoginServer with its updated <code>ClientConnection.cpp</code> and <code>LoginServer.cpp</code> to use those messages.</p>
 <h3>Set defaults for new users</h3>
 <h4>Verify player email</h4><p>For an individual exception, open Users → Edit User → Subscription State, check Override email verification for game access, and save. The player keeps their assigned plan and expansion flags on the next login. Uncheck to revoke. Changing the email clears the override.</p>
 <p>Check WordPress mail delivery before rollout. Until verified, existing and new players get Free Trial and base game access through the account-bits bridge. New users receive an eight-digit code. Existing players can request one at <code>/user/</code>. Enter it there within 30 minutes and sign back into the game. After five failed attempts, request another code. Allow one minute between requests. Changing the email requires verification again.</p>
