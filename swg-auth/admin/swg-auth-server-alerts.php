@@ -68,6 +68,10 @@ function swg_ops_live_alerts( $snap, $now ) {
             'No heartbeat for ' . ( $now - $time ) . ' seconds. Check swg-monitor.service and HTTPS.' :
             'No heartbeat received. Check the galaxy name, monitor key and HTTPS route.', 1 ) );
     }
+    $pg = swg_ops_pg_state($snap);
+    if ($pg !== 'ready') {
+        $rows[] = array($time, $pg==='unknown' ? 'Warning' : 'Error', 'PostgreSQL', swg_ops_pg_labels()[$pg], 1);
+    }
     $running = 0;
     $offline = array();
     $blocked = array();

@@ -31,10 +31,12 @@ restart_monitor() {
 mode=${1:-check}
 case "$mode" in
     help|-h|--help)
-        echo "Galaxy:  bash logging-control.sh start|stop|shutdown|restart|status"
+        echo "Galaxy:  bash logging-control.sh start|stop|shutdown|restart|status|database"
         echo "Monitor: bash logging-control.sh monitor start|stop|restart|status"
         echo "Local stop and restart begin a graceful drain immediately. Warn players first."
         exit 0 ;;
+    database)
+        exec /usr/bin/timeout 6 /usr/bin/php "$ops/pg-health.php" "$root" ;;
     status)
         exec systemctl --user --no-pager --full status swg-galaxy.target swg-stationchat.service swg-login.service swg-taskmanager.service ;;
     monitor)
@@ -76,11 +78,12 @@ if [[ $mode == start ]]; then
     flock -w 5 9 || fail "Another operation is in progress."
     php -r 'require "monitor.php"; ops_require_idle($argv[1]);' "$spool"
 fi
-if [[ $mode == install && "$PWD" -ef "$ops" ]]; then exec bash ./install.sh; fi
-case "$mode" in check|install|start) ;; *) fail "Run bash logging-control.sh help for usage.";; esac
+if [[ $mode == install ]]; then exec bash ./install.sh; fi
+case "$mode" in check|start) ;; *) fail "Run bash logging-control.sh help for usage.";; esac
 php -l monitor.php
 [[ -x /usr/bin/systemctl && -d "$spool" && -w "$spool" ]] || fail "Check systemctl and $spool."
 php logging-profile.php "$root"
+if [[ $mode == check ]]; then /usr/bin/timeout 6 /usr/bin/php "$ops/pg-health.php" "$root"; fi
 php -r 'if (!function_exists("posix_kill")) echo "PHP POSIX missing. Managed child actions remain unavailable.\n";'
 if [[ -e "$root/exe/linux/.norestart" ]]; then
     echo "SWG .norestart is present. Managed child actions remain unavailable."
@@ -94,27 +97,7 @@ if [[ "$mode" != start ]]; then
     fi
     echo "Current SWG processes and their parents:"
     ps -eo comm,ppid,pid | awk '$1 ~ /^(CentralServer|TaskManager|LoginServer|SwgDatabaseServ|ChatServer|ConnectionServe|LogServer|CommoditiesServ|MetricsServer|stationchat)$/ {print}'
-    if [[ "$mode" == check ]]; then echo "Checks complete. Nothing changed."; exit 0; fi
-    backup=$(mktemp -d "$HOME/swg-ops-backup.XXXXXX")
-    echo "Monitor backup: $backup"
-    cp "$ops/monitor.php" "$ops/monitor.json" "$backup/"
-    php logging-profile.php "$root" "$backup/new.json"
-    systemctl --user stop swg-monitor.service
-    rollback() {
-        trap - ERR
-        echo "Restoring monitor files."
-        install -m 600 "$backup/monitor.php" "$backup/monitor.json" "$ops/"
-        systemctl --user restart swg-monitor.service
-        exit 1
-    }
-    trap rollback ERR
-    install -m 600 monitor.php "$ops/monitor.php"
-    install -m 600 "$backup/new.json" "$ops/monitor.json"
-    systemctl --user start swg-monitor.service
-    sleep 6
-    systemctl --user is-active --quiet swg-monitor.service
-    trap - ERR
-    echo "Only the monitor restarted. Refresh WordPress. Core services require the separate maintenance start."
+    echo "Checks complete. Nothing changed."
     exit 0
 fi
 
@@ -147,7 +130,7 @@ stock_unit() {
         return $lines;
     }
     exit(normalized($argv[1])===normalized($argv[2])?0:1);
-    ' "$1" "$2"
+    ' "$1" php://stdin < "$2"
 }
 for unit in swg-taskmanager.service swg-login.service swg-stationchat.service swg-galaxy.target; do
     if [[ -e "$units/$unit" || -L "$units/$unit" ]]; then
@@ -155,14 +138,17 @@ for unit in swg-taskmanager.service swg-login.service swg-stationchat.service sw
         [[ -f "$units/$unit" && ! -L "$units/$unit" && -s "systemd/$unit" ]] || fail "Review $unit before replacing a linked or unknown unit."
         # Also recognise the previous stock layout without StationChat ordering.
         if ! stock_unit "$units/$unit" "systemd/$unit" &&
-           ! stock_unit "$units/$unit" <(sed -e '/^ExecStartPre=.*pgrep/d' -e '/^After=swg-stationchat.service$/d' "systemd/$unit") &&
-           ! cmp -s "$units/$unit" <(sed -e '/^After=swg-stationchat.service$/d' -e 's/ swg-stationchat.service$//' -e 's/=swg-stationchat.service swg-login/=swg-login/' "logging-units/$unit"); then
+           ! stock_unit "$units/$unit" <(sed '/^ExecStartPre=.*pg-health.php/d' "systemd/$unit") &&
+           ! stock_unit "$units/$unit" <(sed -e '/^ExecStartPre=.*pg-health.php/d' -e '/^ExecStartPre=.*pgrep/d' -e '/^After=swg-stationchat.service$/d' "systemd/$unit") &&
+           ! cmp -s "$units/$unit" <(sed '/^ExecStartPre=.*pg-health.php/d' "logging-units/$unit") &&
+           ! cmp -s "$units/$unit" <(sed -e '/^ExecStartPre=.*pg-health.php/d' -e '/^After=swg-stationchat.service$/d' -e 's/ swg-stationchat.service$//' -e 's/=swg-stationchat.service swg-login/=swg-login/' "logging-units/$unit"); then
             fail "Custom $unit detected. Compare locally with: diff -u ~/.config/systemd/user/$unit logging-units/$unit"
         fi
         replace+=("$unit")
     fi
 done
 (cd "$root" && ant create_symlinks webcfg)
+/usr/bin/timeout 6 /usr/bin/php "$ops/pg-health.php" "$root" || fail "PostgreSQL preflight failed. No services started."
 check_stopped
 [[ -x "$root/chat/stationchat" ]] || fail "Missing chat/stationchat binary."
 for exe in LoginServer TaskManager; do [[ -x "$root/exe/linux/bin/$exe" ]] || fail "Missing $exe binary."; done

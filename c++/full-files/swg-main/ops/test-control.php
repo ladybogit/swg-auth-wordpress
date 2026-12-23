@@ -16,7 +16,7 @@ foreach (array('CentralServer','TaskManager','LoginServer') as $i=>$name) {
     $nodes['id'.$i]=array('name'=>$name,'pid'=>42+$i,'restart'=>true,'scene'=>'');
 }
 try {
-    foreach (array('stop','restart','pending','missing','changed','rejected','leftover','busy') as $case) {
+    foreach (array('stop','restart','pending','missing','changed','rejected','leftover','busy','database') as $case) {
         $calls=array();
         $states=array($nodes,$nodes,array(),array());
         if ($case==='pending') file_put_contents("$dir/state.json",'{"phase":"countdown"}');
@@ -36,7 +36,7 @@ try {
                     expect_control($cmd[0]==='/usr/bin/systemctl' && $cmd[1]==='--user');
                     expect_control(!in_array('swg-monitor.service',$cmd,true));
                     $calls[]=$cmd[2];return true;
-                },function(){});
+                },function(){},function()use($case){return !in_array($case,['database','stop'],true);});
         } catch(RuntimeException $e) { $failed=true; }
         if ($case==='busy') fclose($lock);
         if ($case==='pending') unlink("$dir/state.json");
@@ -60,7 +60,7 @@ try {
             if ($case==='partial') expect_control(strpos($e->getMessage(),'LoginServer, CentralServer')!==false);
         }
     }
-    echo "Thirteen local control simulations passed.\n";
+    echo "Fourteen local control simulations passed.\n";
 } finally {
     chdir($cwd);
     foreach (array('config.json','state.json','control.lock') as $file) if (file_exists("$dir/$file")) unlink("$dir/$file");

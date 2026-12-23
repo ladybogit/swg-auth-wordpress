@@ -325,7 +325,7 @@ function swg_cfg_clean( $payload ) {
     return $clean;
 }
 
-function swg_cfg_scan( $root ) {
+function swg_cfg_scan( $root, $observe = null ) {
     $root=realpath($root);
     $data=array('files'=>array(),'values'=>array(),'skipped'=>0);
     if ( !$root ) return $data;
@@ -334,11 +334,12 @@ function swg_cfg_scan( $root ) {
     $stack=array();
     $remaining=4194304;
     $visits=0;
-    $read=function($file,$depth) use (&$read,&$data,&$stack,&$remaining,&$visits,$keys,$dir,$root) {
+    $read=function($file,$depth) use (&$read,&$data,&$stack,&$remaining,&$visits,$keys,$dir,$root,$observe) {
         $path=realpath($file);
         if ( ++$visits>48 || $depth>10 || !$path || strpos($path,$root.DIRECTORY_SEPARATOR)!==0 ||
             isset($stack[$path]) || !preg_match('/\.cfg$/iD',$path) || !is_file($path) ||
             filesize($path)>$remaining || !($fp=@fopen($path,'rb')) ) {
+            if ($observe) $observe(null,null);
             ++$data['skipped'];
             return;
         }
@@ -356,11 +357,16 @@ function swg_cfg_scan( $root ) {
                 $read($next,$depth+1);
                 continue;
             }
-            if ( stripos($line,'.include')===0 ) { ++$data['skipped']; continue; }
+            if ( stripos($line,'.include')===0 ) {
+                if ($observe) $observe(null,null);
+                ++$data['skipped']; continue;
+            }
             if ( preg_match('/^\[([\w]+)\]/',$line,$m) ) { $section=$m[1]; continue; }
             if ( !preg_match('/^(\w+)\s*=\s*(.*)$/D',$line,$m) ) continue;
             $value=trim($m[2]," \t\"'");
             $key=strtolower($section.'.'.$m[1]);
+            // Local Ops can inspect the effective database settings without exporting them.
+            if ($observe) $observe($key,$value);
             if ( $key==='centralserver.startplanet' ) {
                 $key.='='.strtolower($value);
                 $value='on';

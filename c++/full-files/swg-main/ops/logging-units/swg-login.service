@@ -4,6 +4,7 @@ PartOf=swg-galaxy.target
 After=swg-stationchat.service
 
 [Service]
+ExecStartPre=/usr/bin/timeout 6 /usr/bin/php %h/swg-main/ops/pg-health.php %h/swg-main
 WorkingDirectory=%h/swg-main/exe/linux
 EnvironmentFile=%h/.config/swg-logging.env
 Environment=SWG_OPS_DIR=%h/swg-main/swg-ops

@@ -1,6 +1,7 @@
 <?php
 // Linux CLI only. Never accept a path, signal, command line or PID from WordPress.
 if ( PHP_SAPI !== 'cli' ) exit;
+require_once __DIR__.'/pg-health.php';
 
 function ops_atomic( $path, $value ) {
     if ( file_put_contents( $path . '.tmp', $value ) !== strlen( $value ) || ! rename( $path . '.tmp', $path ) ) {
@@ -289,6 +290,7 @@ function ops_heartbeat( $cfg, $nodes, $job, $timeout ) {
     }
     $data = array( 'nodes'=>$nodes, 'status'=>array_intersect_key( $job, array_flip( array( 'id','phase','due' ) ) ) );
     $data['logReport'] = $batch;
+    $data['postgresql'] = ops_pg_health($cfg['root']);
     $data['cfgWrite'] = empty($cfg['monitorOnly']) && is_file(__DIR__.'/cfg-write.php')
         && !is_file($cfg['root'].'/webcfg.properties');
     static $nextConfig = 0;
@@ -398,8 +400,15 @@ function ops_local_command( $cfg, $cmd ) {
     return is_resource( $process ) && proc_close( $process ) === 0;
 }
 
-function ops_advance( &$job, $cfg, $nodes, $now, $native = 'ops_native', $execute = 'ops_execute', $resolve = 'ops_command' ) {
+function ops_advance( &$job, $cfg, $nodes, $now, $native = 'ops_native', $execute = 'ops_execute', $resolve = 'ops_command', $ready = 'ops_pg_ready' ) {
     if ( ! $job ) return;
+    // Check before broadcasting, then again before editing CFG or stopping a live service.
+    if ( ($job['phase']==='warning' || ($job['phase']==='countdown' && $now >= $job['due']))
+        && !$ready($cfg) ) {
+        $job['phase']='database_unavailable';
+        ops_save($job);
+        return;
+    }
     switch ( $job['phase'] ) {
         case 'warning':
             $sent = $native( $job, 'warn' );
@@ -471,7 +480,7 @@ function ops_advance( &$job, $cfg, $nodes, $now, $native = 'ops_native', $execut
 }
 
 function ops_terminal( $job ) {
-    return in_array( $job['phase'] ?? '', array( 'failed','changed','complete','warning_failed','unconfirmed' ), true );
+    return in_array( $job['phase'] ?? '', array( 'failed','changed','complete','warning_failed','unconfirmed','database_unavailable' ), true );
 }
 
 function ops_require_idle( $dir ) {
@@ -488,7 +497,7 @@ function ops_require_idle( $dir ) {
 
 // Called locally by logging-control.sh only. WordPress cannot select these actions.
 function ops_local_galaxy( $action, $path, $dir, $inventory='ops_inventory', $native='ops_native',
-                           $run='ops_local_command', $pause='sleep' ) {
+                           $run='ops_local_command', $pause='sleep', $ready='ops_pg_ready' ) {
     if ( !in_array($action, array('stop','restart'), true) || !chdir($dir) )
         throw new RuntimeException('Check the galaxy action and SWG_OPS_DIR.');
     $lock = fopen('control.lock', 'c');
@@ -524,6 +533,8 @@ function ops_local_galaxy( $action, $path, $dir, $inventory='ops_inventory', $na
             throw new RuntimeException('Check unit ownership and the CentralServer pulse for '.$name.'.');
     }
     $id = $core['CentralServer'];
+    if ($action==='restart' && !$ready($cfg))
+        throw new RuntimeException('PostgreSQL is not ready. The galaxy was left running.');
     $job = array('id'=>bin2hex(random_bytes(16)), 'node'=>$nodes[$id]);
     echo "Requesting graceful CentralServer shutdown now. Waiting for exit.\n";
     if ( !$native($job, 'drain') ) throw new RuntimeException('Shutdown was not acknowledged. Check the game and Ops spool.');

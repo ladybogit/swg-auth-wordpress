@@ -64,3 +64,5 @@ ob_start();
 swg_auth_spaceGcwPrepatoryTime_html([]);
 verify_cfg(strpos(ob_get_clean(),'name="swg-auth-spaceGcwPrepatoryTime"')!==false);
 echo "Live CFG checks passed\n";
+function swg_ops_pg_state($snapshot){return 'ready';}
+function swg_ops_pg_summary($snapshot){return 'PostgreSQL ready';}

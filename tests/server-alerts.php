@@ -86,7 +86,17 @@ try {
     $request->data=['nodes'=>[md5('a')=>['pid'=>23,'name'=>'TaskManager','blocked'=>['missingPulse']],
         md5('b')=>['pid'=>0,'name'=>'LoginServer']],'logReport'=>$report];
     $prefix=swg_ops_prefix('Demo');
+    $request->data['postgresql']=['state'=>'ready','age'=>2,'ms'=>35,'user'=>'privatevalue'];
     swg_ops_heartbeat($request);
+    $snap=get_option($prefix.'snapshot');
+    check_alert(strpos(swg_ops_pg_summary($snap),'35 ms')!==false);
+    check_alert(!isset($snap['postgresql']['user']));
+    $snap['postgresql']['checked']-=60;
+    check_alert(swg_ops_pg_state($snap)==='unknown');
+    $request->data['postgresql']['state']='unavailable';
+    swg_ops_heartbeat($request);
+    check_alert(strpos(render_alerts(),'Connection failed')!==false);
+    $request->data['postgresql']['state']='ready';
     swg_ops_heartbeat($request);
     check_alert(count(get_option($prefix.'alerts'))===3);
     check_alert(get_option($prefix.'snapshot')['logMode']==='lines');

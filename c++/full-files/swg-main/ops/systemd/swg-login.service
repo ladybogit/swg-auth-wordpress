@@ -5,6 +5,7 @@ After=swg-stationchat.service
 
 
 [Service]
+ExecStartPre=/usr/bin/timeout 6 /usr/bin/php %h/swg-main/ops/pg-health.php %h/swg-main
 WorkingDirectory=%h/swg-main/exe/linux
 Environment=SWG_OPS_DIR=%h/.swg-ops
 ExecStart=%h/swg-main/exe/linux/bin/LoginServer -- @servercommon.cfg

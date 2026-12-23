@@ -1,6 +1,6 @@
 === SWG Auth ===
 Contributors: tekaoh
-Tags: admin, integration, star wars galaxies, swg, oracle, oci8
+Tags: admin, integration, star wars galaxies, swg, postgresql, pgsql
 Requires at least: 5.0
 Tested up to: 6.9
 Stable tag: 1.0.0
@@ -11,6 +11,8 @@ License URI: https://unlicense.org
 Star Wars Galaxies Authentication for WordPress with PostgreSQL game database integration
 
 == Description ==
+
+Ops requires PHP CLI pgsql on the game host. Install the complete matching Ops package and run bash ~/swg-main/ops/logging-control.sh database as swg. Restart and Live CFG apply actions require a fresh, ready PostgreSQL check.
 
 PostgreSQL development branch for SWG-Source protocol 272. Requires PHP pdo_pgsql and PostgreSQL 14 or newer for game data. The WordPress database is unchanged. Configure the plugin role in Settings > Database. Configure the game role and its libpq credentials separately. This plugin does not migrate an existing galaxy.
 

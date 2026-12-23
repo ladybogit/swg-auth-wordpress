@@ -24,7 +24,7 @@ $fresh = $online && time() - ($config['time'] ?? 0) <= 75;
 $values = $config['values'] ?? array();
 $map = swg_cfg_map();
 $scheduled = swg_cfg_scheduled_values();
-$proposals = $fresh && !empty($snapshot['cfgWrite']) ? swg_cfg_proposals($values,$scheduled) : array();
+$proposals = $fresh && swg_ops_pg_state($snapshot)==='ready' && !empty($snapshot['cfgWrite']) ? swg_cfg_proposals($values,$scheduled) : array();
 $pending = $galaxy !== '' ? get_option($prefix.'job') : false;
 $monitorUrl = admin_url('admin.php?page=swg-ops');
 $liveUrl = add_query_arg(array('page'=>'swg-auth-server-settings','tab'=>'live','galaxy'=>$galaxy),admin_url('admin.php'));
@@ -55,6 +55,7 @@ settings_errors();
 ?>
 <div class="wrap" id="swg-cfg">
 <h1>SWG Server Settings</h1>
+<?php echo swg_ops_pg_summary($snapshot); ?>
 <div class="cfg-head">
  <div><span class="cfg-status <?php echo $fresh ? 'current' : ''; ?>"><?php echo esc_html(!$galaxies ? 'Setup required' : (!$online ? 'Monitor offline' : ($fresh ? 'Monitor online' : 'Waiting for CFG'))); ?></span>
  <h2><?php echo esc_html($galaxy ?: 'No galaxy configured'); ?></h2>

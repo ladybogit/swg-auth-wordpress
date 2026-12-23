@@ -18,3 +18,10 @@ The plugin role needs database connection and public schema usage. Grant SELECT 
 ## Local checks
 
 Run `php tests/login-performance.php` for the transaction fixture. To exercise real SQL, use a fresh disposable loopback database named `swg_auth_test` and load the pinned upstream `schema.sql` with psql. Set `SWG_PG_TEST_PORT`, `PGUSER` and a test password via libpq or `PGPASSWORD`. Run `php -d extension=pdo_pgsql tests/postgresql.php`. It writes fixture rows and deliberately triggers SQLSTATE 22001 to verify rollback. Recreate the disposable database for a clean repeat. These tests do not start the game server.
+## PostgreSQL checks for Ops
+
+Install the native PHP CLI `pgsql` extension on the game host. WordPress uses `pdo_pgsql` separately. Set `databaseProtocol=POSTGRESQL` in [dbProcess]. Use matching DSN and databaseUID values with `databasePWD=@libpq` in [dbProcess] and [LoginServer]. LoginServer may inherit the default protocol. Use a database name, a credential-free URI such as `postgresql://localhost:5432/swg`, or simple libpq parameters such as `host=localhost port=5432 dbname=swg`. Keep credentials in the swg user's `~/.pgpass` with mode 600. If using PGPASSFILE, set it for both the shell and services in their environments, including `~/.config/swg-logging.env`.
+
+Update WordPress and the complete Ops package together. As swg, run `bash install.sh` from the extracted Ops directory when no restart is pending. Run `bash ~/swg-main/ops/logging-control.sh database` to test the active CFG. At the next planned full stop use `bash ~/swg-main/ops/logging-control.sh start` to refresh managed units and check the generated CFG before launch.
+
+The monitor checks PostgreSQL 14+, writable status, protocol 272 and required game tables. The heartbeat reports state, elapsed milliseconds and sample age. Normal checks are cached for 30 seconds. Missing, stale or failed checks block WordPress restart and CFG apply actions. Ops checks again before warning players and before applying changes or draining services. Intentional stops and monitor recovery remain available. Ops never starts or migrates PostgreSQL.

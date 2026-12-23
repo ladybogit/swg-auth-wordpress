@@ -32,6 +32,33 @@ function swg_ops_finish( $prefix, $job, $result ) {
     delete_option( $prefix . 'job' );
 }
 
+function swg_ops_pg_labels() {
+    return [
+        'ready'=>'Ready', 'unavailable'=>'Connection failed. Check the database service and libpq credentials.',
+        'driver'=>'Enable the pgsql extension in game host PHP CLI.',
+        'config'=>'Check the CFG includes, matching game DSNs, roles, @libpq and POSTGRESQL protocol.',
+        'schema'=>'Check PostgreSQL 14+, SWG schema 272 and game role access.',
+        'readonly'=>'Read-only database. Check the configured primary.',
+        'unknown'=>'No recent database check. Check the Ops monitor version and heartbeat.',
+    ];
+}
+
+function swg_ops_pg_state($snapshot) {
+    $pg = $snapshot['postgresql'] ?? [];
+    if (time()-($snapshot['time'] ?? 0)>20 || time()-($pg['checked'] ?? 0)>50) return 'unknown';
+    return isset(swg_ops_pg_labels()[$pg['state'] ?? '']) ? $pg['state'] : 'unknown';
+}
+
+function swg_ops_pg_summary($snapshot) {
+    $state = swg_ops_pg_state($snapshot);
+    $text = swg_ops_pg_labels()[$state];
+    if ($state !== 'unknown') {
+        $pg = $snapshot['postgresql'];
+        $text .= ' · ' . (int)$pg['ms'] . ' ms · checked ' . gmdate('H:i:s',$pg['checked']) . ' UTC';
+    }
+    return '<p><strong>PostgreSQL</strong> ' . esc_html($text) . '</p>';
+}
+
 function swg_ops_heartbeat( $request ) {
     $prefix = swg_ops_prefix( $request->get_header( 'X-SWG-Galaxy' ) );
     $data = $request->get_json_params();
@@ -58,6 +85,12 @@ function swg_ops_heartbeat( $request ) {
         );
     }
     $snapshot = array( 'time' => time(), 'nodes' => $nodes, 'cfgWrite'=>($data['cfgWrite']??false)===true );
+    $pg = $data['postgresql'] ?? null;
+    if (is_array($pg) && is_string($pg['state'] ?? null) && isset(swg_ops_pg_labels()[$pg['state']])
+        && is_int($pg['age'] ?? null) && $pg['age']>=0 && $pg['age']<=30
+        && is_int($pg['ms'] ?? null) && $pg['ms']>=0 && $pg['ms']<=60000) {
+        $snapshot['postgresql'] = ['state'=>$pg['state'],'ms'=>$pg['ms'],'checked'=>$snapshot['time']-$pg['age']];
+    }
     $previous = get_option( $prefix . 'snapshot', array() );
     $snapshot['cfgTime'] = $previous['cfgTime'] ?? 0;
     if ( isset( $data['config'] ) ) {
@@ -79,7 +112,7 @@ function swg_ops_heartbeat( $request ) {
     $status = $data['status'] ?? array();
     if ( $job['id'] === ( $status['id'] ?? '' ) ) {
         $phase = $status['phase'] ?? '';
-        if ( in_array( $phase, array( 'complete', 'failed', 'changed', 'unconfirmed', 'warning_failed' ), true ) ) {
+        if ( in_array( $phase, array( 'complete', 'failed', 'changed', 'unconfirmed', 'warning_failed', 'database_unavailable' ), true ) ) {
             swg_ops_finish( $prefix, $job, $phase );
             return array( 'job' => null );
         }
@@ -93,6 +126,10 @@ function swg_ops_heartbeat( $request ) {
         return array( 'job' => null );
     }
     // Never reissue a previously acknowledged action to a new agent instance.
+    if ($job['phase']==='queued' && swg_ops_pg_state($snapshot)!=='ready') {
+        swg_ops_finish($prefix,$job,'database_unavailable');
+        return ['job'=>null];
+    }
     if (isset($job['edits']) && !$snapshot['cfgWrite'] && $job['phase']==='queued') {
         swg_ops_finish($prefix,$job,'failed');
         return ['job'=>null];
@@ -132,7 +169,7 @@ function swg_cfg_queue($galaxy,$selected,$by) {
     $prefix=swg_ops_prefix($galaxy);
     $snap=get_option($prefix.'snapshot');
     $cfg=get_option($prefix.'live_cfg');
-    if (!isset(swg_ops_galaxies()[$galaxy]) || empty($snap['cfgWrite']) ||
+    if (!isset(swg_ops_galaxies()[$galaxy]) || empty($snap['cfgWrite']) || swg_ops_pg_state($snap)!=='ready' ||
         time()-$snap['time']>20 || !isset($cfg['values']) || time()-($snap['cfgTime']??$cfg['time']??0)>75 || !$selected || !is_array($selected)) return false;
     $proposals=swg_cfg_proposals($cfg['values']);
     $edits=[];
@@ -188,6 +225,7 @@ add_action( 'admin_post_swg_ops_restart', function () {
     $prefix = swg_ops_prefix( $galaxy );
     $snap = get_option( $prefix . 'snapshot' );
     $node = $snap['nodes'][ $id ] ?? null;
+    if (swg_ops_pg_state($snap)!=='ready') wp_die('PostgreSQL readiness must be confirmed before restarting.');
     if ( ! isset( swg_ops_galaxies()[ $galaxy ] ) || empty( $node['restart'] ) || ! $node['pid'] || time() - $snap['time'] > 20 ) {
         wp_die( 'The target is unavailable or the monitor is stale. Refresh the monitor.' );
     }
@@ -277,6 +315,8 @@ function swg_ops_page() {
         ksort( $groups, SORT_NATURAL );
         echo '<h2>' . esc_html( $galaxy ) . ' · ' . ( $fresh ? $running . ' processes running' : 'Monitor offline · last known inventory' ) . '</h2>';
         swg_ops_recovery_form( $galaxy, $prefix, $job );
+        echo swg_ops_pg_summary($snap);
+        $pg_ready = swg_ops_pg_state($snap)==='ready';
         if ( $snap ) {
             echo '<p>Last update ' . esc_html( gmdate( 'Y-m-d H:i:s', $snap['time'] ) ) . ' UTC</p>';
         }
@@ -316,7 +356,7 @@ function swg_ops_page() {
                 $colors = array( 'Heartbeat' => '#006b32', 'Connected' => '#006b32', 'Unverified' => '#895000', 'Offline' => '#b32d2e', 'Not' => '#b32d2e' );
                 $color = $colors[explode( ' ', $state )[0]] ?? '#50575e';
                 echo '<tr><td>' . esc_html( $node['name'] ) . '</td><td>' . esc_html( $status ) . '</td><td><strong style="color:' . $color . '">' . esc_html( $state ) . '</strong></td><td>' . ( $node['pid'] ?: '—' ) . '</td><td>';
-                if ( $fresh && $node['pid'] && $node['restart'] && ! $job ) {
+                if ( $fresh && $pg_ready && $node['pid'] && $node['restart'] && ! $job ) {
                     $scope = $all ? 'ALL servers in ' . $galaxy : $node['name'] . ' ' . $node['scene'] . ' PID ' . $node['pid'];
                     if ( 'TaskManager' === $node['name'] ) $scope .= ' and its game services (players may disconnect)';
                     echo '<form id="' . esc_attr( $prefix . $id ) . '" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" method="post" data-confirm="' . esc_attr( "Restart $scope in five minutes? Broadcast: " . swg_ops_warning( $node ) ) . '">';
@@ -340,6 +380,8 @@ function swg_ops_page() {
                         echo 'Restart pending';
                     } elseif ( ! $fresh || ! $node['pid'] ) {
                         echo $fresh ? 'Process offline' : 'Monitor offline';
+                    } elseif ( ! $pg_ready ) {
+                        echo 'Waiting for PostgreSQL';
                     } elseif ( $reasons ) {
                         echo esc_html( implode( ' · ', $reasons ) );
                     } elseif ( isset( $units[$node['name']] ) ) {

@@ -15,10 +15,11 @@ chmod 600 "$key"
 mkdir -p "$ops" "$spool" "$units"
 chmod 700 "$spool"
 [[ ! -L "$units/$unit" ]] || fail "Review linked monitor unit before installing."
-if [[ -e "$units/$unit" ]] && ! cmp -s "$units/$unit" "logging-units/$unit" && ! cmp -s "$units/$unit" "systemd/$unit"; then
+if [[ -e "$units/$unit" ]] && ! cmp -s "$units/$unit" "logging-units/$unit" && ! cmp -s "$units/$unit" "systemd/$unit" &&
+    ! cmp -s "$units/$unit" <(sed '/^EnvironmentFile=-.*swg-logging.env$/d' "logging-units/$unit"); then
     fail "Review the custom monitor unit before migration. Compare it to logging-units/$unit."
 fi
-for f in monitor.php check.php logging-profile.php swg-live-cfg.php cfg-write.php; do /usr/bin/php -l "$f"; done
+for f in monitor.php pg-health.php check.php logging-profile.php swg-live-cfg.php cfg-write.php; do /usr/bin/php -l "$f"; done
 stage=$(mktemp -d "$HOME/swg-install.XXXXXX")
 trap 'rm -f "$stage/monitor.json"; rmdir "$stage"' EXIT
 config=monitor.shadhowfire.json
@@ -33,7 +34,7 @@ check_idle() {
 check_idle
 backup=$(mktemp -d "$HOME/swg-ops-backup.XXXXXX")
 echo "Backup: $backup"
-files=(monitor.php swg-live-cfg.php cfg-write.php monitor.json logging-control.sh logging-profile.php check.php install.sh
+files=(monitor.php pg-health.php swg-live-cfg.php cfg-write.php monitor.json logging-control.sh logging-profile.php check.php install.sh
        monitor.shadhowfire.json monitor.example.json swg-monitor.env.example
        README.md LOGGING-SETUP.md SETUP.md test-control.php logging-units/swg-stationchat.service systemd/swg-stationchat.service)
 if [[ ! -e "$ops/xampp-public.crt" ]]; then files+=(xampp-public.crt); fi

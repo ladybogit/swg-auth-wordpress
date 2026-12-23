@@ -34,7 +34,7 @@ $file='exe/linux/localOptions.cfg';
 $opts=[
     'swg_event_calendar'=>['life'=>['auto'=>true]],
     'swg-auth-validateStationKey'=>'on',
-    $prefix.'snapshot'=>['time'=>time(),'cfgWrite'=>true,'nodes'=>[
+    $prefix.'snapshot'=>['time'=>time(),'postgresql'=>['state'=>'ready','checked'=>time(),'ms'=>5],'cfgWrite'=>true,'nodes'=>[
         str_repeat('b',32)=>['name'=>'CentralServer','pid'=>90,'restart'=>true]
     ]],
     $prefix.'live_cfg'=>['time'=>time(),'files'=>[$file],'values'=>[
@@ -51,6 +51,10 @@ $selected=[json_encode(['GameServer.lifeday',['off','on']]),json_encode(['GameSe
 $opts[$prefix.'snapshot']['time']-=40;
 verify_apply(!swg_cfg_queue('Test',$selected,'tester'));
 $opts[$prefix.'snapshot']['time']=time();
+$opts[$prefix.'snapshot']['postgresql']['state']='readonly';
+verify_apply(!swg_cfg_queue('Test',$selected,'tester'));
+verify_apply(strpos(preview_apply(),'name="changes[]"')===false);
+$opts[$prefix.'snapshot']['postgresql']['state']='ready';
 verify_apply(swg_cfg_queue('Test',$selected,'tester'));
 verify_apply(!swg_cfg_queue('Test',$selected,'tester'));
 verify_apply(array_keys(get_option($prefix.'job')['edits'])===['GameServer.lifeday','GameServer.grantGift']);

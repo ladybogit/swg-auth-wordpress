@@ -3,6 +3,7 @@ Description=SWG WordPress server monitor
 
 [Service]
 WorkingDirectory=%h/swg-main/ops
+EnvironmentFile=-%h/.config/swg-logging.env
 EnvironmentFile=%h/.config/swg-monitor.env
 Environment=SWG_OPS_DIR=%h/swg-main/swg-ops
 ExecStart=/usr/bin/php %h/swg-main/ops/monitor.php %h/swg-main/ops/monitor.json
