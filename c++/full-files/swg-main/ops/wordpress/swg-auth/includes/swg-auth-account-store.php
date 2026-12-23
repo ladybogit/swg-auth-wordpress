@@ -392,6 +392,7 @@ function swg_auth_get_native_account_data( $station_id ) {
 		'reward_events' => array(),
 		'reward_items' => array(),
 		'characters' => array(),
+		'characters_loaded' => false,
 		'extra_slots' => array(),
 		'account_map' => array(),
 		'feature_transactions' => array(),
@@ -407,6 +408,9 @@ function swg_auth_get_native_account_data( $station_id ) {
 		return $data;
 	}
 
+	// LoginServer can store the same uint32 Station ID as a signed int32 in SWG_CHARACTERS.
+	$character_station = $station_id >= 2147483648 && $station_id <= 4294967295
+		? $station_id - 4294967296 : $station_id;
 	$query_specs = array(
 		'account_extract' => array(
 			'SELECT * FROM ACCOUNT_EXTRACT WHERE USER_ID = :station_id',
@@ -425,7 +429,7 @@ function swg_auth_get_native_account_data( $station_id ) {
 			'fetch_all' => true,
 		),
 		'characters' => array(
-			'SELECT CHARACTER_NAME, CLUSTER_ID, OBJECT_ID, CHARACTER_TYPE, TEMPLATE_ID, ENABLED FROM SWG_CHARACTERS WHERE STATION_ID = :station_id ORDER BY CHARACTER_NAME',
+			'SELECT CHARACTER_NAME, CLUSTER_ID, OBJECT_ID, CHARACTER_TYPE, TEMPLATE_ID, ENABLED FROM SWG_CHARACTERS WHERE STATION_ID IN (:station_id, :character_station) ORDER BY CHARACTER_NAME',
 			'fetch_all' => true,
 		),
 		'extra_slots' => array(
@@ -448,6 +452,9 @@ function swg_auth_get_native_account_data( $station_id ) {
 			continue;
 		}
 		oci_bind_by_name( $statement, ':station_id', $station_id );
+		if ( 'characters' === $key ) {
+			oci_bind_by_name( $statement, ':character_station', $character_station );
+		}
 		if ( ! oci_execute( $statement ) ) {
 			oci_free_statement( $statement );
 			continue;
@@ -457,6 +464,13 @@ function swg_auth_get_native_account_data( $station_id ) {
 			$rows = array();
 			while ( $row = oci_fetch_array( $statement, OCI_ASSOC + OCI_RETURN_NULLS ) ) {
 				$rows[] = $row;
+			}
+			if ( 'characters' === $key ) {
+				if ( oci_error( $statement ) ) {
+					oci_free_statement( $statement );
+					continue;
+				}
+				$data['characters_loaded'] = true;
 			}
 			$data[ $key ] = $rows;
 		} else {

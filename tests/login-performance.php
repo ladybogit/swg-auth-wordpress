@@ -21,6 +21,15 @@ function oci_parse($c,$sql){return (object)['sql'=>trim($sql),'params'=>[],'rows
 function oci_bind_by_name($stmt,$key,&$value,...$args){$stmt->params[$key]=&$value;return true;}
 function oci_execute($stmt,$mode=null){
     global $calls,$existing,$fail;
+    if (isset($GLOBALS['character_lookup'])) {
+        if (strpos($stmt->sql,'FROM SWG_CHARACTERS ')!==false) {
+            verify_perf(strpos($stmt->sql,'IN (:station_id, :character_station)')!==false);
+            verify_perf($stmt->params[':station_id']===$GLOBALS['character_lookup']);
+            verify_perf($stmt->params[':character_station']===$GLOBALS['signed_station']);
+            $stmt->rows[]=['OBJECT_ID'=>5];
+        }
+        return true;
+    }
     $op=explode(' ',$stmt->sql)[0];
     $calls[]=$op;
     verify_perf($mode===OCI_DEFAULT);
@@ -61,3 +70,8 @@ verify_perf($edits===[['DELETE',3,null],['UPDATE',2,8],['INSERT',4,10],['INSERT'
 sync_fixture('INSERT');
 verify_perf(end($calls)==='INSERT');
 echo "Oracle fixture passed: 1 connection, 4 statements, 1 commit for unchanged features. Delta writes and rollback passed.\n";
+foreach ([1=>1,2147483647=>2147483647,2147483648=>-2147483648,4294967295=>-1] as $character_lookup=>$signed_station) {
+    $account=swg_auth_get_native_account_data($character_lookup);
+    verify_perf($account['characters_loaded'] && $account['characters']===[['OBJECT_ID'=>5]]);
+}
+echo "Signed Station ID character lookups passed.\n";

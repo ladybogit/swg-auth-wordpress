@@ -4,7 +4,7 @@
 
 Install the updated swg-auth plugin. The first WordPress request creates a private database table with the site prefix and the suffix swg_crs. Existing SWG Auth Oracle settings and linked Station IDs are required. Players use /swg-support/ or the [swg_support] shortcode. If you already have a page with that slug, add the shortcode there. Exclude ticket pages from shared page caches.
 
-Administrators use SWG Auth → Support tickets. Staff with the swg_support_agent capability can use Dashboard → Support tickets. Grant this capability only to support staff. A player chooses one enabled character. Offline means that specific character is offline, including when a different character on the same account is playing.
+Administrators use SWG Auth → Support tickets. Staff with the swg_support_agent capability can use Dashboard → Support tickets. Grant this capability only to support staff. A player chooses one enabled character. Online characters in the ticket galaxy with the same Station ID receive the message. Any enabled character on that account in the same galaxy can reply with `/tell CRS_C3P0 your message`. This selects the open ticket with the latest staff delivery for the account and galaxy. Use `/tell CRS_C3P0 #42 your message` for a specific ticket. Reserve CRS_C3P0 and the legacy alias CRS for support.
 
 Generate a private key with openssl rand -hex 32. In wp-config.php before WordPress loads, set the following with that value.
 
@@ -14,7 +14,17 @@ define( 'SWG_CRS_KEY', 'replace-with-your-generated-64-hex-character-key' );
 
 ## StationChat host
 
-Use a staging galaxy first. Back up existing source, StationChat configuration and database. Merge the stationapi directory into swg-main/stationapi. The changed C++ files are src/stationapi/Node.hpp, src/stationchat/GatewayNode.cpp and src/stationchat/SupportQueue.hpp. From swg-main use the existing build environment and these commands to build the executable without copying sample databases or configuration.
+Use a staging galaxy first. Back up existing source, StationChat configuration and database. Merge the stationapi directory into swg-main/stationapi. The changed C++ files are src/stationapi/Node.hpp, src/stationchat/GatewayNode.cpp and src/stationchat/SupportQueue.hpp. In the VM's existing `src/stationchat/protocol/Protocol.cpp`, include `"SupportQueue.hpp"` and insert this block inside `SendInstantMessage::SendInstantMessage` after the source avatar check and before looking up the destination avatar.
+
+```cpp
+    if (support::isSupportName(request.destName)) {
+        if (!support::reply(srcAvatar, request.destAddress, request.message))
+            throw ChatResultException(ChatResultCode::DESTAVATARDOESNTEXIST);
+        return;
+    }
+```
+
+From swg-main use the existing build environment and these commands to build the executable without copying sample databases or configuration.
 
 ```sh
 ant prepare_chat
@@ -43,9 +53,10 @@ Keep the relay running under a service manager. It makes outbound HTTPS requests
 
 ## Check delivery
 
-1. Log the chosen character in at least once so StationChat has its avatar. Open a ticket on the website. Reply from the agent screen. Refresh to check for chat_sent and look for a personal SYSTEM message starting with [CRS #ticket-number]. This status records submission to StationChat, not a read receipt.
-2. Log out the character, wait for StationChat to process logout, and reply again. Check for offline_mail and confirm the character receives one mail on login from CRS with subject "CRS tick upadate" and body "CRS have tryed contacting you but you were off line please update your ticket when your read". The full agent reply remains visible on the ticket.
-3. A player can update the ticket when ready. Agents can close and reopen tickets. Closing does not cancel an already queued reply.
+1. Open a ticket as one character and sign in as another on the same account. Post a staff reply. Check for `chat_sent` and a CRS_C3P0 tell prefixed with `[CRS_C3P0]`. This records submission to chat, not a read receipt.
+2. Reply with `/tell CRS_C3P0 your message`. Check the thread for the responding character. A reply in game or on the website cancels the reminder. Closed tickets cannot accept replies or dispatch reminders.
+3. Leave another reply unanswered. After ten minutes from chat delivery or the offline check (`waiting`), one generic mail goes to the ticket character. If that character is no longer enabled, the first enabled character in the same galaxy is used. Only the most recent unanswered staff reply schedules a reminder. The full reply remains on the website.
+4. Check the private spool for rejected inbound messages (`*.reply.rejected`). These are retained for staff review. Remove them after review.
 
 ## Troubleshooting
 
@@ -55,3 +66,119 @@ Keep the relay running under a service manager. It makes outbound HTTPS requests
 - unavailable means missing cluster mapping, disconnected gateway or absent SYSTEM avatar. no_avatar indicates an unknown character or Station ID mismatch. ignored means StationChat blocked the sender. failed indicates processing or storage failure. These states do not send fallback mail. Resolve the issue before posting another reply.
 
 Ticket text is retained in WordPress. The relay temporarily stores the pending message locally. For rollback stop the relay, restore the prior gateway and plugin, and preserve the ticket table for review.
+
+## Direct game chat
+
+On Shadhowfire the relay uses SWG_CRS_DIRECT=1. The game ChatServer handles support tells during login and normal play. StationChat still handles mail. Both services run as the same user and share the private ~/.swg-crs directory. Set this flag only after installing the ChatServer changes below and restarting ChatServer. Keep the relay stopped during the switch. A chat-ready file belongs to ChatServer and a ready file belongs to StationChat.
+
+For src revision f4823da4 use `git apply --unidiff-zero` from swg-main/src if the changes are absent. Build ChatServer with the configured Oracle environment and allow CentralServer to replace it. A chat_sent receipt records submission to a connected session. Verify delivery from the game client.
+
+```diff
+diff --git a/engine/server/application/ChatServer/src/shared/ChatServer.cpp b/engine/server/application/ChatServer/src/shared/ChatServer.cpp
+index 578206de..a41bfe99 100755
+--- a/engine/server/application/ChatServer/src/shared/ChatServer.cpp
++++ b/engine/server/application/ChatServer/src/shared/ChatServer.cpp
+@@ -201,0 +202,83 @@ std::string toUpper(const std::string & source)
++#include <fstream>
++#include <codecvt>
++#include <locale>
++#include <unistd.h>
++#include <chrono>
++
++namespace {
++struct CrsSession { unsigned station; std::string name; };
++std::unordered_map<NetworkId, CrsSession, NetworkId::Hash> crsUsers;
++std::string crsDir() {
++    const char *home = std::getenv("HOME");
++    return home ? std::string(home)+"/.swg-crs/" : std::string();
++}
++void crsPoll() {
++    using Clock = std::chrono::steady_clock;
++    static auto next = Clock::now();
++    if (Clock::now()<next) return;
++    next = Clock::now()+std::chrono::milliseconds(250);
++    const auto dir=crsDir();
++    if (dir.empty() || access((dir+"chat-ready").c_str(),F_OK)!=0 ||
++        access((dir+"active").c_str(),F_OK)==0 || access((dir+"result").c_str(),F_OK)==0 ||
++        std::rename((dir+"chat-ready").c_str(),(dir+"active").c_str())!=0) return;
++    std::ifstream f(dir+"active");
++    std::string id,station,address,name,body,mode;
++    std::getline(f,id);
++    const char *status="failed";
++    try {
++        if (std::getline(f,station) && std::getline(f,address) && std::getline(f,name) &&
++            std::getline(f,body) && std::getline(f,mode) && mode=="chat" &&
++            address==std::string("SOE+SWG+")+ConfigChatServer::getClusterName() && !body.empty()) {
++            std::wstring_convert<std::codecvt_utf8_utf16<char16_t>,char16_t> utf;
++            auto wide=utf.from_bytes(body);
++            Unicode::String text(wide.begin(),wide.end());
++            ChatAvatarId sender("SWG",ConfigChatServer::getClusterName(),"CRS_C3P0");
++            ChatInstantMessageToClient message(sender,text,Unicode::String());
++            status="waiting";
++            for (auto const &entry:crsUsers) {
++                if (!entry.second.station || std::to_string(entry.second.station)!=station ||
++                    !ChatServer::getConnectionForCharacter(entry.first)) continue;
++                ChatServer::sendToClient(entry.first,message);
++                status="chat_sent";
++            }
++        }
++    } catch (...) { status="failed"; }
++    std::ofstream receipt(dir+"result.tmp");
++    receipt<<id<<'\n'<<status<<'\n';
++    receipt.close();
++    if(receipt) std::rename((dir+"result.tmp").c_str(),(dir+"result").c_str());
++}
++bool crsQueue(NetworkId const &id, Unicode::String const &msg) {
++    auto user=crsUsers.find(id);
++    const auto dir=crsDir();
++    if(dir.empty() || user==crsUsers.end() || !user->second.station || msg.empty() || msg.size()>=512) return false;
++    try {
++        std::wstring_convert<std::codecvt_utf8_utf16<char16_t>,char16_t> utf;
++        auto text=utf.to_bytes(std::u16string(msg.begin(),msg.end()));
++        if(text.find_first_not_of(" \t\r\n")==std::string::npos || text.find('\0')!=std::string::npos) return false;
++        for(char &c:text) if(c=='\r'||c=='\n') c=' ';
++        auto path=dir+"incoming-XXXXXX";
++        int fd=mkstemp(&path[0]);
++        if(fd<0) return false;
++        close(fd);
++        std::ofstream out(path);
++        out<<user->second.station<<"\nSOE+SWG+"<<ConfigChatServer::getClusterName()<<'\n'<<user->second.name<<'\n'<<text<<'\n';
++        out.close();
++        if(out && std::rename(path.c_str(),(path+".reply").c_str())==0) return true;
++        std::remove(path.c_str());
++    } catch (...) {}
++    return false;
++}
++}
++
++bool queueSupportTell(NetworkId const &id, unsigned sequence, ChatAvatarId const &target, Unicode::String const &message)
++{
++    const auto name=toLower(target.name);
++    if ((name!="crs_c3p0" && name!="crs") || toLower(target.cluster)!=toLower(ConfigChatServer::getClusterName()) ||
++        toLower(target.gameCode)!="swg") return false;
++    bool queued=crsQueue(id,message);
++    ChatOnSendInstantMessage ack(sequence,queued ? 0 : 1);
++    ChatServer::sendToClient(id,ack);
++    return true;
++}
++
+@@ -210,0 +294 @@ uint64_t t2 = Clock::timeMs();
++	crsPoll();
+@@ -1036,0 +1121 @@ void ChatServer::connectPlayer(ConnectionServerConnection * connection, const un
++	crsUsers[networkId] = {suid,toLower(characterName)};
+@@ -1370,0 +1456 @@ void ChatServer::disconnectPlayer(const NetworkId & id)
++		crsUsers.erase(id);
+@@ -2074 +2160,2 @@ void ChatServer::sendInstantMessage(const NetworkId & fromId, const unsigned int
+-			const ChatAvatar * from = &(aed->chatAvatar);
++			if (queueSupportTell(fromId,sequence,n,message)) return;
++            const ChatAvatar * from = &(aed->chatAvatar);
+diff --git a/engine/server/application/ChatServer/src/shared/ConnectionServerConnection.cpp b/engine/server/application/ChatServer/src/shared/ConnectionServerConnection.cpp
+index 4eb676ec..df1a1fb1 100755
+--- a/engine/server/application/ChatServer/src/shared/ConnectionServerConnection.cpp
++++ b/engine/server/application/ChatServer/src/shared/ConnectionServerConnection.cpp
+@@ -160 +160,3 @@ void ConnectionServerConnection::onReceive(const Archive::ByteStream & message)
+-					ChatAvatarId fromName;
++					extern bool queueSupportTell(NetworkId const &, unsigned, ChatAvatarId const &, Unicode::String const &);
++                    if (queueSupportTell(*i,chat.getSequence(),characterName,chat.getMessage())) return;
++                    ChatAvatarId fromName;
+```
