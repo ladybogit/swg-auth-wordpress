@@ -2,7 +2,7 @@
 /**
  * SWG Auth Resources Page Functions
  *
- * Handles resources data retrieval from Oracle database and page generation.
+ * Handles resources data retrieval from PostgreSQL database and page generation.
  *
  * @package SWG_Auth
  * @since 1.0.0
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Get list of planets from Oracle database
+ * Get list of planets from PostgreSQL database
  *
  * Retrieves planet objects from the database and returns them as an array
  * keyed by planet object ID with human-friendly names as values.
@@ -45,44 +45,25 @@ function swg_auth_get_planets_list() {
 		'mustafar'                  => 'Mustafar',
 	);
 
-	// Connect to Oracle database.
-	$connection = swg_auth_oci_connect();
+	// Connect to PostgreSQL database.
+	$connection = swg_auth_pg_connect();
 	if ( ! $connection ) {
-		error_log( 'SWG Auth: Failed to connect to Oracle database in swg_auth_get_planets_list()' );
+		error_log( 'SWG Auth: Failed to connect to PostgreSQL database in swg_auth_get_planets_list()' );
 		return array();
 	}
 
 	// Query for planet objects (excluding special zones).
 	$query     = "SELECT * FROM PLANET_OBJECTS WHERE PLANET_NAME NOT LIKE 'space%' AND PLANET_NAME NOT LIKE 'adventure%' AND PLANET_NAME NOT LIKE 'dungeon%' AND PLANET_NAME NOT LIKE 'tutorial%'";
-	$statement = oci_parse( $connection, $query );
-
-	if ( ! $statement ) {
-		$error = oci_error( $connection );
-		error_log( 'SWG Auth: OCI parse error in swg_auth_get_planets_list(): ' . $error['message'] );
-		oci_close( $connection );
-		return array();
-	}
-
-	$result = oci_execute( $statement );
-	if ( ! $result ) {
-		$error = oci_error( $statement );
-		error_log( 'SWG Auth: OCI execute error in swg_auth_get_planets_list(): ' . $error['message'] );
-		oci_free_statement( $statement );
-		oci_close( $connection );
-		return array();
-	}
-
-	// Build planet array keyed by OID.
 	$planets = array();
-	while ( $row = oci_fetch_array( $statement, OCI_ASSOC ) ) {
-		if ( isset( $row['OBJECT_ID'], $row['PLANET_NAME'] ) && isset( $strings[ $row['PLANET_NAME'] ] ) ) {
-			$planets[ $row['OBJECT_ID'] ] = $strings[ $row['PLANET_NAME'] ];
+	try {
+		foreach ( $connection->query( $query ) as $row ) {
+			if ( isset( $row['OBJECT_ID'], $strings[ $row['PLANET_NAME'] ] ) ) {
+				$planets[ $row['OBJECT_ID'] ] = $strings[ $row['PLANET_NAME'] ];
+			}
 		}
+	} catch ( PDOException $e ) {
+		error_log( 'SWG Auth: Unable to read PostgreSQL planet names.' );
 	}
-
-	// Clean up Oracle resources.
-	oci_free_statement( $statement );
-	oci_close( $connection );
 
 	return $planets;
 }
@@ -100,8 +81,8 @@ function swg_auth_get_resource_planets( $fractal_seeds ) {
 	// Get planet names array keyed by OID.
 	$planets_list = swg_auth_get_planets_list();
 
-	// Separate the fractal seeds string from Oracle into planet/fractal pairs.
-	$fractal_pairs = explode( ':', $fractal_seeds, -1 );
+	// Separate the fractal seeds string from PostgreSQL into planet/fractal pairs.
+	$fractal_pairs = explode( ':', (string) $fractal_seeds, -1 );
 	$response      = array();
 
 	foreach ( $fractal_pairs as $pair ) {
@@ -130,7 +111,7 @@ function swg_auth_get_resource_planets( $fractal_seeds ) {
 /**
  * Parse resource attributes string and return as array
  *
- * Converts Oracle attributes string to associative array with
+ * Converts PostgreSQL attributes string to associative array with
  * human-readable attribute names.
  *
  * @since 1.0.0
@@ -140,7 +121,7 @@ function swg_auth_get_resource_planets( $fractal_seeds ) {
  */
 function swg_auth_parse_resource_attributes( $attributes, $shorthand = false ) {
 	// Separate the attributes string into attribute/value pairs.
-	$attributes = explode( ':', $attributes, -1 );
+	$attributes = explode( ':', (string) $attributes, -1 );
 
 	// Define human-readable attribute names.
 	if ( true === $shorthand ) {
@@ -222,9 +203,9 @@ function swg_auth_load_crate_style() {
  * @return string HTML content for resources page.
  */
 function swg_auth_resources_html() {
-	// Check if OCI8 extension is available.
-	if ( ! extension_loaded( 'oci8' ) ) {
-		return '<div class="swg-auth-error"><p>The OCI8 PHP extension is not loaded.</p><p>The Resources feature requires the OCI8 extension to connect to the Oracle database. Please enable it in your PHP configuration or contact your server administrator.</p></div>';
+	// Check if pdo_pgsql extension is available.
+	if ( ! swg_auth_has_pgsql() ) {
+		return '<div class="swg-auth-error"><p>The pdo_pgsql PHP extension is not loaded.</p><p>The Resources feature requires the pdo_pgsql extension to connect to the PostgreSQL database. Please enable it in your PHP configuration or contact your server administrator.</p></div>';
 	}
 	swg_auth_load_crate_style();
 	wp_enqueue_script( 'swg-auth-resource-filters', plugin_dir_url( __FILE__ ) . 'js/resource-filters.js', array(), '2.0.0', true );
@@ -258,8 +239,8 @@ add_shortcode( 'swg_auth_resources', 'swg_auth_resources_shortcode' );
  * @since 1.0.0
  */
 function swg_auth_init_resources_page() {
-	// Create the virtual resources page (only if OCI8 is available).
-	if ( extension_loaded( 'oci8' ) ) {
+	// Create the virtual resources page (only if pdo_pgsql is available).
+	if ( swg_auth_has_pgsql() ) {
 		new SWG_AUTH_VIRTUAL_PAGE(
 			array(
 				'slug'         => 'resources',

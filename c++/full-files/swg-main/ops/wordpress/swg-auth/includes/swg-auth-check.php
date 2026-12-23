@@ -84,7 +84,7 @@ if ( isset( $_GET['action'] ) && $_GET['action'] === 'swg-auth' ) {
     if ( $station_id > 0 ) {
       update_user_meta( $user->ID, 'swg-auth-station-id', $station_id );
       swg_auth_index_station( $station_id, $user->ID );
-      swg_auth_sync_account_features_to_oci( $user->ID, $station_id, $entitlement_entitled, $access );
+      swg_auth_sync_account_features_to_pgsql( $user->ID, $station_id, $entitlement_entitled, $access );
     }
 
     $jtl_setting = swg_auth_game_setting( $user->ID, 'swg-auth-expansion-jtl', $access );

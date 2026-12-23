@@ -44,63 +44,44 @@ $detail = null;
 $clock = null;
 $rows = array();
 
-// Browsing categories uses local metadata. Only fetch Oracle data for actual resources.
+// Browsing categories uses local metadata. Only query actual resources.
 if ( $listing || $single ) {
-    $connection = swg_auth_oci_connect();
+    $connection = swg_auth_pg_connect();
     if ( ! $connection ) {
         $error = 'Unable to connect to the resource database.';
     } else {
-        $statement = oci_parse( $connection, 'SELECT * FROM CLOCK' );
-        $clock = $statement && oci_execute( $statement ) ? oci_fetch_array( $statement ) : false;
-        if ( $statement ) {
-            oci_free_statement( $statement );
-        }
-        if ( $single ) {
-            $sql = 'SELECT * FROM RESOURCE_TYPES WHERE RESOURCE_NAME = :resource_name';
-        } else {
-            $branch = array( $selected );
-            for ( $i = 0; $i < count( $branch ); ++$i ) {
-                foreach ( $children[ $branch[ $i ] ] ?? array() as $slug => $label ) {
-                    $branch[] = $slug;
+        try {
+            $clock = $connection->query('SELECT last_save_time, last_save_timestamp FROM clock ORDER BY last_save_time DESC LIMIT 1')->fetch();
+            if ( $single ) {
+                $statement = $connection->prepare('SELECT * FROM resource_types WHERE resource_name = ? ORDER BY resource_id LIMIT 1');
+                $statement->execute( array( $name ) );
+                $detail = $statement->fetch();
+                if ( ! $detail || ! isset( $labels[ $detail['RESOURCE_CLASS'] ] ) ) {
+                    $error = 'Resource not found.';
+                    $detail = null;
+                } elseif ( '' === $selected ) {
+                    $selected = $detail['RESOURCE_CLASS'];
                 }
+            } else {
+                $branch = array( $selected );
+                for ( $i = 0; $i < count( $branch ); ++$i ) {
+                    foreach ( $children[ $branch[ $i ] ] ?? array() as $slug => $label ) {
+                        $branch[] = $slug;
+                    }
+                }
+                $placeholders = implode( ',', array_fill( 0, count( $branch ), '?' ) );
+                $statement = $connection->prepare( "SELECT resource_name, resource_class, attributes, depleted_timestamp
+                    FROM resource_types WHERE resource_name NOT LIKE '@%' AND resource_class IN ($placeholders)
+                    ORDER BY resource_name, resource_class, resource_id LIMIT ? OFFSET ?" );
+                $statement->execute( array_merge( $branch, array( $page_size + 1, $offset ) ) );
+                $rows = $statement->fetchAll();
+                $has_next = count( $rows ) > $page_size;
+                if ( $has_next ) array_pop( $rows );
             }
-            // All keys in this list come from the bundled resource metadata.
-            // ROWNUM supports the older Oracle versions used by SWG. Fetch one extra row.
-            $sql = "SELECT * FROM (SELECT r.*, ROWNUM AS row_num FROM (
-                SELECT RESOURCE_NAME, RESOURCE_CLASS, ATTRIBUTES, DEPLETED_TIMESTAMP
-                FROM RESOURCE_TYPES WHERE RESOURCE_NAME NOT LIKE '@%' AND RESOURCE_CLASS IN ('"
-                . implode( "', '", $branch ) . "') ORDER BY RESOURCE_NAME, RESOURCE_CLASS, ROWID
-                ) r WHERE ROWNUM <= :last_row) WHERE row_num > :first_row ORDER BY row_num";
-        }
-        $statement = oci_parse( $connection, $sql );
-        if ( $statement && ! $single ) {
-            $last_row = $offset + $page_size + 1;
-            oci_bind_by_name( $statement, ':first_row', $offset );
-            oci_bind_by_name( $statement, ':last_row', $last_row );
-        }
-        if ( ! $statement || ( $single && ! oci_bind_by_name( $statement, ':resource_name', $name ) ) || ! oci_execute( $statement ) ) {
+        } catch ( PDOException $e ) {
             $error = 'Unable to load resources.';
-        } elseif ( $single ) {
-            $detail = oci_fetch_array( $statement, OCI_ASSOC | OCI_RETURN_NULLS );
-            if ( ! $detail || ! isset( $labels[ $detail['RESOURCE_CLASS'] ] ) ) {
-                $error = 'Resource not found.';
-                $detail = null;
-            } elseif ( '' === $selected ) {
-                $selected = $detail['RESOURCE_CLASS'];
-            }
-        } else {
-            while ( $row = oci_fetch_array( $statement, OCI_ASSOC | OCI_RETURN_NULLS ) ) {
-                if ( count( $rows ) === $page_size ) {
-                    $has_next = true;
-                    break;
-                }
-                $rows[] = $row;
-            }
         }
-        if ( $statement ) {
-            oci_free_statement( $statement );
-        }
-        oci_close( $connection );
+        unset( $statement, $connection );
     }
 }
 $depletion = static function ( $row ) use ( $clock ) {

@@ -77,18 +77,18 @@ function swg_auth_settings() {
 
   // === DATABASE SETTINGS TAB ===
   add_settings_section(
-    'swg-auth-odb-settings',
-    'Oracle Database Connection Settings',
-    'swg_auth_odb_settings_html',
+    'swg-auth-pg-settings',
+    'PostgreSQL Database Connection Settings',
+    'swg_auth_pg_settings_html',
     'swg-auth-settings-database'
   );
 
   register_setting(
     'swg-auth-settings-database',
-    'swg-auth-odb-username',
+    'swg-auth-pg-username',
     array(
       'type'              => 'string',
-      'description'       => 'Oracle Database Username',
+      'description'       => 'PostgreSQL Database Username',
       'sanitize_callback' => 'swg_auth_sanitize_db_username',
       'show_in_rest'      => false,
       'default'           => 'swg',
@@ -96,11 +96,11 @@ function swg_auth_settings() {
   );
 
   add_settings_field(
-    'swg-auth-odb-username',
-    'Oracle Username',
-    'swg_auth_odb_username_html',
+    'swg-auth-pg-username',
+    'PostgreSQL Username',
+    'swg_auth_pg_username_html',
     'swg-auth-settings-database',
-    'swg-auth-odb-settings',
+    'swg-auth-pg-settings',
     array(
       //'label_for' => '', // When supplied, the setting title will be wrapped in a <label> element, its for attribute populated with this value.
       //'class' => '', // CSS Class to be added to the <tr> element when the field is output.
@@ -109,62 +109,74 @@ function swg_auth_settings() {
 
   register_setting(
     'swg-auth-settings-database',
-    'swg-auth-odb-password',
+    'swg-auth-pg-password',
     array(
       'type'              => 'string',
-      'description'       => 'Oracle Database Password',
+      'description'       => 'PostgreSQL Database Password',
       'sanitize_callback' => 'swg_auth_sanitize_db_password',
       'show_in_rest'      => false,
-      'default'           => 'swg',
+      'default'           => '',
     )
   );
 
   add_settings_field(
-    'swg-auth-odb-password',
-    'Oracle Password',
-    'swg_auth_odb_password_html',
+    'swg-auth-pg-password',
+    'PostgreSQL Password',
+    'swg_auth_pg_password_html',
     'swg-auth-settings-database',
-    'swg-auth-odb-settings',
+    'swg-auth-pg-settings',
     array(
       //'label_for' => '', // When supplied, the setting title will be wrapped in a <label> element, its for attribute populated with this value.
       //'class' => '', // CSS Class to be added to the <tr> element when the field is output.
     )
   );
 
-  register_setting( 'swg-auth-settings-database', 'swg-auth-odb-mode', array(
-    'default' => 'sid',
+  register_setting( 'swg-auth-settings-database', 'swg-auth-pg-game-user', array(
+    'default' => 'swg',
     'sanitize_callback' => static function ( $value ) {
-      return 'service' === $value ? 'service' : 'sid';
+      if ( preg_match( '/^[A-Za-z0-9_.-]+$/D', $value ) ) return $value;
+      add_settings_error( 'swg-auth-pg-game-user', 'invalid_role', 'Enter the game server PostgreSQL role.' );
+      return get_option( 'swg-auth-pg-game-user', 'swg' );
     },
   ) );
-  add_settings_field( 'swg-auth-odb-mode', 'Connection type', static function () {
-    $mode = get_option( 'swg-auth-odb-mode', 'sid' );
-    ?>
-    <select name="swg-auth-odb-mode" id="swg-auth-odb-mode">
-      <option value="sid" <?php selected( $mode, 'sid' ); ?>>SID</option>
-      <option value="service" <?php selected( $mode, 'service' ); ?>>Service name</option>
-    </select>
-    <?php
-  }, 'swg-auth-settings-database', 'swg-auth-odb-settings', array( 'label_for' => 'swg-auth-odb-mode' ) );
+  add_settings_field( 'swg-auth-pg-game-user', 'Game server role', static function () {
+    echo '<input type="text" name="swg-auth-pg-game-user" value="' . esc_attr( get_option( 'swg-auth-pg-game-user', 'swg' ) ) . '">';
+    echo '<p class="description">WebCFG uses this role and @libpq. Configure the game password on the game host.</p>';
+  }, 'swg-auth-settings-database', 'swg-auth-pg-settings' );
+
+  register_setting( 'swg-auth-settings-database', 'swg-auth-pg-sslmode', array(
+    'default' => 'prefer',
+    'sanitize_callback' => static function ( $value ) {
+      return in_array( $value, array( 'prefer', 'require', 'verify-full' ), true ) ? $value : 'prefer';
+    },
+  ) );
+  add_settings_field( 'swg-auth-pg-sslmode', 'TLS mode', static function () {
+    $mode = get_option( 'swg-auth-pg-sslmode', 'prefer' );
+    echo '<select name="swg-auth-pg-sslmode" id="swg-auth-pg-sslmode">';
+    foreach ( array( 'prefer', 'require', 'verify-full' ) as $value ) {
+        echo '<option value="' . esc_attr($value) . '" ' . selected( $mode, $value, false ) . '>' . esc_html($value) . '</option>';
+    }
+    echo '</select>';
+  }, 'swg-auth-settings-database', 'swg-auth-pg-settings' );
 
   register_setting(
     'swg-auth-settings-database',
-    'swg-auth-odb-sid',
+    'swg-auth-pg-name',
     array(
       'type'              => 'string',
-      'description'       => 'Oracle Database SID',
-      'sanitize_callback' => 'swg_auth_sanitize_db_sid',
+      'description'       => 'Database name',
+      'sanitize_callback' => 'swg_auth_sanitize_db_name',
       'show_in_rest'      => false,
       'default'           => 'swg',
     )
   );
 
   add_settings_field(
-    'swg-auth-odb-sid',
-    'SID or service name',
-    'swg_auth_odb_sid_html',
+    'swg-auth-pg-name',
+    'Database name',
+    'swg_auth_pg_name_html',
     'swg-auth-settings-database',
-    'swg-auth-odb-settings',
+    'swg-auth-pg-settings',
     array(
       //'label_for' => '', // When supplied, the setting title will be wrapped in a <label> element, its for attribute populated with this value.
       //'class' => '', // CSS Class to be added to the <tr> element when the field is output.
@@ -173,10 +185,10 @@ function swg_auth_settings() {
 
   register_setting(
     'swg-auth-settings-database',
-    'swg-auth-odb-ip',
+    'swg-auth-pg-ip',
     array(
       'type'              => 'string',
-      'description'       => 'Oracle Database IP Address or Hostname',
+      'description'       => 'PostgreSQL Database IP Address or Hostname',
       'sanitize_callback' => 'swg_auth_sanitize_db_host',
       'show_in_rest'      => false,
       'default'           => 'localhost',
@@ -184,11 +196,11 @@ function swg_auth_settings() {
   );
 
   add_settings_field(
-    'swg-auth-odb-ip',
-    'Oracle IP Address',
-    'swg_auth_odb_ip_html',
+    'swg-auth-pg-ip',
+    'PostgreSQL IP Address',
+    'swg_auth_pg_ip_html',
     'swg-auth-settings-database',
-    'swg-auth-odb-settings',
+    'swg-auth-pg-settings',
     array(
       //'label_for' => '', // When supplied, the setting title will be wrapped in a <label> element, its for attribute populated with this value.
       //'class' => '', // CSS Class to be added to the <tr> element when the field is output.
@@ -197,22 +209,22 @@ function swg_auth_settings() {
 
   register_setting(
     'swg-auth-settings-database',
-    'swg-auth-odb-port',
+    'swg-auth-pg-port',
     array(
       'type'              => 'string',
-      'description'       => 'Oracle Database Port',
+      'description'       => 'PostgreSQL Database Port',
       'sanitize_callback' => 'swg_auth_sanitize_db_port',
       'show_in_rest'      => false,
-      'default'           => '1521',
+      'default'           => '5432',
     )
   );
 
   add_settings_field(
-    'swg-auth-odb-port',
-    'Oracle Port',
-    'swg_auth_odb_port_html',
+    'swg-auth-pg-port',
+    'PostgreSQL Port',
+    'swg_auth_pg_port_html',
     'swg-auth-settings-database',
-    'swg-auth-odb-settings',
+    'swg-auth-pg-settings',
     array(
       //'label_for' => '', // When supplied, the setting title will be wrapped in a <label> element, its for attribute populated with this value.
       //'class' => '', // CSS Class to be added to the <tr> element when the field is output.
@@ -833,18 +845,17 @@ function swg_auth_sanitize_db_username( $input ) {
  * @return string Sanitized password.
  */
 function swg_auth_sanitize_db_password( $input ) {
-	// Passwords can contain special characters, so we just trim whitespace.
-	return trim( $input );
+	return $input === '' ? get_option( 'swg-auth-pg-password', '' ) : (string) $input;
 }
 
 /**
- * Sanitize database SID
+ * Sanitize database name
  *
  * @since 1.0.0
- * @param string $input SID to sanitize.
- * @return string Sanitized SID.
+ * @param string $input Database name to sanitize.
+ * @return string Sanitized database name.
  */
-function swg_auth_sanitize_db_sid( $input ) {
+function swg_auth_sanitize_db_name( $input ) {
 	// Allow alphanumeric and underscores only.
 	return sanitize_text_field( $input );
 }
@@ -873,7 +884,7 @@ function swg_auth_sanitize_db_port( $input ) {
 	// Ensure it's a valid port number (1-65535).
 	$port = intval( $input );
 	if ( $port < 1 || $port > 65535 ) {
-		$port = 1521; // Default Oracle port.
+		$port = 5432; // Default PostgreSQL port.
 	}
 	return (string) $port;
 }
@@ -928,145 +939,143 @@ function swg_auth_auth_type_html( $args ) {
  * @since 1.0.0
  * @param array $args Section arguments.
  */
-function swg_auth_odb_settings_html( $args ) {
-	$oci_loaded      = extension_loaded( 'oci8' );
-	$oci_connected   = swg_auth_oci_connect();
-	$loaded_status   = $oci_loaded ? 'loaded' : 'NOT loaded';
-	$loaded_class    = $oci_loaded ? 'swg-auth-status-success' : 'swg-auth-status-error';
-	$connected_status = $oci_connected ? 'working' : 'NOT working';
-	$connected_class  = $oci_connected ? 'swg-auth-status-success' : 'swg-auth-status-error';
-	if ( $oci_connected ) {
-		oci_close( $oci_connected );
-	}
+function swg_auth_pg_settings_html( $args ) {
+	$pg_loaded      = swg_auth_has_pgsql();
+	$pg_connected   = swg_auth_pg_connect();
+	$loaded_status   = $pg_loaded ? 'loaded' : 'NOT loaded';
+	$loaded_class    = $pg_loaded ? 'swg-auth-status-success' : 'swg-auth-status-error';
+	$connected_status = $pg_connected ? 'working' : 'NOT working';
+	$connected_class  = $pg_connected ? 'swg-auth-status-success' : 'swg-auth-status-error';
+	unset( $pg_connected );
 	?>
 	<p>
-		<?php esc_html_e( 'Configure Oracle database connection settings for SWG Auth. The OCI8 PHP extension is required.', 'swg-auth' ); ?>
+		<?php esc_html_e( 'Configure PostgreSQL database connection settings for SWG Auth. The pdo_pgsql PHP extension is required.', 'swg-auth' ); ?>
 	</p>
 	<p>
-		<?php esc_html_e( 'The PHP OCI8 extension is', 'swg-auth' ); ?> 
+		<?php esc_html_e( 'The PHP pdo_pgsql extension is', 'swg-auth' ); ?>
 		<strong class="<?php echo esc_attr( $loaded_class ); ?>"><?php echo esc_html( $loaded_status ); ?></strong>.
 	</p>
 	<p>
-		<?php esc_html_e( 'The connection to Oracle is', 'swg-auth' ); ?> 
+		<?php esc_html_e( 'The connection to PostgreSQL is', 'swg-auth' ); ?>
 		<strong class="<?php echo esc_attr( $connected_class ); ?>"><?php echo esc_html( $connected_status ); ?></strong>.
 	</p>
 	<?php
 }
 
 /**
- * Display Oracle username input field
+ * Display PostgreSQL username input field
  *
  * @since 1.0.0
  * @param array $args Field arguments.
  */
-function swg_auth_odb_username_html( $args ) {
-	$value = get_option( 'swg-auth-odb-username', 'swg' );
+function swg_auth_pg_username_html( $args ) {
+	$value = get_option( 'swg-auth-pg-username', 'swg' );
 	?>
 	<input 
 		type="text" 
-		name="swg-auth-odb-username" 
-		id="swg-auth-odb-username" 
+		name="swg-auth-pg-username"
+		id="swg-auth-pg-username"
 		value="<?php echo esc_attr( $value ); ?>"
 		class="regular-text"
-		placeholder="<?php esc_attr_e( 'Oracle username', 'swg-auth' ); ?>"
+		placeholder="<?php esc_attr_e( 'PostgreSQL username', 'swg-auth' ); ?>"
 	/>
 	<p class="description">
-		<?php esc_html_e( 'Username for Oracle database connection.', 'swg-auth' ); ?>
+		<?php esc_html_e( 'Username for PostgreSQL database connection.', 'swg-auth' ); ?>
 	</p>
 	<?php
 }
 
 /**
- * Display Oracle password input field
+ * Display PostgreSQL password input field
  *
  * @since 1.0.0
  * @param array $args Field arguments.
  */
-function swg_auth_odb_password_html( $args ) {
-	$value = get_option( 'swg-auth-odb-password', 'swg' );
+function swg_auth_pg_password_html( $args ) {
+	$value = '';
 	?>
 	<input 
 		type="password" 
-		name="swg-auth-odb-password" 
-		id="swg-auth-odb-password" 
+		name="swg-auth-pg-password"
+		id="swg-auth-pg-password"
 		value="<?php echo esc_attr( $value ); ?>"
 		class="regular-text"
 		autocomplete="off"
-		placeholder="<?php esc_attr_e( 'Oracle password', 'swg-auth' ); ?>"
+		placeholder="<?php esc_attr_e( 'PostgreSQL password', 'swg-auth' ); ?>"
 	/>
 	<p class="description">
-		<?php esc_html_e( 'Password for Oracle database connection.', 'swg-auth' ); ?>
+		<?php esc_html_e( 'Leave blank to keep the saved password.', 'swg-auth' ); ?>
 	</p>
 	<?php
 }
 
 /**
- * Display Oracle SID input field
+ * Display Database name input field
  *
  * @since 1.0.0
  * @param array $args Field arguments.
  */
-function swg_auth_odb_sid_html( $args ) {
-	$value = get_option( 'swg-auth-odb-sid', 'swg' );
+function swg_auth_pg_name_html( $args ) {
+	$value = get_option( 'swg-auth-pg-name', 'swg' );
 	?>
 	<input 
 		type="text" 
-		name="swg-auth-odb-sid" 
-		id="swg-auth-odb-sid" 
+		name="swg-auth-pg-name"
+		id="swg-auth-pg-name"
 		value="<?php echo esc_attr( $value ); ?>"
 		class="regular-text"
-		placeholder="<?php esc_attr_e( 'Oracle SID', 'swg-auth' ); ?>"
+		placeholder="<?php esc_attr_e( 'Database name', 'swg-auth' ); ?>"
 	/>
 	<p class="description">
-		<?php esc_html_e( 'Enter the Oracle identifier for the selected connection type.', 'swg-auth' ); ?>
+		<?php esc_html_e( 'Enter the PostgreSQL database name.', 'swg-auth' ); ?>
 	</p>
 	<?php
 }
 
 /**
- * Display Oracle IP address input field
+ * Display PostgreSQL IP address input field
  *
  * @since 1.0.0
  * @param array $args Field arguments.
  */
-function swg_auth_odb_ip_html( $args ) {
-	$value = get_option( 'swg-auth-odb-ip', 'localhost' );
+function swg_auth_pg_ip_html( $args ) {
+	$value = get_option( 'swg-auth-pg-ip', 'localhost' );
 	?>
 	<input 
 		type="text" 
-		name="swg-auth-odb-ip" 
-		id="swg-auth-odb-ip" 
+		name="swg-auth-pg-ip"
+		id="swg-auth-pg-ip"
 		value="<?php echo esc_attr( $value ); ?>"
 		class="regular-text"
 		placeholder="<?php esc_attr_e( 'localhost or IP address', 'swg-auth' ); ?>"
 	/>
 	<p class="description">
-		<?php esc_html_e( 'IP address or hostname of the Oracle database server.', 'swg-auth' ); ?>
+		<?php esc_html_e( 'IP address or hostname of the PostgreSQL database server.', 'swg-auth' ); ?>
 	</p>
 	<?php
 }
 
 /**
- * Display Oracle port input field
+ * Display PostgreSQL port input field
  *
  * @since 1.0.0
  * @param array $args Field arguments.
  */
-function swg_auth_odb_port_html( $args ) {
-	$value = get_option( 'swg-auth-odb-port', '1521' );
+function swg_auth_pg_port_html( $args ) {
+	$value = get_option( 'swg-auth-pg-port', '5432' );
 	?>
 	<input 
 		type="number" 
-		name="swg-auth-odb-port" 
-		id="swg-auth-odb-port" 
+		name="swg-auth-pg-port"
+		id="swg-auth-pg-port"
 		value="<?php echo esc_attr( $value ); ?>"
 		class="small-text"
 		min="1"
 		max="65535"
-		placeholder="1521"
+		placeholder="5432"
 	/>
 	<p class="description">
-		<?php esc_html_e( 'Port number for Oracle database connection (default: 1521).', 'swg-auth' ); ?>
+		<?php esc_html_e( 'Port number for PostgreSQL database connection (default: 5432).', 'swg-auth' ); ?>
 	</p>
 	<?php
 }

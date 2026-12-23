@@ -156,7 +156,7 @@ function swg_auth_process_admin_commands() {
 			}
 			$station_id = absint( get_user_meta( $account->ID, 'swg-auth-station-id', true ) );
 			if ( $station_id > 0 ) {
-				swg_auth_sync_account_features_to_oci( $account->ID, $station_id );
+				swg_auth_sync_account_features_to_pgsql( $account->ID, $station_id );
 			}
 		}
 	}

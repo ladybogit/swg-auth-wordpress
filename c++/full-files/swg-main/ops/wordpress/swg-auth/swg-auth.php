@@ -64,10 +64,10 @@ require_once __DIR__ . '/includes/swg-auth-subscription.php';
 require_once __DIR__ . '/includes/swg-auth-email.php';
 require_once __DIR__ . '/admin/swg-auth-user-defaults.php';
 require_once __DIR__ . '/includes/swg-auth-referrals.php';
-include( plugin_dir_path( __FILE__ ) . 'includes/swg-auth-oci.php' );
+include( plugin_dir_path( __FILE__ ) . 'includes/swg-auth-pgsql.php' );
 include( plugin_dir_path( __FILE__ ) . 'includes/swg-auth-account-store.php' );
-register_activation_hook( __FILE__, 'swg_auth_prepare_oracle' );
-add_action( 'admin_init', 'swg_auth_prepare_oracle' );
+register_activation_hook( __FILE__, 'swg_auth_prepare_pgsql' );
+add_action( 'admin_init', 'swg_auth_prepare_pgsql' );
 require_once plugin_dir_path( __FILE__ ) . 'includes/swg-auth-tickets.php';
 require_once plugin_dir_path( __FILE__ ) . 'admin/swg-auth-server-monitor.php';
 include( plugin_dir_path( __FILE__ ) . 'includes/swg-auth-admin-commands.php' );
@@ -186,8 +186,8 @@ function swg_auth_menu_meta_box_content() {
     'classes' => array( 'swg-auth-support' ), 'xfn' => '',
   );
   
-  // Only add Resources page if OCI8 is loaded
-  if ( extension_loaded( 'oci8' ) ) {
+  // Only add Resources page if pdo_pgsql is loaded
+  if ( swg_auth_has_pgsql() ) {
     $swg_pages[] = (object) array(
       'ID' => 0,
       'db_id' => 0,
@@ -212,7 +212,7 @@ function swg_auth_menu_meta_box_content() {
     <div id="tabs-panel-swg-auth-pages" class="tabs-panel tabs-panel-active">
       <ul id="swg-auth-pages-checklist" class="categorychecklist form-no-clear">
         <?php if ( empty( $swg_pages ) ): ?>
-          <li><p style="padding: 10px;">No SWG Auth pages available. Make sure OCI8 extension is loaded for Resources page.</p></li>
+          <li><p style="padding: 10px;">No SWG Auth pages available. Make sure pdo_pgsql extension is loaded for Resources page.</p></li>
         <?php else: ?>
           <?php
           $walker = new Walker_Nav_Menu_Checklist();

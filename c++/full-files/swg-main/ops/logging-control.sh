@@ -177,7 +177,7 @@ for unit in swg-taskmanager.service swg-login.service swg-stationchat.service sw
 done
 php -r '
 $lines="";
-foreach (["PATH","LD_LIBRARY_PATH","ORACLE_HOME","ORACLE_SID","TNS_ADMIN","NLS_LANG","JAVA_HOME","LANG","LC_ALL","SWG_CRS_DIR"] as $name) {
+foreach (["PATH","LD_LIBRARY_PATH","PGHOST","PGPORT","PGDATABASE","PGUSER","PGPASSFILE","PGSSLMODE","PGSSLROOTCERT","JAVA_HOME","LANG","LC_ALL","SWG_CRS_DIR"] as $name) {
     $value=getenv($name);
     if ($value===false) continue;
     if (strpbrk($value,"\r\n")!==false) exit(1);

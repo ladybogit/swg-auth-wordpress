@@ -49,7 +49,7 @@ function swg_crs_characters( $station ) {
     if ( ! $station ) {
         return $list;
     }
-    foreach ( swg_auth_get_native_account_data( $station )['characters'] as $row ) {
+    foreach ( swg_auth_get_native_account_data( $station, true )['characters'] as $row ) {
         if ( ! in_array( (string) $row['ENABLED'], array( 'Y', '1' ), true ) || ! trim( $row['CHARACTER_NAME'] ) || empty( $row['OBJECT_ID'] ) ) {
             continue;
         }

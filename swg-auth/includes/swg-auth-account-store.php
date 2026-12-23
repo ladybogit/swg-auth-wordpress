@@ -1,6 +1,6 @@
 <?php
 /**
- * OCI-backed SWG account feature storage.
+ * PostgreSQL-backed SWG account feature storage.
  *
  * @package SWG_Auth
  */
@@ -10,128 +10,89 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Run on activation or the next admin visit after an upgrade or database change.
-function swg_auth_prepare_oracle() {
-	if ( ! swg_auth_has_oci8() || ! current_user_can( 'manage_options' ) || wp_doing_ajax() ) return;
+function swg_auth_prepare_pgsql() {
+	if ( ! swg_auth_has_pgsql() || ! current_user_can( 'manage_options' ) || wp_doing_ajax() ) return;
 	$target = array( 'v1' );
-	foreach ( array( 'username', 'ip', 'port', 'sid', 'mode' ) as $field ) {
-		$target[] = get_option( 'swg-auth-odb-' . $field, '' );
+	foreach ( array( 'username', 'ip', 'port', 'name', 'sslmode' ) as $field ) {
+		$target[] = get_option( 'swg-auth-pg-' . $field, '' );
 	}
 	$version = md5( serialize( $target ) );
-	if ( get_option( 'swg_auth_oci_schema' ) === $version || get_transient( 'swg_auth_oci_wait' ) === $version ) return;
-	set_transient( 'swg_auth_oci_wait', $version, 60 );
-	$connection = swg_auth_oci_connect();
+	if ( get_option( 'swg_auth_pgsql_schema' ) === $version || get_transient( 'swg_auth_pgsql_wait' ) === $version ) return;
+	set_transient( 'swg_auth_pgsql_wait', $version, 60 );
+	$connection = swg_auth_pg_connect();
 	if ( $connection && swg_auth_ensure_account_tables( $connection ) ) {
-		update_option( 'swg_auth_oci_schema', $version, false );
-		delete_transient( 'swg_auth_oci_wait' );
+		update_option( 'swg_auth_pgsql_schema', $version, false );
+		delete_transient( 'swg_auth_pgsql_wait' );
 	} else {
 		add_action( 'admin_notices', static function () {
-			echo '<div class="notice notice-error"><p>SWG Auth could not prepare the Oracle account tables. Check the database settings.</p></div>';
+			echo '<div class="notice notice-error"><p>SWG Auth could not prepare the PostgreSQL account tables. Check the database settings.</p></div>';
 		} );
 	}
-	if ( $connection ) oci_close( $connection );
 }
 
-/**
- * Create the plugin account tables when they do not exist.
- *
- * @param resource $connection OCI connection.
- * @return bool
- */
 function swg_auth_ensure_account_tables( $connection ) {
-	$check = oci_parse(
-		$connection,
-		"SELECT TABLE_NAME FROM USER_TABLES WHERE TABLE_NAME IN ('SWG_AUTH_ACCOUNT_FEATURES', 'SWG_AUTH_ACCOUNT_FEATURE_IDS')"
-	);
-
-	if ( ! $check || ! oci_execute( $check ) ) {
+	try {
+		$connection->beginTransaction();
+		// Allow a DBA to provision the tables without granting schema CREATE to PHP.
+		$existing = $connection->query( "SELECT count(*) FROM pg_catalog.pg_tables
+			WHERE schemaname = 'public' AND tablename IN ('swg_auth_account_features','swg_auth_account_feature_ids')" );
+		if ( (int) $existing->fetchColumn() === 2 ) return $connection->commit();
+		$connection->exec( "CREATE TABLE IF NOT EXISTS swg_auth_account_features (
+			station_id integer PRIMARY KEY, subscription_state varchar(32),
+			jtl smallint, ep3 smallint, tow smallint, cu smallint, nge smallint, coa smallint,
+			can_skip_tutorial smallint, track bigint, buddy_points integer,
+			entitlement_override bigint, entitlement_entitled bigint,
+			entitlement_total_since_login bigint, entitlement_entitled_since_login bigint,
+			admin_level integer, updated_at timestamptz DEFAULT CURRENT_TIMESTAMP
+		)" );
+		$connection->exec( "CREATE TABLE IF NOT EXISTS swg_auth_account_feature_ids (
+			station_id integer, feature_id bigint, amount integer,
+			PRIMARY KEY (station_id, feature_id)
+		)" );
+		return $connection->commit();
+	} catch ( PDOException $e ) {
+		if ( $connection->inTransaction() ) $connection->rollBack();
 		return false;
 	}
-
-	$existing = array();
-	while ( $row = oci_fetch_array( $check, OCI_ASSOC + OCI_RETURN_NULLS ) ) {
-		$existing[] = $row['TABLE_NAME'];
-	}
-	oci_free_statement( $check );
-
-	$account_sql = "
-		CREATE TABLE SWG_AUTH_ACCOUNT_FEATURES (
-			STATION_ID NUMBER PRIMARY KEY,
-			SUBSCRIPTION_STATE VARCHAR2(32),
-			JTL NUMBER(1),
-			EP3 NUMBER(1),
-			TOW NUMBER(1),
-			CU NUMBER(1),
-			NGE NUMBER(1),
-			COA NUMBER(1),
-			CAN_SKIP_TUTORIAL NUMBER(1),
-			TRACK NUMBER,
-			BUDDY_POINTS NUMBER,
-			ENTITLEMENT_OVERRIDE NUMBER,
-			ENTITLEMENT_ENTITLED NUMBER,
-			ENTITLEMENT_TOTAL_SINCE_LOGIN NUMBER,
-			ENTITLEMENT_ENTITLED_SINCE_LOGIN NUMBER,
-			ADMIN_LEVEL NUMBER,
-			UPDATED_AT DATE DEFAULT SYSDATE
-		)";
-
-	$feature_sql = "
-		CREATE TABLE SWG_AUTH_ACCOUNT_FEATURE_IDS (
-			STATION_ID NUMBER,
-			FEATURE_ID NUMBER,
-			AMOUNT NUMBER,
-			CONSTRAINT SWG_AUTH_ACCOUNT_FEATURE_IDS_PK PRIMARY KEY (STATION_ID, FEATURE_ID)
-		)";
-
-	$statements = array();
-	if ( ! in_array( 'SWG_AUTH_ACCOUNT_FEATURES', $existing, true ) ) {
-		$statements[] = $account_sql;
-	}
-	if ( ! in_array( 'SWG_AUTH_ACCOUNT_FEATURE_IDS', $existing, true ) ) {
-		$statements[] = $feature_sql;
-	}
-	foreach ( $statements as $sql ) {
-		$statement = oci_parse( $connection, $sql );
-		if ( ! $statement || ! oci_execute( $statement ) ) {
-			$error = oci_error( $statement ?: $connection );
-			error_log( 'SWG Auth OCI table setup error: ' . ( $error['message'] ?? 'unknown' ) );
-			return false;
-		}
-		oci_free_statement( $statement );
-	}
-
-	// Retain the original grants only when provisioning missing tables.
-	foreach ( array( 'SWG_AUTH_ACCOUNT_FEATURES', 'SWG_AUTH_ACCOUNT_FEATURE_IDS' ) as $table ) {
-		if ( in_array( $table, $existing, true ) ) continue;
-		$grant = oci_parse( $connection, "GRANT SELECT ON $table TO PUBLIC" );
-		if ( ! $grant || ! oci_execute( $grant ) ) return false;
-		oci_free_statement( $grant );
-	}
-	return true;
 }
 
 /**
- * Sync one WordPress account and all account-feature settings to Oracle.
+ * Sync one WordPress account and all account-feature settings to PostgreSQL.
  *
  * @param int $user_id WordPress user ID.
  * @param int $station_id SWG Station ID.
  * @return bool
  */
-function swg_auth_sync_account_features_to_oci( $user_id, $station_id, $seconds = null, $access = null ) {
+function swg_auth_sync_account_features_to_pgsql( $user_id, $station_id, $seconds = null, $access = null ) {
 	$user = get_userdata( $user_id );
-	if ( ! $user || ! swg_auth_has_oci8() || $station_id < 1 ) return false;
-	$connection = swg_auth_oci_connect();
+	if ( ! $user || ! swg_auth_has_pgsql() || $station_id < 1 || $station_id > 4294967295 ) return false;
+	$connection = swg_auth_pg_connect();
 	if ( ! $connection ) return false;
-	$committed = false;
 	try {
+		$connection->beginTransaction();
 		$access = $access ?? swg_auth_email_access( $user_id );
-		if ( ! swg_auth_write_features( $connection, $user, $station_id, $access ) ) return false;
-		if ( $seconds !== null && ! swg_auth_write_extract( $connection, $station_id, $seconds, $user_id, $access ) ) return false;
-		$committed = oci_commit( $connection );
-		return $committed;
+		swg_auth_write_features( $connection, $user, swg_auth_pg_station( $station_id ), $access );
+		if ( $seconds !== null ) swg_auth_write_extract( $connection, $station_id, $seconds, $user_id, $access );
+		return $connection->commit();
+	} catch ( PDOException $e ) {
+		error_log( 'SWG Auth PostgreSQL account sync failed. SQLSTATE ' . $e->getCode() );
+		return false;
 	} finally {
-		if ( ! $committed ) oci_rollback( $connection );
-		oci_close( $connection );
+		if ( $connection->inTransaction() ) $connection->rollBack();
 	}
+}
+
+// The game uses int32 for station_id. WordPress and the bigint account_extract
+// feed use the unsigned wire value. Existing imported feeds may contain signed IDs.
+function swg_auth_pg_station( $id ) {
+	return $id > 2147483647 ? $id - 4294967296 : (int) $id;
+}
+
+function swg_auth_pg_extract_id( $connection, $station ) {
+	if ( $station <= 2147483647 ) return $station;
+	$stmt = $connection->prepare( 'SELECT user_id FROM account_extract WHERE user_id IN (?, ?) ORDER BY user_id DESC LIMIT 1' );
+	$stmt->execute( array( $station, swg_auth_pg_station( $station ) ) );
+	return $stmt->fetchColumn() ?: $station;
 }
 
 function swg_auth_write_features( $connection, $user, $station_id, $access ) {
@@ -161,98 +122,40 @@ function swg_auth_write_features( $connection, $user, $station_id, $access ) {
 	$entitlement_entitled_since_login = min( 4294967295, absint( get_user_meta( $user_id, 'swg-auth-entitlement-entitled-since-login', true ) ) );
 	$admin_level = user_can( $user, 'administrator' ) ? 50 : min( 50, absint( get_user_meta( $user_id, 'swg-auth-admin-level', true ) ) );
 
-	$account_sql = "
-		MERGE INTO SWG_AUTH_ACCOUNT_FEATURES target
-		USING (SELECT :station_id STATION_ID FROM DUAL) source
-		ON (target.STATION_ID = source.STATION_ID)
-		WHEN MATCHED THEN UPDATE SET
-			SUBSCRIPTION_STATE = :subscription_state,
-			JTL = :jtl,
-			EP3 = :ep3,
-			TOW = :tow,
-			CU = :cu,
-			NGE = :nge,
-			COA = :coa,
-			CAN_SKIP_TUTORIAL = :can_skip_tutorial,
-			TRACK = :track,
-			BUDDY_POINTS = :buddy_points,
-			ENTITLEMENT_OVERRIDE = :entitlement_override,
-			ENTITLEMENT_ENTITLED = :entitlement_entitled,
-			ENTITLEMENT_TOTAL_SINCE_LOGIN = :entitlement_total_since_login,
-			ENTITLEMENT_ENTITLED_SINCE_LOGIN = :entitlement_entitled_since_login,
-			ADMIN_LEVEL = :admin_level,
-			UPDATED_AT = SYSDATE
-		WHEN NOT MATCHED THEN INSERT (
-			STATION_ID, SUBSCRIPTION_STATE, JTL, EP3, TOW, CU, NGE, COA,
-			CAN_SKIP_TUTORIAL, TRACK, BUDDY_POINTS, ENTITLEMENT_OVERRIDE,
-			ENTITLEMENT_ENTITLED, ENTITLEMENT_TOTAL_SINCE_LOGIN,
-			ENTITLEMENT_ENTITLED_SINCE_LOGIN, ADMIN_LEVEL
-		) VALUES (
-			:station_id, :subscription_state, :jtl, :ep3, :tow, :cu, :nge, :coa,
-			:can_skip_tutorial, :track, :buddy_points, :entitlement_override,
-			:entitlement_entitled, :entitlement_total_since_login,
-			:entitlement_entitled_since_login, :admin_level
-		)";
-
-	$statement = oci_parse( $connection, $account_sql );
-	if ( ! $statement ) return false;
 	$binds = array(
-		':station_id' => $station_id,
-		':subscription_state' => $subscription_state,
-		':jtl' => $jtl,
-		':ep3' => $ep3,
-		':tow' => $tow,
-		':cu' => $cu,
-		':nge' => $nge,
-		':coa' => $coa,
-		':can_skip_tutorial' => $can_skip_tutorial,
-		':track' => $track,
-		':buddy_points' => $buddy_points,
-		':entitlement_override' => $entitlement_override,
-		':entitlement_entitled' => $entitlement_entitled,
-		':entitlement_total_since_login' => $entitlement_total_since_login,
-		':entitlement_entitled_since_login' => $entitlement_entitled_since_login,
-		':admin_level' => $admin_level,
+		'station_id' => $station_id,
+		'subscription_state' => $subscription_state,
+		'jtl' => $jtl,
+		'ep3' => $ep3,
+		'tow' => $tow,
+		'cu' => $cu,
+		'nge' => $nge,
+		'coa' => $coa,
+		'can_skip_tutorial' => $can_skip_tutorial,
+		'track' => $track,
+		'buddy_points' => $buddy_points,
+		'entitlement_override' => $entitlement_override,
+		'entitlement_entitled' => $entitlement_entitled,
+		'entitlement_total_since_login' => $entitlement_total_since_login,
+		'entitlement_entitled_since_login' => $entitlement_entitled_since_login,
+		'admin_level' => $admin_level,
 	);
 
-	foreach ( $binds as $name => &$value ) {
-		if ( ! oci_bind_by_name( $statement, $name, $value ) ) {
-			oci_free_statement( $statement );
-			return false;
-		}
-	}
-
-	if ( ! oci_execute( $statement, OCI_DEFAULT ) ) {
-		$error = oci_error( $statement );
-		error_log( 'SWG Auth OCI account sync error: ' . ( $error['message'] ?? 'unknown' ) );
-		oci_free_statement( $statement );
-		return false;
-	}
-	oci_free_statement( $statement );
-
-	if ( ! swg_auth_sync_feature_ids( $connection, $station_id, get_user_meta( $user_id, 'swg-auth-feature-ids', true ) ) ) {
-		return false;
-	}
-
-	$completed_tutorial = $can_skip_tutorial ? 'Y' : 'N';
-	$tutorial_sql = "
-		MERGE INTO ACCOUNT_INFO target
-		USING (SELECT :station_id STATION_ID, :completed COMPLETED_TUTORIAL FROM DUAL) source
-		ON (target.STATION_ID = source.STATION_ID)
-		WHEN MATCHED THEN UPDATE SET COMPLETED_TUTORIAL = source.COMPLETED_TUTORIAL
-		WHEN NOT MATCHED THEN INSERT (STATION_ID, COMPLETED_TUTORIAL)
-		VALUES (source.STATION_ID, source.COMPLETED_TUTORIAL)";
-	$tutorial = oci_parse( $connection, $tutorial_sql );
-	if ( ! $tutorial ) return false;
-	if ( ! oci_bind_by_name( $tutorial, ':station_id', $station_id )
-		|| ! oci_bind_by_name( $tutorial, ':completed', $completed_tutorial ) ) return false;
-	$tutorial_ok = oci_execute( $tutorial, OCI_DEFAULT );
-	oci_free_statement( $tutorial );
-
-	return $tutorial_ok;
+	// Only fixed field names from the array above enter the SQL.
+	$columns = array_keys( $binds );
+	$updates = array( 'updated_at = CURRENT_TIMESTAMP' );
+	foreach ( array_slice( $columns, 1 ) as $column ) $updates[] = "$column = EXCLUDED.$column";
+	$sql = 'INSERT INTO swg_auth_account_features (' . implode(', ', $columns) . ')
+		VALUES (:' . implode(', :', $columns) . ')
+		ON CONFLICT (station_id) DO UPDATE SET ' . implode(', ', $updates);
+	$connection->prepare( $sql )->execute( $binds );
+	swg_auth_sync_feature_ids( $connection, $station_id, get_user_meta( $user_id, 'swg-auth-feature-ids', true ) );
+	$connection->prepare( 'INSERT INTO account_info (station_id, completed_tutorial) VALUES (?, ?)
+		ON CONFLICT (station_id) DO UPDATE SET completed_tutorial = EXCLUDED.completed_tutorial' )
+		->execute( array( $station_id, $can_skip_tutorial ? 'Y' : 'N' ) );
 }
 
-// The preceding account MERGE serializes concurrent updates for this station.
+// The preceding account upsert serializes concurrent updates for this station.
 function swg_auth_sync_feature_ids( $connection, $station_id, $raw ) {
 	$wanted = array();
 	foreach ( preg_split( '/\R/', (string) $raw ) as $line ) {
@@ -260,15 +163,12 @@ function swg_auth_sync_feature_ids( $connection, $station_id, $raw ) {
 		if ( count( $parts ) !== 2 || ! ( $id = absint( $parts[0] ) ) ) continue;
 		$wanted[ $id ] = min( 2147483647, max( -2147483648, (int) $parts[1] ) );
 	}
-	$query = oci_parse( $connection, 'SELECT FEATURE_ID, AMOUNT FROM SWG_AUTH_ACCOUNT_FEATURE_IDS WHERE STATION_ID = :station_id' );
-	if ( ! $query || ! oci_bind_by_name( $query, ':station_id', $station_id ) || ! oci_execute( $query, OCI_DEFAULT ) ) return false;
+	$query = $connection->prepare( 'SELECT feature_id, amount FROM swg_auth_account_feature_ids WHERE station_id = ?' );
+	$query->execute( array( $station_id ) );
 	$current = array();
-	while ( $row = oci_fetch_array( $query, OCI_ASSOC | OCI_RETURN_NULLS ) ) {
+	foreach ( $query as $row ) {
 		$current[ (int) $row['FEATURE_ID'] ] = $row['AMOUNT'] === null ? null : (int) $row['AMOUNT'];
 	}
-	$failed = oci_error( $query );
-	oci_free_statement( $query );
-	if ( $failed ) return false;
 	$changes = array( 'delete' => array_diff_key( $current, $wanted ), 'update' => array(), 'insert' => array_diff_key( $wanted, $current ) );
 	foreach ( array_intersect_key( $wanted, $current ) as $id => $amount ) {
 		if ( $amount !== $current[ $id ] ) $changes['update'][ $id ] = $amount;
@@ -280,22 +180,16 @@ function swg_auth_sync_feature_ids( $connection, $station_id, $raw ) {
 	);
 	foreach ( $changes as $op => $rows ) {
 		if ( ! $rows ) continue;
-		$stmt = oci_parse( $connection, $sql[ $op ] );
-		if ( ! $stmt ) return false;
-		$id = $amount = 0;
-		if ( ! oci_bind_by_name( $stmt, ':station_id', $station_id )
-			|| ! oci_bind_by_name( $stmt, ':feature_id', $id, 32 )
-			|| ( $op !== 'delete' && ! oci_bind_by_name( $stmt, ':amount', $amount, 32 ) ) ) return false;
+		$stmt = $connection->prepare( $sql[ $op ] );
 		foreach ( $rows as $id => $amount ) {
-			if ( ! oci_execute( $stmt, OCI_DEFAULT ) ) return false;
+			$params = array( 'station_id'=>$station_id, 'feature_id'=>$id );
+			if ( $op !== 'delete' ) $params['amount'] = $amount;
+			$stmt->execute( $params );
 		}
-		oci_free_statement( $stmt );
 	}
-	return true;
 }
 
 function swg_auth_write_extract( $connection, $station_id, $entitlement_entitled, $user_id, $access ) {
-	$success = true;
 	$account_extract_subscription_id = 1;
 	$account_extract_plan_id = 1;
 	$account_extract_plan_desc = 'Base';
@@ -328,65 +222,31 @@ function swg_auth_write_extract( $connection, $station_id, $entitlement_entitled
 		if ( $status_desc_override !== '' ) $account_extract_status_desc = $status_desc_override;
 	}
 
-	$account_extract_sql = "
-		MERGE INTO ACCOUNT_EXTRACT target
-		USING (
-			SELECT :station_id USER_ID,
-			       :subscription_id SUBSCRIPTION_ID,
-			       :plan_id PLAN_ID,
-			       :plan_desc PLAN_DESC,
-			       :status STATUS,
-			       :status_desc STATUS_DESC,
-			       TO_DATE(:close_date, 'YYYY-MM-DD HH24:MI:SS') CLOSE_DATE,
-			       :entitled TOTAL_ENTITLED_TIME
-			FROM DUAL
-		) source
-		ON (target.USER_ID = source.USER_ID)
-		WHEN MATCHED THEN UPDATE SET
-			SUBSCRIPTION_ID = source.SUBSCRIPTION_ID,
-			PLAN_ID = source.PLAN_ID,
-			PLAN_DESC = source.PLAN_DESC,
-			STATUS = source.STATUS,
-			STATUS_DESC = source.STATUS_DESC,
-			CLOSE_DATE = source.CLOSE_DATE,
-			TOTAL_ENTITLED_TIME = source.TOTAL_ENTITLED_TIME
-		WHEN NOT MATCHED THEN INSERT (
-			USER_ID, SUBSCRIPTION_ID, PLAN_ID, PLAN_DESC, STATUS,
-			STATUS_DESC, CLOSE_DATE, TOTAL_ENTITLED_TIME
-		) VALUES (
-			source.USER_ID, source.SUBSCRIPTION_ID, source.PLAN_ID,
-			source.PLAN_DESC, source.STATUS, source.STATUS_DESC,
-			source.CLOSE_DATE, source.TOTAL_ENTITLED_TIME)";
-	$statement = oci_parse( $connection, $account_extract_sql );
-	if ( $statement ) {
-		oci_bind_by_name( $statement, ':station_id', $station_id );
-		oci_bind_by_name( $statement, ':subscription_id', $account_extract_subscription_id );
-		oci_bind_by_name( $statement, ':plan_id', $account_extract_plan_id );
-		oci_bind_by_name( $statement, ':plan_desc', $account_extract_plan_desc );
-		oci_bind_by_name( $statement, ':status', $account_extract_status );
-		oci_bind_by_name( $statement, ':status_desc', $account_extract_status_desc );
-		oci_bind_by_name( $statement, ':close_date', $account_extract_close_date );
-		oci_bind_by_name( $statement, ':entitled', $entitlement_entitled );
-		if ( ! oci_execute( $statement, OCI_DEFAULT ) ) {
-			$success = false;
-		}
-		oci_free_statement( $statement );
-	} else {
-		$success = false;
-	}
-
-
-	return $success;
+	$connection->prepare( 'INSERT INTO account_extract
+		(user_id, subscription_id, plan_id, plan_desc, status, status_desc, close_date, total_entitled_time)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (user_id) DO UPDATE SET
+			subscription_id = EXCLUDED.subscription_id, plan_id = EXCLUDED.plan_id,
+			plan_desc = EXCLUDED.plan_desc, status = EXCLUDED.status,
+			status_desc = EXCLUDED.status_desc, close_date = EXCLUDED.close_date,
+			total_entitled_time = EXCLUDED.total_entitled_time' )->execute( array(
+		swg_auth_pg_extract_id( $connection, $station_id ), $account_extract_subscription_id, $account_extract_plan_id,
+		$account_extract_plan_desc, $account_extract_status, $account_extract_status_desc,
+		$account_extract_close_date === '' ? null : $account_extract_close_date,
+		min( 2147483647, max( 0, (int) $entitlement_entitled ) )
+	) );
 }
 
 /**
  * Read native SWG-Source account data for a Station ID.
  *
  * @param int $station_id SWG Station ID.
+ * @param bool $characters_only Skip unrelated profile data for support tickets.
  * @return array
  */
-function swg_auth_get_native_account_data( $station_id ) {
+function swg_auth_get_native_account_data( $station_id, $characters_only = false ) {
 	$data = array(
+		'players' => array(),
 		'account_extract' => array(),
 		'completed_tutorial' => '',
 		'reward_events' => array(),
@@ -398,16 +258,20 @@ function swg_auth_get_native_account_data( $station_id ) {
 	);
 
 	$station_id = absint( $station_id );
-	if ( $station_id < 1 || ! swg_auth_has_oci8() ) {
+	if ( $station_id < 1 || $station_id > 4294967295 || ! swg_auth_has_pgsql() ) {
 		return $data;
 	}
 
-	$connection = swg_auth_oci_connect();
+	$connection = swg_auth_pg_connect();
 	if ( ! $connection ) {
 		return $data;
 	}
 
 	$query_specs = array(
+		'players' => array(
+			'SELECT character_full_name, last_login_time, create_time FROM players WHERE station_id = :station_id ORDER BY character_full_name',
+			'fetch_all' => true,
+		),
 		'account_extract' => array(
 			'SELECT * FROM ACCOUNT_EXTRACT WHERE USER_ID = :station_id',
 			'fetch_all' => false,
@@ -433,7 +297,7 @@ function swg_auth_get_native_account_data( $station_id ) {
 			'fetch_all' => true,
 		),
 		'account_map' => array(
-			'SELECT PARENT_ID, CHILD_ID FROM ACCOUNT_MAP WHERE PARENT_ID = :station_id OR CHILD_ID = :station_id',
+			'SELECT PARENT_ID, CHILD_ID FROM ACCOUNT_MAP WHERE PARENT_ID = :station_id OR CHILD_ID = :child_id',
 			'fetch_all' => true,
 		),
 		'feature_transactions' => array(
@@ -443,35 +307,21 @@ function swg_auth_get_native_account_data( $station_id ) {
 	);
 
 	foreach ( $query_specs as $key => $spec ) {
-		$statement = oci_parse( $connection, $spec[0] );
-		if ( ! $statement ) {
-			continue;
-		}
-		oci_bind_by_name( $statement, ':station_id', $station_id );
-		if ( ! oci_execute( $statement ) ) {
-			oci_free_statement( $statement );
-			continue;
-		}
-
-		if ( $spec['fetch_all'] ) {
-			$rows = array();
-			while ( $row = oci_fetch_array( $statement, OCI_ASSOC + OCI_RETURN_NULLS ) ) {
-				$rows[] = $row;
+		if ( $characters_only && $key !== 'characters' ) continue;
+		try {
+			$statement = $connection->prepare( $spec[0] );
+			$params = array( 'station_id' => $key === 'account_extract'
+				? swg_auth_pg_extract_id( $connection, $station_id ) : swg_auth_pg_station( $station_id ) );
+			if ( $key === 'account_map' ) $params['child_id'] = $params['station_id'];
+			$statement->execute( $params );
+			if ( $spec['fetch_all'] ) {
+				$data[$key] = $statement->fetchAll();
+			} elseif ( $row = $statement->fetch() ) {
+				$data[$key] = $key === 'completed_tutorial' ? $row['COMPLETED_TUTORIAL'] : $row;
 			}
-			$data[ $key ] = $rows;
-		} else {
-			$row = oci_fetch_array( $statement, OCI_ASSOC + OCI_RETURN_NULLS );
-			if ( $row ) {
-				if ( $key === 'completed_tutorial' ) {
-					$data[ $key ] = $row['COMPLETED_TUTORIAL'];
-				} else {
-					$data[ $key ] = $row;
-				}
-			}
+		} catch ( PDOException $e ) {
+			error_log( 'SWG Auth PostgreSQL read failed for ' . $key . '. SQLSTATE ' . $e->getCode() );
 		}
-		oci_free_statement( $statement );
 	}
-
-	oci_close( $connection );
 	return $data;
 }

@@ -53,11 +53,11 @@ try {
     check_alert(ops_read_log($dir,$cursor)['state']==='unavailable');
     file_put_contents($file,"ERROR old\n");
     check_alert(!ops_read_log($dir,$cursor)['counts']);
-    file_put_contents($file,"WARN message <script> &amp;\nFATAL password=privatevalue\nORA-12345:  original message\nWarn",FILE_APPEND);
+    file_put_contents($file,"WARN message <script> &amp;\nFATAL password=privatevalue\nPostgreSQL connection failed:  original message\nWarn",FILE_APPEND);
     $report=ops_read_log($dir,$cursor);
-    check_alert($report['counts']===['warning'=>1,'fatal'=>1,'oracle'=>1]);
+    check_alert($report['counts']===['warning'=>1,'fatal'=>1,'postgresql'=>1]);
     check_alert(strpos(json_encode($report),'privatevalue')===false);
-    check_alert($report['lines']['oracle']===['ORA-12345:  original message']);
+    check_alert($report['lines']['postgresql']===['PostgreSQL connection failed:  original message']);
     check_alert($report['lines']['fatal']===['[Sensitive log line withheld]']);
     file_put_contents($file,"ing next\n",FILE_APPEND);
     check_alert(ops_read_log($dir,$cursor)['lines']['warning']===['Warning next']);
@@ -92,10 +92,10 @@ try {
     check_alert(get_option($prefix.'snapshot')['logMode']==='lines');
     check_alert(!empty(get_option($prefix.'snapshot')['lastLogText']));
     $html=render_alerts();
-    foreach(['Pulse missing','Expected service','Fatal error','Oracle or listener','Warning reported'] as $text)
+    foreach(['Pulse missing','Expected service','Fatal error','PostgreSQL database','Warning reported'] as $text)
         check_alert(strpos($html,$text)!==false);
     check_alert(strpos($html,'privatevalue')===false);
-    check_alert(strpos($html,'ORA-12345:  original message')!==false);
+    check_alert(strpos($html,'PostgreSQL connection failed:  original message')!==false);
     check_alert(strpos($html,'WARN message &lt;script&gt; &amp;amp;')!==false);
     check_alert(substr_count($html,'<details>')===5 && strpos($html,'Confirm Clear Log')!==false);
     check_alert(strpos($html,'<td>Demo</td>')!==false);

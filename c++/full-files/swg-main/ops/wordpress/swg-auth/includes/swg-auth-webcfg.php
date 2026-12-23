@@ -7,6 +7,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 // Is the webcfg action requested?
 if ( isset( $_GET['action'] ) && $_GET['action'] === 'swg-auth-webcfg' ) {
+  $game_dsn = swg_auth_pg_game_dsn( get_option( 'swg-auth-pg-game-dsn', 'swg' ) );
+  $game_user = get_option( 'swg-auth-pg-game-user', 'swg' );
+  if ( ! $game_dsn || ! preg_match( '/^[A-Za-z0-9_.-]+$/D', $game_user ) ) {
+      wp_die( 'Check the PostgreSQL game connection settings.' );
+  }
   // Begin Outputting CFG
 ?>
 [BestineEvents]
@@ -133,10 +138,10 @@ reverseEngineeringBonusMultiplier=<?php echo get_option( 'swg-auth-reverseEngine
 
 [dbProcess]
 centralServerAddress=<?php echo get_option( 'swg-auth-server-ip', '192.168.0.0' ) . PHP_EOL; ?>
-databaseProtocol=<?php echo get_option( 'swg-auth-databaseProtocol', 'OCI' ) . PHP_EOL; ?>
-databasePWD=<?php echo get_option( 'swg-auth-odb-password', 'swg' ) . PHP_EOL; ?>
-databaseUID=<?php echo get_option( 'swg-auth-odb-username', 'swg' ) . PHP_EOL; ?>
-DSN=<?php echo get_option( 'swg-auth-DSN', '//127.0.0.1/swg' ) . PHP_EOL; ?>
+databaseProtocol=POSTGRESQL
+databasePWD=@libpq
+databaseUID=<?php echo $game_user . PHP_EOL; ?>
+DSN=<?php echo $game_dsn . PHP_EOL; ?>
 loaderThreads=<?php echo get_option( 'swg-auth-loaderThreads', '1' ) . PHP_EOL; ?>
 persisterThreads=<?php echo get_option( 'swg-auth-persisterThreads', '1' ) . PHP_EOL; ?>
 sharedLoginMode=<?php echo get_option( 'swg-auth-sharedLoginMode', '' ) === 'on' ? 'true' : 'false'; echo PHP_EOL; ?>
@@ -302,10 +307,11 @@ veteranDebugTriggerAll=<?php echo get_option( 'swg-auth-veteranDebugTriggerAll',
 passthroughMode=<?php echo get_option( 'swg-auth-passthroughMode', '' ) === 'on' ? 'true' : 'false'; echo PHP_EOL; ?>
 
 [LoginServer]
-databasePWD=<?php echo get_option( 'swg-auth-odb-password', 'swg' ) . PHP_EOL; ?>
-databaseUID=<?php echo get_option( 'swg-auth-odb-username', 'swg' ) . PHP_EOL; ?>
+databaseProtocol=POSTGRESQL
+databasePWD=@libpq
+databaseUID=<?php echo $game_user . PHP_EOL; ?>
 developmentMode=<?php echo get_option( 'swg-auth-developmentMode', 'on' ) === 'on' ? 'true' : 'false'; echo PHP_EOL; ?>
-DSN=<?php echo get_option( 'swg-auth-DSN', '//127.0.0.1/swg' ) . PHP_EOL; ?>
+DSN=<?php echo $game_dsn . PHP_EOL; ?>
 easyExternalAccess=<?php echo get_option( 'swg-auth-easyExternalAccess', '' ) === 'on' ? 'true' : 'false'; echo PHP_EOL; ?>
 <?php echo get_option( 'swg-auth-sessionServers', '' ) !== '' ? 'sessionServers=' . get_option( 'swg-auth-sessionServers', '' ) . PHP_EOL : ''; ?>
 sessionType=<?php echo absint( get_option( 'swg-auth-sessionType', '7' ) ) . PHP_EOL; ?>

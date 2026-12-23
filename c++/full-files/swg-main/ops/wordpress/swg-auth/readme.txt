@@ -8,9 +8,11 @@ Requires PHP: 7.4
 License: The Unlicense
 License URI: https://unlicense.org
 
-Star Wars Galaxies Authentication for WordPress with Oracle database integration
+Star Wars Galaxies Authentication for WordPress with PostgreSQL game database integration
 
 == Description ==
+
+PostgreSQL development branch for SWG-Source protocol 272. Requires PHP pdo_pgsql and PostgreSQL 14 or newer for game data. The WordPress database is unchanged. Configure the plugin role in Settings > Database. Configure the game role and its libpq credentials separately. This plugin does not migrate an existing galaxy.
 
 If you're running a Star Wars Galaxies server, now you can use WordPress to manage your users.
 
@@ -39,7 +41,7 @@ Insert one of these in a WordPress Shortcode block on a page with any slug. Leav
 1. Upload the plugin files to the `wp-content/plugins/swg-auth/` directory or install the plugin through the WordPress Admin Panel.
 2. Activate the plugin through the WordPress Admin Panel.
 3. Get the SWG Server Config you need from SWG Auth -> Server Config
-4. Open the dashboard as an administrator after configuring Oracle. Check for account table setup errors.
+4. Open the dashboard as an administrator after configuring PostgreSQL. Check for account table setup errors.
 
 == Empire Strikes Back anniversary ==
 
@@ -59,10 +61,10 @@ Administrators can choose SWG Auth > Server monitor > Restart ops monitor. Check
 
 = 1.0.0 =
 * Added manual and automatic ops monitor recovery with a separate VM timer.
-* Reduced Oracle login writes and added a 30-day subscription countdown, login widget, menu visibility controls and 50-row resource pages.
+* Reduced login writes and added a 30-day subscription countdown, login widget, menu visibility controls and 50-row resource pages.
 * Added Resources-style login, registration, recovery and private profile pages without a membership plugin.
 * Added login and registration limits and prevented account sync after denied game logins.
-* Updated the resource browser, server metrics, command reference and Oracle connection settings.
+* Updated the resource browser, server metrics, command reference and PostgreSQL connection settings.
 
 = 0.18 =
 * Centered the resource selector, resource tables, and single-resource details
@@ -181,7 +183,7 @@ Administrators can choose SWG Auth > Server monitor > Restart ops monitor. Check
 Check Settings > General for membership and default role settings. With pretty permalinks enabled, reserve /login/, /register/, /user/ and /user-edit/ for SWG Auth.
 
 = 0.18 =
-* Security and compatibility update: external authentication now follows the SWG-Source protocol and requires configured secret keys. Oracle resource lookups use bound parameters.
+* Security and compatibility update: external authentication now follows the SWG-Source protocol and requires configured secret keys. PostgreSQL resource lookups use bound parameters.
 
 = 0.17 =
 * New expansion access control features - JTL, Episode 3, and Trials of Obi-Wan flags now available per user

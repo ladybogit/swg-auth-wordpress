@@ -10,41 +10,22 @@ if ( ! defined( 'ABSPATH' ) ) {
 <h3>SWG Settings</h3>
 
 <?php
-// We're going to need OCI8 to look up character names.
-if ( extension_loaded( 'oci8' ) ) {
-  // Do we have a Station ID on file for this account?
-  $station_id = get_user_meta( $user->ID, 'swg-auth-station-id', true );
-  if ( $station_id ) {
-    // If so, ask Oracle for a list of characters on this account.
-    $connection = swg_auth_oci_connect();
-    if ( $connection ) {
-      $station_id_number = absint( $station_id );
-      $statement = oci_parse( $connection, "SELECT * FROM PLAYERS WHERE STATION_ID = :station_id" );
-      oci_bind_by_name( $statement, ':station_id', $station_id_number );
-      $results = oci_execute( $statement );
-      // Create a list of characters.
-      $format = get_option( 'date_format' );
-      echo '<p>Characters associated with this account:</p>';
-      echo '<ul>';
-      while ( $result = oci_fetch_array( $statement, OCI_ASSOC + OCI_RETURN_NULLS ) ) {
-        echo '<li>' . $result['CHARACTER_FULL_NAME'] . ' (Last Login: ' . wp_date( $format, strtotime( $result['LAST_LOGIN_TIME'] ) ) . '; Created: ' . wp_date( $format, strtotime( $result['CREATE_TIME'] ) ) . ')' . '</li>';
-      }
-      echo '</ul>';
-      oci_free_statement( $statement );
-      oci_close( $connection );
-    } else {
-      echo '<p>Unable to connect to the database. Please check your database settings.</p>';
-    }
-  } else {
-    // No Station ID in user meta
-    echo '<p>Station ID unknown. Waiting for next account authentication...</p>';
-  }
-}
-?>
-
-<?php
 $native_station_id = absint( get_user_meta( $user->ID, 'swg-auth-station-id', true ) );
 $native_account = $native_station_id > 0 ? swg_auth_get_native_account_data( $native_station_id ) : array();
+if ( ! $native_station_id ) {
+    echo '<p>Station ID unknown. Waiting for next account authentication...</p>';
+} elseif ( ! empty( $native_account['players'] ) ) {
+    $format = get_option( 'date_format' );
+    $date = static function ( $value ) use ( $format ) {
+        return $value ? wp_date( $format, strtotime( $value . ' UTC' ) ) : 'Unknown';
+    };
+    echo '<p>Characters associated with this account:</p><ul>';
+    foreach ( $native_account['players'] as $result ) {
+        echo '<li>' . esc_html( $result['CHARACTER_FULL_NAME'] . ' (Last Login: ' . $date( $result['LAST_LOGIN_TIME'] ) .
+            '; Created: ' . $date( $result['CREATE_TIME'] ) . ')' ) . '</li>';
+    }
+    echo '</ul>';
+}
 if ( $native_station_id > 0 ) :
 ?>
 <h3>Native SWG-Source Account Data</h3>

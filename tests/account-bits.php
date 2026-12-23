@@ -23,7 +23,7 @@ function get_user_meta($id,$key,$single) {
     return strpos($key,'swg-auth-expansion-')===0?'off':'';
 }
 function update_user_meta(...$args){}
-function swg_auth_sync_account_features_to_oci(...$args){throw new RuntimeException("Unexpected Oracle write");}
+function swg_auth_sync_account_features_to_pgsql(...$args){throw new RuntimeException("Unexpected PostgreSQL write");}
 function swg_auth_sync_native_account_tables(...$args){throw new RuntimeException("Unexpected extract write");}
 function user_can(...$args){return false;}
 function wp_json_encode($data){

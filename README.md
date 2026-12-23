@@ -21,11 +21,13 @@ grantEsbAnniversaryRewardsWeek3=true
 grantEsbAnniversaryRewardsWeek4=true
 ```
 
-### Login and Oracle setup
+**PostgreSQL development branch** · Read [POSTGRESQL.md](POSTGRESQL.md) before installing. WordPress keeps its existing database. This package targets the unfinished PostgreSQL game server.
 
-After updating the plugin or changing the Oracle connection, open the WordPress dashboard as an administrator to prepare the account tables. Check for setup errors before testing game logins. After a failure, wait one minute before retrying setup.
+### Login and PostgreSQL setup
 
-Successful game logins reset the subscription to 30 days and sync account features in one Oracle transaction. The account-bits request reads WordPress permissions without repeating that sync. Oracle connections use one attempt. The rebuilt game web client allows two seconds to connect and eight seconds per request.
+After updating the plugin or changing the PostgreSQL connection, open the WordPress dashboard as an administrator to prepare the account tables. Check for setup errors before testing game logins. After a failure, wait one minute before retrying setup.
+
+Successful game logins reset the subscription to 30 days and sync account features in one PostgreSQL transaction. The account-bits request reads WordPress permissions without repeating that sync. PostgreSQL connections use one attempt. The rebuilt game web client allows two seconds to connect and eight seconds per request.
 
 Resource lists show up to 50 entries per page. Stat sorting applies to the current page.
 
@@ -119,12 +121,12 @@ Use HTTPS before accepting public logins. Web login failures and registration su
 ## Requirements
 - **WordPress:** 5.0 or higher
 - **PHP:** 7.4 or higher (tested up to PHP 8.4)
-- **PHP OCI8 Extension:** Required for Oracle database connectivity
-- **Oracle Database:** For SWG server data
+- **PHP pdo_pgsql extension:** Required for PostgreSQL database connectivity
+- **PostgreSQL 14+:** For SWG server data
 
 ## Features
 - WordPress-based authentication for Star Wars Galaxies servers
-- Oracle database integration via OCI8
+- PostgreSQL game database integration via PDO
 - User account management and approval system
 - Customisable SWG Server Metrics widget and optional server restart monitor
 - Crate-style Resources browser with live game data and stat sorting
@@ -161,9 +163,9 @@ In **SWG Auth → Settings → Secret Keys**, find **SWG_OPS_KEY** below **Login
 
 ### Database Settings
 
-Open **SWG Auth → Settings → Database**. Enter the Oracle username, password, host and port (default `1521`). Choose **SID** for an instance identifier or **Service name** for a named service. Existing installations default to SID.
+Open **SWG Auth → Settings → Database**. Enter the PostgreSQL host, port (default 5432), database name, plugin role, password and TLS mode. Set the game role separately. See [PostgreSQL setup](POSTGRESQL.md) for the upstream build and test steps.
 
-Save changes before clicking **Test saved connection**. The test runs `SELECT 1 FROM DUAL` with the saved credentials. The page also shows the OCI8 and Oracle Client versions. A successful test confirms connectivity. Access to the SWG tables still depends on the Oracle user's permissions.
+Save and click **Test saved connection** to check the server version and core SWG tables. Check account writes separately in staging.
 
 ### Authentication Settings
 Navigate to **SWG Auth → Settings → General** to configure:
@@ -183,7 +185,7 @@ Navigate to **SWG Auth → Settings → General** to configure:
 #### WordPress changes
 
 - Added manual and automatic ops monitor recovery for VMs running the recovery timer.
-- Combined game login writes into one Oracle transaction and removed duplicate account sync from the account-bits request.
+- Combined game login writes into one PostgreSQL transaction and removed duplicate account sync from the account-bits request.
 - Added a subscription countdown, login widget, menu visibility controls and paginated resource lists.
 
 - Added Resources-style login, registration, password recovery and private profile pages. Ultimate Member is no longer required. See [Account pages](#account-pages) for menu links and registration settings.
@@ -192,7 +194,7 @@ Navigate to **SWG Auth → Settings → General** to configure:
 - **Resources** — Open `/resources/` or use `[swg_auth_resources]`. The [crate-style browser](c++/full-files/resource-crate-preview.png) covers 825 classes and subtypes. Choose a row and press **OK** or double-click to open it. **Back** moves up one level. **View all** lists an entire branch. Sort available stats from high to low or low to high. The browser keeps its in-game appearance regardless of **Match Theme**.
 - **SWG Server Metrics** — Under **Appearance → Widgets**, choose Card or Compact and a color scheme. The Resources window is the new default. Widgets previously set to Match theme use this new default until you reselect Match theme. **Hide title** removes the title bar. Other options control the server name, LED, population, capacity bar, status time, uptime, tutorial count, population record and last update.
 - **Admin Commands** — Replaced the execution form with a read-only reference containing 570 unique commands in 22 groups. Search descriptions and syntax, filter by group or source, and copy individual variants. The catalogue combines `MasterCommandsListing1.txt` with the [command spreadsheet](https://docs.google.com/spreadsheets/d/1rHqi61nJEi5LHdSn1xkm0SlZH_AbzneeiU0WM72xS3Y/edit?gid=7441440#gid=7441440).
-- **Oracle** — Added service-name connections, saved-connection testing, driver version details and clearer error reporting. Updated connection timeouts and limited retries to transient failures.
+- Added PostgreSQL connection testing, separate game credentials and TLS mode selection.
 
 #### Optional game-server integrations
 
@@ -210,9 +212,9 @@ Use separate credentials for the support relay and monitor. Live message deliver
 - **Resources Page Layout:** Centered the resource selector, resource tables, and single-resource details.
 - **External Authentication:** Restored expansion, subscription/game bits, tutorial, track, buddy, entitlement, account feature, and admin-level fields.
 - **SWG-Source Integration:** The response preserves the protocol's `message` field and adds data for a matching SWG-Source external-auth server patch.
-- **Account Extract:** Veteran entitled time is synchronized to and read from `ACCOUNT_EXTRACT.TOTAL_ENTITLED_TIME` when the Oracle connection and Station ID are available.
+- **Account Extract:** Veteran entitled time is synchronized to and read from `ACCOUNT_EXTRACT.TOTAL_ENTITLED_TIME` when the PostgreSQL connection and Station ID are available.
 - **Account Extract Login Fill:** Login/profile saves populate `SUBSCRIPTION_ID`, `PLAN_ID`, `PLAN_DESC`, `STATUS`, `STATUS_DESC`, `CLOSE_DATE`, and `TOTAL_ENTITLED_TIME`.
-- **Veteran rewards** use completed days since WordPress registration plus the configured extra account age. Login refreshes the WordPress and Oracle snapshots in seconds and sends completed days in `entitlementEntitledTime`. Legacy first-login grants and manually stored entitled time are replaced on login. Use the extra age override for intentional credits. The first milestone is 90 days before server bonuses.
+- **Veteran rewards** use completed days since WordPress registration plus the configured extra account age. Login refreshes the WordPress and PostgreSQL snapshots in seconds and sends completed days in `entitlementEntitledTime`. Legacy first-login grants and manually stored entitled time are replaced on login. Use the extra age override for intentional credits. The first milestone is 90 days before server bonuses.
 - **Session API:** Added Session API server, session type, Session Login, consumption, logout, play-time, and update interval configuration.
 - **Account-Bits Bridge:** Added a signed HTTP account-bits endpoint and C++ ConnectionServer bridge for per-account expansion/game/subscription bits.
 - **Veteran Reward Authority:** Veteran events and claimed items are read from the native SWG-Source login tables; WordPress no longer writes synthetic milestone or claim records.

@@ -11,7 +11,7 @@ function swg_ops_log_types() {
         'fatal'   => array( 'Error', 'Fatal error or process crash. Check output.log and the affected service.' ),
         'memory'  => array( 'Error', 'Memory allocation failed. Check available memory on the game host.' ),
         'bind'    => array( 'Error', 'Port binding failed. Check for a duplicate service or port conflict.' ),
-        'oracle'  => array( 'Error', 'Oracle or listener error. Check output.log for the ORA or TNS code.' ),
+        'postgresql' => array( 'Error', 'PostgreSQL database error. Check output.log and the server log.' ),
         'error'   => array( 'Error', 'Error or exception reported. Review output.log at this time.' ),
         'warning' => array( 'Warning', 'Warning reported. Review output.log at this time.' ),
         'skipped' => array( 'Warning', 'Log scan limit reached. Some data was skipped.' ),

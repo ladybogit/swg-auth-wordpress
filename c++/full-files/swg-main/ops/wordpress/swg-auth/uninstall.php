@@ -7,8 +7,8 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 
 // Delete installation settings
 delete_option( 'swg_user_defaults' );
-delete_option( 'swg_auth_oci_schema' );
-delete_transient( 'swg_auth_oci_wait' );
+delete_option( 'swg_auth_pgsql_schema' );
+delete_transient( 'swg_auth_pgsql_wait' );
 delete_metadata( 'post', 0, '_swg_auth_menu_visibility', '', true );
 delete_metadata( 'user', 0, 'swg-auth-verified-email', '', true );
 delete_metadata( 'user', 0, 'swg-auth-email-override', '', true );
@@ -20,12 +20,12 @@ foreach (array('swg-buddy-code','swg-buddy-referrer','swg-buddy-status') as $key
 }
 delete_option( 'swg-auth-approval-required' );
 delete_option( 'swg-auth-metrics-data' );
-delete_option( 'swg-auth-odb-username' );
-delete_option( 'swg-auth-odb-password' );
-delete_option( 'swg-auth-odb-sid' );
-delete_option( 'swg-auth-odb-mode' );
-delete_option( 'swg-auth-odb-ip' );
-delete_option( 'swg-auth-odb-port' );
+delete_option( 'swg-auth-pg-username' );
+delete_option( 'swg-auth-pg-password' );
+delete_option( 'swg-auth-pg-name' );
+delete_option( 'swg-auth-pg-sslmode' );
+delete_option( 'swg-auth-pg-ip' );
+delete_option( 'swg-auth-pg-port' );
 delete_option( 'swg-auth-ops' );
 delete_option( 'swg-auth-loginserver-key' );
 delete_option( 'swg-auth-serverutility-key' );
@@ -78,7 +78,8 @@ delete_option( 'swg-auth-Corellian_Corvette_Neutral' );
 delete_option( 'swg-auth-Corellian_Corvette_Rebel' );
 delete_option( 'swg-auth-CraftingContract' );
 delete_option( 'swg-auth-CrowdPleaser' );
-delete_option( 'swg-auth-DSN' );
+delete_option( 'swg-auth-pg-game-dsn' );
+delete_option( 'swg-auth-pg-game-user' );
 delete_option( 'swg-auth-Death_Watch' );
 delete_option( 'swg-auth-DraftSchematicsEnabled' );
 delete_option( 'swg-auth-Geonosian' );
@@ -242,8 +243,8 @@ delete_option( 'swg-auth-newbieTutorialEnabled' );
 delete_option( 'swg-auth-noDataTimeout' );
 delete_option( 'swg-auth-npeSequencersActive' );
 delete_option( 'swg-auth-numTutorialServers' );
-delete_option( 'swg-auth-odb-password' );
-delete_option( 'swg-auth-odb-username' );
+delete_option( 'swg-auth-pg-password' );
+delete_option( 'swg-auth-pg-username' );
 delete_option( 'swg-auth-oldestUnacknowledgedTimeout' );
 delete_option( 'swg-auth-outgoingBufferSize' );
 delete_option( 'swg-auth-overflowLimit' );

@@ -204,7 +204,7 @@ function ops_tls_options( $cfg ) {
 function ops_log_code( $line ) {
     if ( preg_match('/\b(out of memory|cannot allocate memory|bad_alloc)\b/i', $line) ) return 'memory';
     if ( preg_match('/\b(address already in use|bind failed|failed to bind)\b/i', $line) ) return 'bind';
-    if ( preg_match('/\b(ORA-[0-9]{5}|TNS-[0-9]{5})\b/i', $line) ) return 'oracle';
+    if ( preg_match('/\b(PostgreSQL (?:connection failed|error)|SQLSTATE\[?[A-Z0-9]{5}|libpq error)\b/i', $line) ) return 'postgresql';
     if ( preg_match('/\b(fatal|panic|segmentation fault|uncaught exception|core dumped)\b/i', $line) ) return 'fatal';
     if ( preg_match('/\b(error|exception|assertion failed)\b/i', $line) ) return 'error';
     if ( preg_match('/\b(warn|warning)\b/i', $line) ) return 'warning';

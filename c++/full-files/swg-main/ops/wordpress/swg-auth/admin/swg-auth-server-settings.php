@@ -3012,7 +3012,7 @@ function swg_auth_server_settings() {
       'description' => 'databaseProtocol',
       'sanitize_callback' => '', // TODO: A callback function that sanitizes the option's value.
       'show_in_rest' => false,
-      'default' => 'OCI'
+      'default' => 'POSTGRESQL'
     )
   );
 
@@ -3030,19 +3030,24 @@ function swg_auth_server_settings() {
 
   register_setting(
     'swg-auth-advanced-server-settings',
-    'swg-auth-DSN',
+    'swg-auth-pg-game-dsn',
     array(
       'type' => 'string',
       'description' => 'DSN',
-      'sanitize_callback' => '', // TODO: A callback function that sanitizes the option's value.
+      'sanitize_callback' => static function ( $value ) {
+        $dsn = swg_auth_pg_game_dsn( $value );
+        if ( $dsn !== '' ) return $dsn;
+        add_settings_error( 'swg-auth-pg-game-dsn', 'invalid_dsn', 'Enter a PostgreSQL database name or libpq host, port, dbname, service and sslmode parameters without credentials.' );
+        return get_option( 'swg-auth-pg-game-dsn', 'swg' );
+      },
       'show_in_rest' => false,
-      'default' => '//127.0.0.1/swg'
+      'default' => 'swg'
     )
   );
 
   add_settings_field(
-    'swg-auth-DSN',
-    'DSN',
+    'swg-auth-pg-game-dsn',
+    'Game PostgreSQL DSN (database name or libpq connection string, no credentials)',
     'swg_auth_DSN_html',
     'swg-auth-advanced-server-settings',
     'swg-auth-advanced-server-settings',
@@ -7960,13 +7965,13 @@ function swg_auth_grantElderBuff_html( $args ) {
 
 function swg_auth_databaseProtocol_html( $args ) {
   ?>
-  <input type="text" name="swg-auth-databaseProtocol" value="<?php echo esc_attr( get_option( 'swg-auth-databaseProtocol' ) ); ?>">
+  <input type="text" readonly name="swg-auth-databaseProtocol" value="POSTGRESQL">
   <?php
 }
 
 function swg_auth_DSN_html( $args ) {
   ?>
-  <input type="text" name="swg-auth-DSN" value="<?php echo esc_attr( get_option( 'swg-auth-DSN' ) ); ?>">
+  <input type="text" name="swg-auth-pg-game-dsn" value="<?php echo esc_attr( get_option( 'swg-auth-pg-game-dsn', 'swg' ) ); ?>">
   <?php
 }
 

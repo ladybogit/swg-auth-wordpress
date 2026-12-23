@@ -12,6 +12,8 @@ Star Wars Galaxies Authentication for WordPress
 
 == Description ==
 
+PostgreSQL development branch for SWG-Source protocol 272. Requires PHP pdo_pgsql and PostgreSQL 14 or newer for game data. The WordPress database is unchanged. Configure the plugin role in Settings > Database. Configure the game role and its libpq credentials separately. This plugin does not migrate an existing galaxy.
+
 If you're running a Star Wars Galaxies server, now you can use WordPress to manage your users.
 
 == Installation ==
@@ -19,7 +21,7 @@ If you're running a Star Wars Galaxies server, now you can use WordPress to mana
 1. Upload the plugin files to the `wp-content/plugins/swg-auth/` directory or install the plugin through the WordPress Admin Panel.
 2. Activate the plugin through the WordPress Admin Panel.
 3. Get the SWG Server Config you need from SWG Auth -> Server Config
-4. Open the dashboard as an administrator after configuring Oracle. Check for account table setup errors.
+4. Open the dashboard as an administrator after configuring PostgreSQL. Check for account table setup errors.
 
 == Optional monitor recovery ==
 
@@ -31,10 +33,10 @@ Administrators can choose SWG Auth > Server monitor > Restart ops monitor. Check
 
 = 1.0.0 =
 * Added manual and automatic ops monitor recovery with a separate VM timer.
-* Reduced Oracle login writes and added a 30-day subscription countdown, login widget, menu visibility controls and 50-row resource pages.
+* Reduced login writes and added a 30-day subscription countdown, login widget, menu visibility controls and 50-row resource pages.
 * Added Resources-style login, registration, recovery and private profile pages without a membership plugin.
 * Added login and registration limits and prevented account sync after denied game logins.
-* Updated the resource browser, server metrics, command reference and Oracle connection settings.
+* Updated the resource browser, server metrics, command reference and PostgreSQL connection settings.
 
 = 0.13 =
 * Add server settings to admin dashboard (beta)
