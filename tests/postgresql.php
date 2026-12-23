@@ -32,6 +32,7 @@ function esc_url($s){return htmlspecialchars($s);}
 require __DIR__.'/../swg-auth/includes/swg-auth-pgsql.php';
 require __DIR__.'/../swg-auth/includes/swg-auth-subscription.php';
 require __DIR__.'/../swg-auth/includes/swg-auth-account-store.php';
+require __DIR__.'/../swg-auth/includes/swg-auth-tickets.php';
 require __DIR__.'/../swg-auth/public/swg-auth-resources.php';
 $options['swg-auth-pg-name']='swg;host=other';
 check_pg(!swg_auth_pg_config());
@@ -69,6 +70,9 @@ check_pg($data['completed_tutorial']==='N' && (int)$data['account_extract']['TOT
 check_pg($data['account_extract']['CLOSE_DATE']===gmdate('Y-m-d H:i:s',1800000000));
 check_pg($data['characters'][0]['CHARACTER_NAME']==='Arden' && $data['players'][0]['CHARACTER_FULL_NAME']==='Arden');
 check_pg(swg_auth_get_native_account_data($station,true)['characters']===$data['characters']);
+check_pg($data['characters_loaded'] && isset(swg_crs_characters($station)['1:1234567890123']));
+check_pg(swg_crs_characters(42,$message,$unavailable)===[] && !$unavailable);
+check_pg(swg_crs_characters(4294967296,$message,$unavailable)===[] && $unavailable);
 check_pg((int)$data['account_map'][0]['PARENT_ID']===12);
 $db->exec('UPDATE account_extract SET user_id=-294967296 WHERE user_id=4000000000');
 unset($meta['swg-auth-account-extract-plan-desc']);

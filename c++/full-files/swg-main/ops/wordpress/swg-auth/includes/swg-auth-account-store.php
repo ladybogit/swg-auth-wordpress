@@ -252,6 +252,7 @@ function swg_auth_get_native_account_data( $station_id, $characters_only = false
 		'reward_events' => array(),
 		'reward_items' => array(),
 		'characters' => array(),
+		'characters_loaded' => false,
 		'extra_slots' => array(),
 		'account_map' => array(),
 		'feature_transactions' => array(),
@@ -313,9 +314,10 @@ function swg_auth_get_native_account_data( $station_id, $characters_only = false
 			$params = array( 'station_id' => $key === 'account_extract'
 				? swg_auth_pg_extract_id( $connection, $station_id ) : swg_auth_pg_station( $station_id ) );
 			if ( $key === 'account_map' ) $params['child_id'] = $params['station_id'];
-			$statement->execute( $params );
+			if ( ! $statement->execute( $params ) ) continue;
 			if ( $spec['fetch_all'] ) {
 				$data[$key] = $statement->fetchAll();
+				if ( 'characters' === $key ) $data['characters_loaded'] = is_array( $data[$key] );
 			} elseif ( $row = $statement->fetch() ) {
 				$data[$key] = $key === 'completed_tutorial' ? $row['COMPLETED_TUTORIAL'] : $row;
 			}

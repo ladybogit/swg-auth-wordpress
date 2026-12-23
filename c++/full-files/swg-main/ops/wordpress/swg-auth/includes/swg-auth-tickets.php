@@ -9,7 +9,7 @@ function swg_crs_table() {
 
 add_action( 'init', function () {
     global $wpdb;
-    if ( '1' === get_option( 'swg_crs_schema' ) ) {
+    if ( '2' === get_option( 'swg_crs_schema' ) ) {
         return;
     }
     require_once ABSPATH . 'wp-admin/includes/upgrade.php';
@@ -26,13 +26,14 @@ add_action( 'init', function () {
         body text NOT NULL,
         state varchar(24) NOT NULL DEFAULT '',
         created datetime NOT NULL,
+        mail_due datetime DEFAULT NULL,
         PRIMARY KEY  (id),
         KEY thread (parent,id),
         KEY queue (state,id),
         KEY owner (author,parent)
     ) " . $wpdb->get_charset_collate() . ';' );
     if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) === $table ) {
-        update_option( 'swg_crs_schema', '1' );
+        if ( $wpdb->get_var( "SHOW COLUMNS FROM $table LIKE 'mail_due'" ) ) update_option( 'swg_crs_schema', '2' );
     }
 } );
 
@@ -44,16 +45,28 @@ function swg_crs_station( $user ) {
     return absint( get_user_meta( $user, 'swg-auth-station-id', true ) );
 }
 
-function swg_crs_characters( $station ) {
+function swg_crs_characters( $station, &$message = null, &$unavailable = null ) {
+    $unavailable = false;
     $list = array();
+    $message = '';
     if ( ! $station ) {
+        $message = 'No Station ID is linked to this account. Sign in to the game with this account, then refresh this page.';
         return $list;
     }
-    foreach ( swg_auth_get_native_account_data( $station, true )['characters'] as $row ) {
-        if ( ! in_array( (string) $row['ENABLED'], array( 'Y', '1' ), true ) || ! trim( $row['CHARACTER_NAME'] ) || empty( $row['OBJECT_ID'] ) ) {
+    $account = swg_auth_get_native_account_data( $station, true );
+    if ( empty( $account['characters_loaded'] ) ) {
+        $unavailable = true;
+        $message = 'Character lookup is unavailable. Try again later or contact the site administrator.';
+        return $list;
+    }
+    foreach ( $account['characters'] as $row ) {
+        if ( ! in_array( trim( (string) $row['ENABLED'] ), array( 'Y', '1' ), true ) || ! trim( $row['CHARACTER_NAME'] ) || empty( $row['OBJECT_ID'] ) ) {
             continue;
         }
         $list[ $row['CLUSTER_ID'] . ':' . $row['OBJECT_ID'] ] = $row;
+    }
+    if ( ! $list ) {
+        $message = 'No enabled characters were found for your linked Station ID. Check your game account or create a character, then refresh this page.';
     }
     return $list;
 }
@@ -154,7 +167,7 @@ function swg_crs_render( $agent ) {
         array_unshift( $messages, $t );
         foreach ( $messages as $m ) {
             $staff = $m->parent && $m->state;
-            $label = $staff ? 'CRS' : 'Player';
+            $label = $staff ? 'CRS' : ( $m->parent && ! empty( $m->avatar ) ? 'Player · ' . $m->avatar : 'Player' );
             if ( $staff && $agent ) {
                 $label .= ' #' . $m->author . ' · ' . $m->state;
             }
@@ -196,9 +209,9 @@ function swg_crs_render( $agent ) {
         if ( $paginate ) echo '</nav>';
     }
     if ( ! $id && ! $agent ) {
-        $chars = swg_crs_characters( swg_crs_station( get_current_user_id() ) );
+        $chars = swg_crs_characters( swg_crs_station( get_current_user_id() ), $message );
         if ( ! $chars ) {
-            echo '<p>No enabled characters found. Check your linked account.</p></section>';
+            echo '<p>' . esc_html( $message ) . '</p></section>';
             return ob_get_clean();
         }
         echo '<h3>New ticket</h3>';
@@ -217,7 +230,7 @@ function swg_crs_render( $agent ) {
     }
     echo '<p><label>Message<br><textarea rows="5" cols="55" style="max-width:100%" required name="body" maxlength="' . ( $agent ? 240 : 4000 ) . '"></textarea></label></p>';
     if ( $agent ) {
-        echo '<p>StationChat will send your reply in game (240 UTF-8 bytes maximum). Offline characters receive a generic mail instead. The full reply stays on this ticket.</p>';
+        echo '<p>StationChat sends your reply (240 UTF-8 bytes maximum) to online characters on this Station ID. If the player hasn’t replied in game or here after 10 minutes, one reminder goes to the ticket character by in-game mail.</p>';
         if ( ! defined( 'SWG_CRS_KEY' ) || strlen( SWG_CRS_KEY ) < 32 ) {
             echo '<p><strong>Relay key missing. Replies will remain queued until the relay is configured.</strong></p>';
         }
@@ -268,31 +281,90 @@ function swg_crs_bridge_auth( $request ) {
 }
 
 // Claim exactly once. An ambiguous delivery stays in dispatch for manual review.
+function swg_crs_player_reply( $request ) {
+    global $wpdb;
+    $table = swg_crs_table();
+    $id = absint( $request->get_param( 'ticket' ) );
+    $station = absint( $request->get_param( 'station' ) );
+    $cluster = absint( $request->get_param( 'cluster' ) );
+    $name = strtolower( (string) $request->get_param( 'avatar' ) );
+    $body = sanitize_textarea_field( (string) $request->get_param( 'body' ) );
+    $event = (string) $request->get_param( 'event' );
+    $reject = array( 'accepted' => false );
+    if ( ! $station || ! $cluster || ! $name || '' === $body || strlen( $body ) > 4000 ||
+        ! preg_match( '/^crs-[a-f0-9]{24}$/D', $event ) ) return $reject;
+    // Retries must not follow a newer staff message to another thread.
+    if ( $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $table WHERE parent<>0 AND object_id=%s LIMIT 1", $event ) ) ) {
+        return array( 'accepted' => true );
+    }
+    if ( ! $id ) {
+        $id = (int) $wpdb->get_var( $wpdb->prepare(
+            "SELECT t.id FROM $table t JOIN $table m ON m.parent=t.id
+             WHERE t.parent=0 AND t.state='open' AND t.station=%d AND t.galaxy=%d
+             AND m.state IN ('chat_sent','waiting','offline_mail','dispatch')
+             ORDER BY m.id DESC LIMIT 1", $station, $cluster ) );
+        if ( ! $id ) return $reject;
+    }
+    $ticket = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $table WHERE id=%d AND parent=0 AND state='open' AND station=%d AND galaxy=%d", $id, $station, $cluster ) );
+    if ( ! $ticket || swg_crs_station( $ticket->author ) !== $station ) return $reject;
+    $chars = swg_crs_characters( $station, $reason, $unavailable );
+    if ( $unavailable ) return new WP_Error( 'lookup', 'Retry later.', array( 'status' => 503 ) );
+    foreach ( $chars as $char ) {
+        if ( (int) $char['CLUSTER_ID'] !== $cluster || strtolower( explode( ' ', trim( $char['CHARACTER_NAME'] ) )[0] ) !== $name ) continue;
+        // One relay per spool. Replaying the same receipt after an HTTP timeout is harmless.
+        $saved = $wpdb->query( $wpdb->prepare(
+            "INSERT INTO $table (parent,author,avatar,object_id,body,created)
+             SELECT id,author,%s,%s,%s,UTC_TIMESTAMP() FROM $table
+             WHERE id=%d AND state='open' AND NOT EXISTS (SELECT 1 FROM $table r WHERE r.parent=%d AND r.object_id=%s)",
+            $char['CHARACTER_NAME'], $event, $body, $id, $id, $event ) );
+        if ( false === $saved ) return new WP_Error( 'save', 'Retry later.', array( 'status' => 503 ) );
+        return array( 'accepted' => true );
+    }
+    return $reject;
+}
+
 function swg_crs_dispatch( $request ) {
     global $wpdb;
     $table = swg_crs_table();
+    if ( $request->get_param( 'event' ) ) return swg_crs_player_reply( $request );
     $id = absint( $request->get_param( 'id' ) );
     if ( $id ) {
         $state = $request->get_param( 'result' );
-        if ( ! in_array( $state, array( 'chat_sent', 'offline_mail', 'no_avatar', 'unavailable', 'ignored', 'failed' ), true ) ) {
+        if ( ! in_array( $state, array( 'chat_sent', 'waiting', 'offline_mail', 'no_avatar', 'unavailable', 'ignored', 'failed' ), true ) ) {
             return new WP_Error( 'bad_result', 'Invalid result.', array( 'status' => 400 ) );
         }
-        $wpdb->update( $table, array( 'state' => $state ), array( 'id' => $id, 'state' => 'dispatch' ) );
+        $due = in_array( $state, array( 'chat_sent', 'waiting' ), true ) ? gmdate( 'Y-m-d H:i:s', time() + 600 ) : null;
+        $wpdb->update( $table, array( 'state' => $state, 'mail_due' => $due ), array( 'id' => $id, 'state' => 'dispatch' ) );
         return array( 'ok' => $state === $wpdb->get_var( $wpdb->prepare( "SELECT state FROM $table WHERE id=%d", $id ) ) );
     }
-    $row = $wpdb->get_row( "SELECT * FROM $table WHERE state='queued' ORDER BY id LIMIT 1" );
-    if ( ! $row || 1 !== $wpdb->update( $table, array( 'state' => 'dispatch' ), array( 'id' => $row->id, 'state' => 'queued' ) ) ) {
-        return array( 'id' => 0 );
-    }
+    // Only the latest unanswered staff message on an open thread can trigger mail.
+    $row = $wpdb->get_row( "SELECT m.* FROM $table m JOIN $table t ON t.id=m.parent AND t.state='open'
+        WHERE m.state='queued' OR (m.state IN ('chat_sent','waiting') AND m.mail_due<=UTC_TIMESTAMP()
+        AND NOT EXISTS (SELECT 1 FROM $table n WHERE n.parent=m.parent AND n.id>m.id))
+        ORDER BY m.id LIMIT 1" );
+    $none = array( 'id' => 0 );
+    if ( ! $row ) return $none;
+    $reminder = 'queued' !== $row->state;
     $t = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $table WHERE id=%d AND parent=0", $row->parent ) );
-    $key = $t ? $t->galaxy . ':' . $t->object_id : '';
-    $chars = $t && swg_crs_station( $t->author ) === (int) $t->station ? swg_crs_characters( $t->station ) : array();
-    if ( ! isset( $chars[ $key ] ) || $chars[ $key ]['CHARACTER_NAME'] !== $t->avatar ) {
-        $wpdb->update( $table, array( 'state' => 'unverified' ), array( 'id' => $row->id ) );
-        return array( 'id' => 0 );
+    $chars = $t && swg_crs_station( $t->author ) === (int) $t->station ? swg_crs_characters( $t->station, $reason, $unavailable ) : array();
+    if ( ! empty( $unavailable ) ) return $none;
+    $target = null;
+    foreach ( $chars as $char ) {
+        if ( (int) $char['CLUSTER_ID'] !== (int) $t->galaxy ) continue;
+        if ( ! $target || (string) $char['OBJECT_ID'] === (string) $t->object_id ) $target = $char;
     }
+    $state = $target ? 'dispatch' : 'unverified';
+    $latest = $reminder ? ' AND n.id IS NULL' : '';
+    $claimed = $wpdb->query( $wpdb->prepare(
+        "UPDATE $table m JOIN $table t ON t.id=m.parent AND t.state='open'
+         LEFT JOIN $table n ON n.parent=m.parent AND n.id>m.id
+         SET m.state=%s, m.mail_due=NULL WHERE m.id=%d AND m.state=%s $latest", $state, $row->id, $row->state ) );
+    if ( ! $target || 1 !== $claimed ) return $none;
+    $hint = "Reply with /tell CRS_C3P0 your message";
     return array( 'id' => (int) $row->id, 'station' => (int) $t->station, 'cluster' => (int) $t->galaxy,
-        'name' => explode( ' ', trim( $t->avatar ) )[0], 'message' => '[CRS #' . $t->id . '] ' . $row->body );
+        'name' => explode( ' ', trim( $target['CHARACTER_NAME'] ) )[0], 'reminder' => $reminder,
+        'message' => $reminder ? "Support replied to ticket #$t->id. $hint or visit My tickets on the website."
+            : "[CRS_C3P0] $row->body | $hint" );
 }
 
 add_action( 'rest_api_init', function () {

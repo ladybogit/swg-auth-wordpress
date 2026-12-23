@@ -9,12 +9,47 @@
 #include <fstream>
 #include <locale>
 #include <string>
+#include <unistd.h>
+#include <vector>
+#include <algorithm>
 
 namespace support {
 struct Job {
     uint32_t station;
     std::u16string address, name, text;
+    bool reminder = false;
 };
+
+inline bool isSupportName(std::u16string name) {
+    for (auto& c : name) if (c >= u'A' && c <= u'Z') c += u'a' - u'A';
+    return name == u"crs_c3p0" || name == u"crs";
+}
+
+// Only the authenticated gateway avatar supplies the station and galaxy.
+template<class Avatar>
+bool reply(Avatar* sender, const std::u16string& address, const std::u16string& body) {
+    const char* dir = std::getenv("SWG_CRS_DIR");
+    if (!dir || !*dir || !sender || !sender->IsOnline() || !sender->GetUserId() ||
+        address != sender->GetAddress() || body.empty() || body.size() > 512) return false;
+    try {
+        std::wstring_convert<std::codecvt_utf8_utf16<char16_t>, char16_t> utf;
+        auto text = utf.to_bytes(body);
+        if (text.find_first_not_of(" \t\r\n") == std::string::npos || text.find('\0') != std::string::npos) return false;
+        std::replace(text.begin(),text.end(),'\n',' ');
+        std::replace(text.begin(),text.end(),'\r',' ');
+        std::string path = std::string(dir) + "/incoming-XXXXXX";
+        int fd = mkstemp(&path[0]);
+        if (fd < 0) return false;
+        close(fd);
+        std::ofstream file(path);
+        file << sender->GetUserId() << '\n' << utf.to_bytes(address) << '\n'
+             << utf.to_bytes(sender->GetName()) << '\n' << text << '\n';
+        file.close();
+        if (file && std::rename(path.c_str(), (path+".reply").c_str()) == 0) return true;
+        std::remove(path.c_str());
+    } catch (...) {}
+    return false;
+}
 
 // Run on the gateway thread, where the online avatar cache is maintained.
 template<class Avatars, class Mail, class Client>
@@ -22,23 +57,27 @@ const char* deliver(const Job& job, Avatars& avatars, Mail& mail, Client& client
     auto* system = avatars.GetAvatar(u"SYSTEM", job.address);
     if (!system || !system->IsOnline())
         return "unavailable";
-    auto* target = avatars.GetAvatar(job.name, job.address);
-    if (!target || !job.station || target->GetUserId() != job.station || target == system)
-        return "no_avatar";
-    if (target->IsIgnored(system))
-        return "ignored";
-    if (target->IsOnline()) {
-        client.SendInstantMessageUpdate(system, target, job.text, u"");
-        return "chat_sent";
+    if (!job.station) return "no_avatar";
+    if (!job.reminder) {
+        bool sent = false;
+        for (auto* avatar : avatars.GetOnlineAvatars()) {
+            if (!avatar || avatar == system || !avatar->IsOnline() || avatar->GetAddress() != job.address ||
+                avatar->GetUserId() != job.station || avatar->IsIgnored(system)) continue;
+            client.SendInstantMessageUpdate(system, avatar, job.text, u"");
+            sent = true;
+        }
+        return sent ? "chat_sent" : "waiting";
     }
-
+    auto* target = avatars.GetAvatar(job.name, job.address);
+    if (!target || target->GetUserId() != job.station || target == system) return "no_avatar";
+    if (target->IsIgnored(system)) return "ignored";
     PersistentMessage message{};
     message.header.avatarId = target->GetAvatarId();
     message.header.sentTime = static_cast<uint32_t>(std::time(nullptr));
     message.header.fromName = u"CRS";
     message.header.fromAddress = target->GetAddress();
-    message.header.subject = u"CRS tick upadate";
-    message.message = u"CRS have tryed contacting you but you were off line please update your ticket when your read";
+    message.header.subject = u"Support ticket reminder";
+    message.message = job.text;
     mail.StoreMessage(message);
     return "offline_mail";
 }
@@ -58,19 +97,20 @@ void poll(Dispatch dispatch) {
     if (std::rename((base + "ready").c_str(), active.c_str()) != 0) return;
 
     std::ifstream input(active);
-    std::string id, station, address, name, body;
+    std::string id, station, address, name, body, mode;
     std::getline(input, id);
     const char* status = "failed";
     try {
         if (std::getline(input, station) && std::getline(input, address) &&
             std::getline(input, name) && std::getline(input, body) &&
-            !name.empty() && !body.empty() && body.size() <= 300 &&
+            !name.empty() && !body.empty() && body.size() <= 420 &&
             station.find_first_not_of("0123456789") == std::string::npos) {
+            std::getline(input, mode);
             const auto uid = std::stoull(station);
             std::wstring_convert<std::codecvt_utf8_utf16<char16_t>, char16_t> utf;
             if (uid && uid <= UINT32_MAX)
                 status = dispatch(Job{static_cast<uint32_t>(uid), utf.from_bytes(address),
-                                      utf.from_bytes(name), utf.from_bytes(body)});
+                                      utf.from_bytes(name), utf.from_bytes(body), mode == "reminder"});
         }
     } catch (...) {
         // StationAPI also throws SQLite3Exception, which is not a std::exception.
