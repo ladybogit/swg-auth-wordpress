@@ -36,7 +36,7 @@ if ( isset( $_GET['action'] ) && $_GET['action'] === 'swg-auth' ) {
     // If it's incorrect, stop immediately
     status_header( 401 );
     header( 'Content-Type: application/json' );
-    echo wp_json_encode( array( 'message' => 'Invalid authentication configuration' ) );
+    echo wp_json_encode( array( 'message' => 'A problem with the login settings, there is. Contact an administrator, you must.' ) );
     die;
   }
 
@@ -52,7 +52,7 @@ if ( isset( $_GET['action'] ) && $_GET['action'] === 'swg-auth' ) {
   // Check if the authentication request returned an error
   if ( ! ( $user instanceof WP_User ) || 0 !== strcasecmp( $username, $user->user_login ) ) {
     swg_auth_record_attempt( $attempt_key );
-    $response['message'] = 'Incorrect username or password';
+    $response['message'] = 'Incorrect, your username or password is. Try again, you must.';
 
   // WordPress Administrators are always let in
   } elseif ( user_can( $user, 'administrator' ) ) {
@@ -60,11 +60,11 @@ if ( isset( $_GET['action'] ) && $_GET['action'] === 'swg-auth' ) {
 
   // Check if the user is banned
   } elseif ( get_user_meta( $user->ID, 'swg-auth-banned', true ) === 'on' ) {
-    $response['message'] = 'This account has been banned';
+    $response['message'] = 'Banned, this account has been.';
 
   // Check if approval is required and if the user is approved
   } elseif ( get_option( 'swg-auth-approval-required' ) === 'on' && get_user_meta( $user->ID, 'swg-auth-approved', true ) !== 'on' ) {
-    $response['message'] = 'This account has not yet been approved';
+    $response['message'] = 'Approved, your account is not yet. Patience, young Padawan.';
 
   // If we're this far along, success!
   } else {

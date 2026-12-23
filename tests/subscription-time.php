@@ -22,13 +22,17 @@ verify_window(swg_auth_subscription_close_date(1)==='2027-01-01 00:00:00');
 
 // Exercise the real auth handler, including its exit, with a local login fixture.
 class WP_User {public $ID=1, $user_login='player', $user_registered='2025-01-01 00:00:00';}
-function get_option($name,$default=''){return $name==='swg-auth-loginserver-key'?'fixture':$default;}
+function get_option($name,$default=''){
+    if ($name==='swg-auth-approval-required' && ($GLOBALS['argv'][1]??'')==='pending') return 'on';
+    return $name==='swg-auth-loginserver-key'?'fixture':$default;
+}
 function nocache_headers(){}
 function wp_unslash($v){return $v;}
 function swg_auth_station_id_from_wire($id){return 0;}
 function swg_auth_attempt_key(...$args){return 'test';}
 function get_transient($key){return false;}
-function wp_authenticate_username_password(...$args){return isset($GLOBALS['argv'][1])?false:new WP_User();}
+function wp_authenticate_username_password(...$args){return ($GLOBALS['argv'][1]??'')==='failed'?false:new WP_User();}
+if (($argv[1]??'')==='banned') update_user_meta(1,'swg-auth-banned','on');
 function swg_auth_record_attempt($key){}
 function user_can(...$args){return false;}
 function swg_buddy_credit($id){}
@@ -43,7 +47,12 @@ ob_start();
 register_shutdown_function(function() use ($before,$argv,$start){
     $response=json_decode(ob_get_clean(),true);
     if (isset($argv[1])) {
-        verify_window($response['message']==='Incorrect username or password');
+        $errors=[
+            'failed'=>'Incorrect, your username or password is. Try again, you must.',
+            'banned'=>'Banned, this account has been.',
+            'pending'=>'Approved, your account is not yet. Patience, young Padawan.',
+        ];
+        verify_window($response['message']===$errors[$argv[1]]);
         verify_window(get_user_meta(1,'swg-auth-subscription-until',true)===$start+31*86400);
     } else {
         verify_window($response['message']==='success');

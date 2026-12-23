@@ -114,7 +114,7 @@ function swg_auth_record_attempt( $key ) {
 }
 
 function swg_auth_wait_error() {
-    return new WP_Error( 'swg_wait', 'Too many attempts. Please try again in 10 minutes.' );
+    return new WP_Error( 'swg_wait', 'Too many attempts, you have made. Wait 10 minutes, then try again.' );
 }
 
 function swg_auth_check_web_limit( $scope ) {

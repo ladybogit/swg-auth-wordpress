@@ -171,7 +171,7 @@ void ClientConnection::validateClient(const std::string & id, const std::string 
 
     // make sure username isn't too long
     if (lcaseId.length() > MAX_ACCOUNT_NAME_LENGTH) {
-        ErrorMessage err("Login Failed", "Account name is too long!");
+        ErrorMessage err("Login Failed", "Too long, your account name is.");
         this->send(err, true);
         return;
     }
@@ -179,7 +179,7 @@ void ClientConnection::validateClient(const std::string & id, const std::string 
     // the station id is derived with the scheme recorded in the login database
     DatabaseConnection const & database = DatabaseConnection::getInstance();
     if (!database.hasStationIdScheme()) {
-        ErrorMessage err("Login Failed", "The login server is starting. Please try again shortly.");
+        ErrorMessage err("Login Failed", "Still starting, the login server is. Try again shortly, young Padawan.");
         this->send(err, true);
         return;
     }
@@ -218,7 +218,7 @@ void ClientConnection::validateClient(const std::string & id, const std::string 
             }
             else
             {
-                ErrorMessage err("Login Failed", "request failed");
+                ErrorMessage err("Login Failed", "Failed, the login request has. Try again shortly.");
                 this->send(err, true);
             }
         }

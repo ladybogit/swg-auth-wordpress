@@ -1249,7 +1249,7 @@ LoginServer::onValidateClient(StationId suid, const std::string &username, Clien
     // Replies are routed by Station ID, so only the original connection may own it.
     if (!m_validatedClientMap.insert(std::make_pair(suid, conn)).second) {
         LOG("LoginClientConnection", ("Rejected second login connection for stationId (%u); original connection still active", suid));
-        ErrorMessage err("Login Failed", "This account already has an active login connection. Close the other client or wait for it to disconnect, then try again.");
+        ErrorMessage err("Login Failed", "Already connected, this account is. Close the other client or wait for it to disconnect, then try again.");
         conn->send(err, true);
         return;
     }
