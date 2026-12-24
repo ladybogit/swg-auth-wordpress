@@ -36,6 +36,9 @@ body.swg-profile {
 }
 .swg-support .swg-crs .crs-staff {border-left:3px solid #78c9c6; background:#103139;}
 .swg-support .swg-crs article p {margin:6px 0 0; color:white; font-size:15px;}
+.swg-support .crs-categories {display:flex; flex-wrap:wrap; gap:6px; margin:12px 0;}
+.swg-support .crs-categories a {padding:5px 10px; border:1px solid #579598; border-radius:5px; color:#e2ffff; background:#102d36; font-size:14px; text-decoration:none;}
+.swg-support .crs-categories :is(a:hover,a:focus,.button-primary) {background:#226974; border-color:#83f0ed;}
 .swg-crate :where(button, select, label, input[type=radio], form, table, td, tr, tbody) {
   all: revert;
   box-sizing: border-box;

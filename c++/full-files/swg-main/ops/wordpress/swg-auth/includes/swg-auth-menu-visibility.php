@@ -12,6 +12,7 @@ function swg_auth_menu_visibility_field( $item_id ) {
                 <option value="all" <?php selected( $value, '' ); ?>>Everyone</option>
                 <option value="guest" <?php selected( $value, 'guest' ); ?>>Logged-out visitors only</option>
                 <option value="member" <?php selected( $value, 'member' ); ?>>Logged-in users only</option>
+                <option value="staff" <?php selected( $value, 'staff' ); ?>>Staff and admins</option>
             </select>
         </label>
         <span class="description">Hiding this item also hides its submenu.</span>
@@ -30,7 +31,7 @@ function swg_auth_save_menu_visibility( $menu_id, $item_id ) {
     $value = $values[ $item_id ];
     if ( 'all' === $value ) {
         delete_post_meta( $item_id, '_swg_auth_menu_visibility' );
-    } elseif ( in_array( $value, array( 'member', 'guest' ), true ) ) {
+    } elseif ( in_array( $value, array( 'member', 'guest', 'staff' ), true ) ) {
         update_post_meta( $item_id, '_swg_auth_menu_visibility', $value );
     }
 }
@@ -42,7 +43,8 @@ function swg_auth_visible_menu_items( $items ) {
     $parents = array();
     foreach ( $items as $item ) {
         $parents[ $item->ID ] = (int) $item->menu_item_parent;
-        if ( get_post_meta( $item->ID, '_swg_auth_menu_visibility', true ) === $hide ) {
+        $visibility = get_post_meta( $item->ID, '_swg_auth_menu_visibility', true );
+        if ( $visibility === $hide || ( 'staff' === $visibility && ! swg_crs_staff_portal_access() ) ) {
             $hidden[ $item->ID ] = true;
         }
     }

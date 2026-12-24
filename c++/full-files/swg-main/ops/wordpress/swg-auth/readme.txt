@@ -20,7 +20,7 @@ Go to Appearance → Widgets and add SWG Login to the sidebar. Guests can sign i
 
 == Menu visibility ==
 
-In Appearance → Menus, expand an item and choose **Show menu item to**. Select Everyone (default), Logged-out visitors only, or Logged-in users only. Save Menu to apply. A hidden parent also hides its submenu. Visibility controls navigation only. Page permissions still apply separately.
+In Appearance → Menus, expand an item and choose **Show menu item to**. Select Everyone (default), Logged-out visitors only, Logged-in users only, or Staff and admins. Save Menu to apply. A hidden parent also hides its submenu. Visibility controls navigation only. Page permissions still apply separately.
 
 == Page shortcodes ==
 
@@ -49,6 +49,14 @@ The annual calendar includes four May login windows in UTC. Install the matching
 
 Update the VM monitor.php and restart swg-monitor.service to see per-process connections, listening sockets and the CentralServer heartbeat. Galaxy readiness is displayed separately. Unverified means no individual signal is available.
 
+== Staff tickets ==
+
+Visit the dashboard as an administrator after activation or upgrade. SWG Auth creates the Staff role and the Staff tickets page at `/staff-tickets/`. If another page already uses that slug, add `[swg_staff_tickets]` to it. Exclude ticket pages from shared caches.
+
+1. Under Appearance → Menus, add Staff tickets and set Show menu item to **Staff and admins**. Save the menu.
+2. Under Users → Edit User, set the role to Staff, select Support ticket groups and save. Keep Subscriber as the default registration role.
+3. Staff can read, reply, close and reopen tickets in their assigned categories on the website. No selected groups means no queue access. Administrators can see all categories and move tickets between them.
+
 == Optional monitor recovery ==
 
 The WordPress ZIP contains the plugin only. On the logging VM, follow the WordPress monitor recovery section of swg-main/ops/README.md to install swg-recovery.timer. The timer checks WordPress every 30 seconds. Once a galaxy has reported, a heartbeat gap of 60 seconds triggers a request to restart swg-monitor.service. The galaxy stays online.
@@ -58,6 +66,8 @@ Administrators can choose SWG Auth > Server monitor > Restart ops monitor. Check
 == Changelog ==
 
 = 1.0.0 =
+
+* Added the Staff role, restricted menu visibility and a front-end queue for assigned support categories.
 * Added manual and automatic ops monitor recovery with a separate VM timer.
 * Reduced Oracle login writes and added a 30-day subscription countdown, login widget, menu visibility controls and 50-row resource pages.
 * Added Resources-style login, registration, recovery and private profile pages without a membership plugin.

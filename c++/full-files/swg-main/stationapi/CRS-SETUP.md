@@ -4,7 +4,7 @@
 
 Install the updated swg-auth plugin. The first WordPress request creates a private database table with the site prefix and the suffix swg_crs. Existing SWG Auth Oracle settings and linked Station IDs are required. Players use /swg-support/ or the [swg_support] shortcode. If you already have a page with that slug, add the shortcode there. Exclude ticket pages from shared page caches.
 
-Administrators use SWG Auth → Support tickets. Assign staff in Users → Edit User → Support ticket groups. Staff use Dashboard → Support tickets and see the union of their assigned categories. Administrators can move a ticket between groups. Site administrators always see all categories. Existing swg_support_agent accounts keep access to all categories until their assignments are saved. Clear all boxes to revoke support access.
+Administrators use SWG Auth → Support tickets. In Users → Edit User, choose the Staff role and select Support ticket groups. Staff use /staff-tickets/ and see only their assigned categories. Set the menu item's visibility to Staff and admins. Exclude this page from shared caches. Administrators can move tickets between groups and see all categories. Existing swg_support_agent accounts retain their dashboard queue. Clear all group boxes to revoke ticket access.
 
 Web and Account tickets stay on the website and require only a signed-in WordPress account. Other tickets require a linked game character. Missions and Space require a location. The original delivery channel stays with the thread when an administrator moves it.
 

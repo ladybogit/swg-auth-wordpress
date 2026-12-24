@@ -159,7 +159,15 @@ footer,aside p{color:var(--dim);font-size:14px}
 <tr><td>My profile</td><td><code>/user/</code></td><td>Private account details and Station ID.</td></tr>
 <tr><td>Edit profile</td><td><code>/user-edit/</code></td><td>Display name, first name and last name.</td></tr>
 <tr><td>Resources</td><td><code>/resources/</code></td><td>Browse subtypes and sort stats. Shortcode <code>[swg_auth_resources]</code>.</td></tr>
-<tr><td>Support</td><td><code>/swg-support/</code></td><td>Choose a linked character and open a ticket. Shortcode <code>[swg_support]</code>.</td></tr></table>
+<tr><td>Support</td><td><code>/swg-support/</code></td><td>Open a ticket with <code>[swg_support]</code>. Web and Account tickets work without a linked character.</td></tr>
+<tr><td>Staff tickets</td><td><code>/staff-tickets/</code></td><td>Assigned support categories. Shortcode <code>[swg_staff_tickets]</code>.</td></tr></table>
+<h3>Set up the staff queue</h3>
+<ol>
+<li>Visit the dashboard as an administrator after activation or upgrade. The plugin creates the Staff role and Staff tickets page. If the slug is taken, add the staff shortcode to the existing page. Exclude both ticket pages from shared caches.</li>
+<li>In <strong>Appearance → Menus</strong>, add Staff tickets. Choose <strong>Staff and admins</strong> under <strong>Show menu item to</strong> and save.</li>
+<li>In <strong>Users → Edit User</strong>, select <strong>Staff</strong> and check the appropriate <strong>Support ticket groups</strong>. Save the user. Keep Subscriber as the registration default.</li>
+</ol>
+<p>Staff can read, reply, close and reopen tickets on the website without dashboard access. An empty group selection grants no queue access. Administrators can see and reassign all tickets. To verify access, sign in as Staff and check that a direct link to a ticket in an unassigned category reveals no messages.</p>
 <h3>Registration and approval</h3>
 <p>For public signup, check that the default role is <strong>Subscriber</strong> before enabling <strong>Settings → General → Anyone can register</strong>. Test password setup mail. If migrating existing characters, verify ownership before opening registration. Game approval is separate from website registration. Review the player’s SWG options in <strong>Users → All Users → Edit</strong>.</p>
 <p>Ultimate Member is optional. The direct WordPress screens are <code>/wp-login.php</code> and <code>/wp-login.php?action=register</code>.</p>

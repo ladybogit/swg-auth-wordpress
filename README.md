@@ -44,7 +44,13 @@ Go to Appearance → Widgets and add SWG Login to the sidebar. Guests can sign i
 
 ### Menu visibility
 
-In Appearance → Menus, expand an item and choose **Show menu item to**. Select Everyone (default), Logged-out visitors only, or Logged-in users only. Save Menu to apply. A hidden parent also hides its submenu. Visibility controls navigation only. Page permissions still apply separately.
+In Appearance → Menus, expand an item and choose **Show menu item to**. Select Everyone (default), Logged-out visitors only, Logged-in users only, or Staff and admins. Save Menu to apply. A hidden parent also hides its submenu. Visibility controls navigation only. Page permissions still apply separately.
+
+### Staff tickets
+
+After installing the plugin, visit the dashboard as an administrator to create the Staff role and the **Staff tickets** page at `/staff-tickets/`. Add the page to your menu with **Staff and admins** visibility. Exclude it from shared page caches. If the slug is already in use, add `[swg_staff_tickets]` to the existing page.
+
+Under **Users → Edit User**, set the role to **Staff**, check the assigned **Support ticket groups**, and save. Staff can read, reply, close and reopen tickets in those categories from the website. No categories means no queue access. Administrators can see all categories and move tickets between them.
 
 ### Page shortcodes
 
