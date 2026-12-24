@@ -6,6 +6,12 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 }
 
 // Delete installation settings
+global $wpdb;
+$cluster_options = $wpdb->get_col($wpdb->prepare(
+    "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s",
+    $wpdb->esc_like('swg_cluster_cfg_').'%'
+));
+foreach ($cluster_options as $option) delete_option($option);
 delete_option( 'swg_user_defaults' );
 delete_option( 'swg_auth_oci_schema' );
 delete_transient( 'swg_auth_oci_wait' );

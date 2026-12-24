@@ -65,6 +65,7 @@ require_once __DIR__ . '/includes/swg-auth-email.php';
 require_once __DIR__ . '/admin/swg-auth-user-defaults.php';
 require_once __DIR__ . '/includes/swg-auth-referrals.php';
 include( plugin_dir_path( __FILE__ ) . 'includes/swg-auth-oci.php' );
+require_once __DIR__ . '/includes/swg-galaxy-config.php';
 include( plugin_dir_path( __FILE__ ) . 'includes/swg-auth-account-store.php' );
 register_activation_hook( __FILE__, 'swg_auth_prepare_oracle' );
 add_action( 'admin_init', 'swg_auth_prepare_oracle' );
@@ -81,9 +82,9 @@ function swg_auth_run() {
     'swg-auth' => 'swg-auth-check.php',
     'swg-auth-admin-level' => 'swg-auth-admin-level-check.php',
     'swg-auth-metrics' => 'swg-auth-metrics-listener.php',
-    'swg-auth-webcfg' => 'swg-auth-webcfg.php',
   );
   $action = $_GET['action'] ?? '';
+  if ($action === 'swg-auth-webcfg') return swg_cluster_webcfg();
   if ( is_string( $action ) && isset( $routes[ $action ] ) ) {
     include __DIR__ . '/includes/' . $routes[ $action ];
   }

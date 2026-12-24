@@ -1,6 +1,8 @@
 (() => {
     const root = document.querySelector('#swg-cfg');
     if (!root) return;
+    const galaxy = root.querySelector('.cfg-head select[name=galaxy]');
+    if (galaxy) galaxy.addEventListener('change', () => galaxy.form.submit());
     const search = root.querySelector('input[type=search]');
     if (!search) return;
     const section = root.querySelector('#cfg-section');
