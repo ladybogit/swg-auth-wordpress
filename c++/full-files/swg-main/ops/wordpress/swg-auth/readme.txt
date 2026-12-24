@@ -18,6 +18,14 @@ PostgreSQL development branch for SWG-Source protocol 272. Requires PHP pdo_pgsq
 
 If you're running a Star Wars Galaxies server, now you can use WordPress to manage your users.
 
+== Multiple galaxies ==
+
+Server Settings reads NAME from PostgreSQL CLUSTER_LIST. A single galaxy loads automatically. With multiple rows, select a galaxy before editing. Each name has independent General, Zones, Events, Event Schedule, Advanced and Custom settings. Unsaved tabs read the original WordPress settings. Renaming a cluster creates a new configuration identity. Restoring the exact name restores its saved tabs.
+
+For WebCFG, use /?action=swg-auth-webcfg&galaxy=Shadhowfire with the exact URL-encoded NAME. Requests without a name work only with a single cluster. Exports contain credentials. Sign in as a WordPress administrator or use HTTPS with the selected galaxy's monitor key in the X-SWG-Ops request header. Anonymous WebCFG downloads now return HTTP 403. Keep keys out of URLs.
+
+Under Secret Keys, assign each galaxy a unique monitor key matching its monitor environment. Existing monitor entries and SWG_OPS_KEYS in wp-config.php continue to work. PostgreSQL connection details, WordPress authentication and account settings remain site-wide. Saving a tab never restarts a galaxy. Use Live CFG to review and apply selected differences.
+
 == SWG Login widget ==
 
 Go to Appearance → Widgets and add SWG Login to the sidebar. Guests can sign in, recover a password or register when registration is open. Signed-in players see their display name, View Profile, Edit Profile when permitted, and Sign Out. Keep signed-in pages out of shared caches.

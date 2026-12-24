@@ -8,9 +8,9 @@ For automatic recovery and the Restart ops monitor button, install the [separate
 
 ## WordPress
 
-In SWG Auth → Settings → Secret Keys, enter the galaxy from monitor.json beside SWG_OPS_KEY. Click Generate New Key, then Save Settings. Copy the saved value into the monitor's private SWG_OPS_KEY environment variable and restart the monitor. Keep the LoginServer and ticket keys separate.
+In SWG Auth → Settings → Secret Keys, find the SWG_OPS_KEY row matching the exact CLUSTER_LIST.NAME used in monitor.json. Use a distinct key for each galaxy. Click Generate New Key, then Save Settings. Copy the saved value into the monitor's private SWG_OPS_KEY environment variable and restart the monitor. Keep the LoginServer and ticket keys separate.
 
-For additional galaxies, generate a separate key per galaxy with openssl rand -hex 32. Put each value in its monitor environment and in wp-config.php before WordPress loads. Entries in wp-config.php take precedence over the settings page for the same galaxy.
+To manage keys outside the dashboard, set SWG_OPS_KEYS in wp-config.php before WordPress loads. Use the same key in the corresponding monitor environment. Entries in wp-config.php take precedence over the settings page for the same galaxy.
 
 ```php
 define( 'SWG_OPS_KEYS', array(

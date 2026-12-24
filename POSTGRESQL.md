@@ -2,6 +2,10 @@
 
 This development branch targets [SWG-Source/src at 8279933](https://github.com/SWG-Source/src/tree/82799337e30e64aa8e95bedd34a4d88bde439355/game/server/database/postgresql), protocol 272. The upstream branch is still changing. Both ZIPs on this branch contain the PostgreSQL plugin. WordPress accounts, site settings, ticket conversations and the WordPress database driver stay in WordPress.
 
+## Multiple galaxies
+
+The configured game database must allow the plugin to read `SELECT name FROM public.cluster_list ORDER BY name`. Verify that every name is unique and nonempty. Select each galaxy in Server Settings and verify its monitor key and WebCFG URL before enabling writes. See [Multiple galaxies](README.md#multiple-galaxies).
+
 ## Prepare a staging galaxy
 
 1. Use the [upstream build and import guide](https://github.com/SWG-Source/src/blob/82799337e30e64aa8e95bedd34a4d88bde439355/game/server/database/postgresql/README.md) with PostgreSQL 14 or newer, a UTF-8 database and the combined game and login tables in public. Build the matching server with `db_backend = POSTGRESQL`. The files in this repository are overlays. They do not include the complete server driver or an existing world.

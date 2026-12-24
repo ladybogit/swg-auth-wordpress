@@ -5,13 +5,18 @@ require_once __DIR__ . '/swg-ops-recovery.php';
 require_once __DIR__ . '/swg-live-cfg.php';
 
 // Each key is dedicated to one galaxy. Agents report process identities, never commands.
-function swg_ops_galaxies() {
-    $keys = defined( 'SWG_OPS_KEYS' ) && is_array( SWG_OPS_KEYS ) ? SWG_OPS_KEYS : array();
+function swg_ops_saved_keys() {
     $saved = get_option( 'swg-auth-ops', array() );
+    $keys = (array)($saved['keys'] ?? []);
     if ( ! empty( $saved['key'] ) && isset( $saved['galaxy'] ) ) {
         $keys += array( $saved['galaxy'] => $saved['key'] );
     }
     return $keys;
+}
+
+function swg_ops_galaxies() {
+    $managed = defined('SWG_OPS_KEYS') && is_array(SWG_OPS_KEYS) ? SWG_OPS_KEYS : [];
+    return $managed + swg_ops_saved_keys();
 }
 
 function swg_ops_auth( $request ) {
@@ -171,7 +176,14 @@ function swg_cfg_queue($galaxy,$selected,$by) {
     $cfg=get_option($prefix.'live_cfg');
     if (!isset(swg_ops_galaxies()[$galaxy]) || empty($snap['cfgWrite']) || swg_ops_pg_state($snap)!=='ready' ||
         time()-$snap['time']>20 || !isset($cfg['values']) || time()-($snap['cfgTime']??$cfg['time']??0)>75 || !$selected || !is_array($selected)) return false;
-    $proposals=swg_cfg_proposals($cfg['values']);
+    if (function_exists('swg_cluster_names')) {
+        if (!in_array($galaxy,swg_cluster_names(),true)) return false;
+        $proposals=swg_with_cluster($galaxy,static function () use ($cfg) {
+            return swg_cfg_proposals($cfg['values']);
+        });
+    } else {
+        $proposals=swg_cfg_proposals($cfg['values']);
+    }
     $edits=[];
     foreach ($selected as $token) {
         if (!is_string($token)) return false;

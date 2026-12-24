@@ -12,13 +12,13 @@ $tabs = array(
     'custom' => array('Custom', 'swg-auth-custom-server-settings'),
 );
 $tab = is_string($_GET['tab'] ?? null) && isset($tabs[$_GET['tab']]) ? $_GET['tab'] : 'live';
-$galaxies = array_map('strval', array_keys(swg_ops_galaxies()));
+$galaxies = $clusterNames ?? array_map('strval', array_keys(swg_ops_galaxies()));
 $requested = is_string($_GET['galaxy'] ?? null) ? wp_unslash($_GET['galaxy']) : '';
 $galaxy = in_array($requested, $galaxies, true) ? $requested : ($galaxies[0] ?? '');
 $prefix = swg_ops_prefix($galaxy);
 $config = $galaxy !== '' ? get_option($prefix.'live_cfg', array()) : array();
 $snapshot = $galaxy !== '' ? get_option($prefix.'snapshot', array()) : array();
-$config['time'] = $snapshot['cfgTime'] ?? $config['time'] ?? 0;
+if ($config) $config['time'] = $snapshot['cfgTime'] ?? $config['time'] ?? 0;
 $online = time() - ($snapshot['time'] ?? 0) <= 20;
 $fresh = $online && time() - ($config['time'] ?? 0) <= 75;
 $values = $config['values'] ?? array();
@@ -27,7 +27,7 @@ $scheduled = swg_cfg_scheduled_values();
 $proposals = $fresh && swg_ops_pg_state($snapshot)==='ready' && !empty($snapshot['cfgWrite']) ? swg_cfg_proposals($values,$scheduled) : array();
 $pending = $galaxy !== '' ? get_option($prefix.'job') : false;
 $monitorUrl = admin_url('admin.php?page=swg-ops');
-$liveUrl = add_query_arg(array('page'=>'swg-auth-server-settings','tab'=>'live','galaxy'=>$galaxy),admin_url('admin.php'));
+$liveUrl = add_query_arg(array('page'=>'swg-auth-server-settings','tab'=>'live','galaxy'=>rawurlencode($galaxy)),admin_url('admin.php'));
 $options = $conflicts = $rows = $sections = array();
 $differences = 0;
 foreach ( $values as $key => $row ) {
@@ -47,18 +47,25 @@ foreach ( $values as $key => $row ) {
     $rows[] = array($section,$setting,$row[0],$saved,$row[1],$changed,$option,$key);
 }
 $options = array_diff_key($options,$conflicts);
+unset($options['swg-auth-cluster-name']);
 $mode = ($_GET['source'] ?? '') === 'live' && empty($_GET['settings-updated']) ? 'live' : 'saved';
 $useLive = $fresh && $options && $tab !== 'custom' && $mode === 'live';
-$base = add_query_arg(array('page'=>'swg-auth-server-settings','galaxy'=>$galaxy),admin_url('admin.php'));
+$base = add_query_arg(array('page'=>'swg-auth-server-settings','galaxy'=>rawurlencode($galaxy)),admin_url('admin.php'));
 
 settings_errors();
 ?>
 <div class="wrap" id="swg-cfg">
 <h1>SWG Server Settings</h1>
 <?php echo swg_ops_pg_summary($snapshot); ?>
+<?php if (isset($clusterNames)) : ?>
+<p><?php echo count($galaxies)===1 ? '1 galaxy' : count($galaxies).' galaxies'; ?> in CLUSTER_LIST. Changes on this page apply to <strong><?php echo esc_html($galaxy); ?></strong> only.</p>
+<details><summary>WebCFG for <?php echo esc_html($galaxy); ?></summary>
+<p><code><?php echo esc_html(add_query_arg(['action'=>'swg-auth-webcfg','galaxy'=>rawurlencode($galaxy)],set_url_scheme(get_site_url().'/','https'))); ?></code></p>
+<p>Exports contain credentials. Use an administrator session or send this galaxy’s monitor key in the X-SWG-Ops header over HTTPS.</p></details>
+<?php endif; ?>
 <div class="cfg-head">
  <div><span class="cfg-status <?php echo $fresh ? 'current' : ''; ?>"><?php echo esc_html(!$galaxies ? 'Setup required' : (!$online ? 'Monitor offline' : ($fresh ? 'Monitor online' : 'Waiting for CFG'))); ?></span>
- <h2><?php echo esc_html($galaxy ?: 'No galaxy configured'); ?></h2>
+ <h2><?php echo esc_html($galaxy !== '' ? $galaxy : 'No galaxy configured'); ?></h2>
  <span><?php echo !empty($config['time']) ? 'CFG received '.esc_html(gmdate('Y-m-d H:i:s',$config['time'])).' UTC' : 'No configuration received yet'; ?></span></div>
  <form method="get">
   <input type="hidden" name="page" value="swg-auth-server-settings">
@@ -66,10 +73,10 @@ settings_errors();
   <input type="hidden" name="source" value="<?php echo esc_attr($mode); ?>">
   <?php if ( count($galaxies)>1 ) : ?>
   <label>Galaxy <select name="galaxy"><?php foreach ($galaxies as $name) : ?>
-   <option <?php selected($name,$galaxy); ?>><?php echo esc_html($name); ?></option>
+   <option value="<?php echo esc_attr($name); ?>" <?php selected($name,$galaxy); ?>><?php echo esc_html($name); ?></option>
   <?php endforeach; ?></select></label>
   <?php endif; ?>
-  <button class="button">Refresh</button>
+  <button class="button"><?php echo count($galaxies)>1 ? 'Load galaxy' : 'Refresh'; ?></button>
   <a class="button" href="<?php echo esc_url(admin_url('admin.php?page=swg-ops')); ?>">Server Monitor</a>
  </form>
 </div>
@@ -83,14 +90,14 @@ settings_errors();
  <a href="<?php echo esc_url($monitorUrl); ?>">Track restart</a></p></div>
 <?php endif; ?>
 <?php if ($tab==='calendar') : ?>
- <?php swg_event_form($fresh ? $values : array()); ?>
+ <?php swg_event_form($fresh ? $values : array(), $galaxy); ?>
 <?php elseif ($tab==='live') : ?>
  <div class="cfg-counts">
  <?php foreach (array('Files read'=>count($config['files']??array()),'Settings reported'=>count($rows),'Different from WordPress'=>$differences,'Shared fields in conflict'=>count($conflicts)) as $label=>$number) : ?>
    <div><b><?php echo (int)$number; ?></b><?php echo esc_html($label); ?></div>
  <?php endforeach; ?>
  </div>
- <?php if (!$galaxies) : ?>
+ <?php if (!isset(swg_ops_galaxies()[$galaxy])) : ?>
  <p>Configure the monitor galaxy and key under <a href="<?php echo esc_url(admin_url('admin.php?page=swg-auth-settings&tab=keys')); ?>">Secret Keys</a>.</p>
  <?php elseif (!$config) : ?>
  <div class="notice notice-info inline"><p>Copy <code>monitor.php</code>, <code>cfg-write.php</code> and <code>swg-live-cfg.php</code> into <code>~/swg-main/ops/</code> on the game host. Run <code>bash ~/swg-main/ops/logging-control.sh monitor restart</code> and allow up to a minute for the first report.</p></div>
@@ -162,6 +169,7 @@ settings_errors();
  }
  try { do_settings_sections($group); }
  finally { foreach ($filters as $key=>$callback) remove_filter('pre_option_'.$key,$callback); }
+ if (isset($clusterNames)) swg_cluster_fields($galaxy,$group);
  submit_button('Save tab to WordPress');
  ?>
  </form>
