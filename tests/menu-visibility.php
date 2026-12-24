@@ -4,6 +4,7 @@ define('ABSPATH', __DIR__);
 function add_action(...$args) {}
 function add_filter(...$args) {}
 function is_user_logged_in() { return $GLOBALS['member']; }
+function swg_crs_staff_portal_access() { return is_user_logged_in() && !empty($GLOBALS['staff']); }
 function current_user_can($cap) { return $GLOBALS['allowed'] && $cap==='edit_theme_options'; }
 function wp_verify_nonce($value,$action) { return $value==='ok' && $action==='update-nav_menu'; }
 function wp_unslash($value) { return $value; }
@@ -34,4 +35,11 @@ foreach ([[false,'ok','all'],[true,'bad','all'],[true,'ok','invalid'],[true,'ok'
 $_POST['swg_menu_visibility'][2]='all';
 swg_auth_save_menu_visibility(1,2);
 verify_menu(swg_auth_visible_menu_items($items)===$items);
+$_POST['swg_menu_visibility'][3]='staff';
+swg_auth_save_menu_visibility(1,3);
+verify_menu(array_keys(swg_auth_visible_menu_items($items))===[1,2]);
+$staff=true;
+verify_menu(swg_auth_visible_menu_items($items)===$items);
+$member=false;
+verify_menu(array_keys(swg_auth_visible_menu_items($items))===[1,2]);
 echo "Menu visibility checks passed\n";

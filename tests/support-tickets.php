@@ -2,10 +2,11 @@
 if (PHP_SAPI !== 'cli') exit;
 define('ABSPATH',__DIR__);
 function add_action(...$args){}
-function add_shortcode($tag,$fn){$GLOBALS['support']=$fn;}
+function add_shortcode($tag,$fn){$GLOBALS[$tag==='swg_support'?'support':$tag]=$fn;}
 function swg_auth_load_crate_style(){}
 function is_user_logged_in(){return $GLOBALS['logged'];}
-function current_user_can($cap){return !empty($GLOBALS['staff']);}
+function current_user_can($cap){return !empty($GLOBALS['staff']) || ($cap==='swg_ticket_staff' && !empty($GLOBALS['role']));}
+function get_option($key){return 0;}
 function get_current_user_id(){return 7;}
 function get_userdata($uid){return (object)['user_login'=>'Pilot'];}
 function get_user_meta($uid,$key,...$args){return $key==='swg_crs_groups'?($GLOBALS['groups']??''):$GLOBALS['station'];}
@@ -60,13 +61,22 @@ foreach(['crs-staff','crs-player','&lt;no marker&gt;','Update ticket','CSR_Pilot
     check_support(strpos($thread,$text)!==false);
 check_support(strpos(swg_crs_render(true),'Reply and queue StationChat')===false);
 $groups=['space'];
+check_support($swg_staff_tickets()==='');
+$role=true;
 check_support(swg_crs_thread(42,true)===null);
 check_support(strpos(swg_crs_render(true),'Missing quest')===false);
 $groups=['mission','space'];
+check_support(strpos($swg_staff_tickets(),'value="staff"')!==false);
+check_support(strpos($swg_staff_tickets(),'admin.php?page=')===false);
+check_support(strpos($swg_staff_tickets(),'/staff-tickets/')!==false);
+$role=false;
+check_support(swg_crs_thread(42,true)===null);
+$role=true;
 check_support(swg_crs_thread(42,true)===$wpdb->ticket);
 check_support(strpos(swg_crs_render(true),'Move ticket')===false);
 $groups=[];
 check_support(!swg_crs_agent());
+check_support(strpos($swg_staff_tickets(),'No ticket categories')!==false);
 $staff=true;
 check_support(strpos(swg_crs_render(true),'Reply and queue StationChat')!==false);
 $wpdb->ticket->object_id='';

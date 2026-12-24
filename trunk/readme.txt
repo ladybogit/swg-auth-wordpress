@@ -23,6 +23,14 @@ If you're running a Star Wars Galaxies server, now you can use WordPress to mana
 3. Get the SWG Server Config you need from SWG Auth -> Server Config
 4. Open the dashboard as an administrator after configuring PostgreSQL. Check for account table setup errors.
 
+== Staff tickets ==
+
+Visit the dashboard as an administrator after activation or upgrade. SWG Auth creates the Staff role and the Staff tickets page at `/staff-tickets/`. If another page already uses that slug, add `[swg_staff_tickets]` to it. Exclude ticket pages from shared caches.
+
+1. Under Appearance → Menus, add Staff tickets and set Show menu item to **Staff and admins**. Save the menu.
+2. Under Users → Edit User, set the role to Staff, select Support ticket groups and save. Keep Subscriber as the default registration role.
+3. Staff can read, reply, close and reopen tickets in their assigned categories on the website. No selected groups means no queue access. Administrators can see all categories and move tickets between them.
+
 == Optional monitor recovery ==
 
 The WordPress ZIP contains the plugin only. On the logging VM, follow the WordPress monitor recovery section of swg-main/ops/README.md to install swg-recovery.timer. The timer checks WordPress every 30 seconds. Once a galaxy has reported, a heartbeat gap of 60 seconds triggers a request to restart swg-monitor.service. The galaxy stays online.
@@ -38,6 +46,8 @@ The two WordPress ZIPs contain the same plugin. Rebuild LoginServer with the upd
 == Changelog ==
 
 = 1.0.0 =
+
+* Added the Staff role, restricted menu visibility and a front-end queue for assigned support categories.
 * Added manual and automatic ops monitor recovery with a separate VM timer.
 * Reduced login writes and added a 30-day subscription countdown, login widget, menu visibility controls and 50-row resource pages.
 * Added Resources-style login, registration, recovery and private profile pages without a membership plugin.

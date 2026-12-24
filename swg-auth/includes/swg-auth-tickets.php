@@ -1,6 +1,43 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 
+// Separate Staff from the legacy all-category support capability.
+function swg_crs_setup_staff() {
+    if ( ! get_role( 'staff' ) ) {
+        add_role( 'staff', 'Staff', array( 'read'=>true, 'swg_ticket_staff'=>true ) );
+    }
+    if ( get_option( 'swg_staff_tickets_page' ) ) return;
+    $page = get_page_by_path( 'staff-tickets' );
+    if ( $page && ! has_shortcode( $page->post_content, 'swg_staff_tickets' ) ) return;
+    $id = $page ? $page->ID : wp_insert_post( array(
+        'post_type'=>'page', 'post_title'=>'Staff tickets', 'post_name'=>'staff-tickets',
+        'post_content'=>'[swg_staff_tickets]', 'post_status'=>'publish',
+        'comment_status'=>'closed', 'ping_status'=>'closed',
+    ) );
+    if ( $id ) update_option( 'swg_staff_tickets_page', $id );
+}
+
+add_action( 'admin_init', function () {
+    if ( current_user_can( 'manage_options' ) && ! wp_doing_ajax() ) swg_crs_setup_staff();
+} );
+
+function swg_crs_staff_portal_access() {
+    return is_user_logged_in() && ( current_user_can( 'manage_options' ) || current_user_can( 'swg_ticket_staff' ) );
+}
+
+function swg_crs_staff_url() {
+    $id = (int) get_option( 'swg_staff_tickets_page' );
+    return ( $id ? get_permalink( $id ) : false ) ?: home_url( '/staff-tickets/' );
+}
+
+add_action( 'admin_init', function () {
+    global $pagenow;
+    if ( wp_doing_ajax() || 'admin-post.php' === $pagenow || ! current_user_can( 'swg_ticket_staff' )
+        || current_user_can( 'manage_options' ) || current_user_can( 'edit_posts' ) ) return;
+    wp_safe_redirect( swg_crs_staff_url() );
+    exit;
+}, 1 );
+
 // Thread roots carry the immutable account and character. Replies are separate rows.
 function swg_crs_table() {
     global $wpdb;
@@ -57,6 +94,7 @@ function swg_crs_groups( $uid ) {
 
 function swg_crs_access() {
     if ( current_user_can( 'manage_options' ) ) return swg_crs_categories();
+    if ( ! current_user_can( 'swg_ticket_staff' ) && ! current_user_can( 'swg_support_agent' ) ) return array();
     $groups = swg_crs_groups( get_current_user_id() );
     if ( null !== $groups ) return $groups;
     return current_user_can( 'swg_support_agent' ) ? swg_crs_categories() : array();
@@ -83,7 +121,7 @@ add_action( 'edit_user_profile', function ( $user ) {
     $groups = swg_crs_groups( $user->ID );
     if ( null === $groups ) $groups = user_can( $user, 'swg_support_agent' ) ? swg_crs_categories() : array();
     wp_nonce_field( 'swg_groups_' . $user->ID, 'swg_groups_nonce', false );
-    echo '<p>Each selected group grants access to read, reply, close and reopen tickets in that category under Dashboard → Support tickets. Leave all unchecked to remove staff access.</p><fieldset>';
+    echo '<p>Choose the Staff role above and select the categories this user can read, reply to, close and reopen on the Staff tickets page. Leave all unchecked to remove ticket access.</p><fieldset>';
     foreach ( swg_crs_categories() as $key => $label ) {
         echo '<label style="display:inline-block;min-width:210px;margin-bottom:10px"><input type="checkbox" name="swg_groups[]" value="' .
             esc_attr( $key ) . '" ' . checked( isset( $groups[$key] ), true, false ) . '> ' . esc_html( $label ) . '</label>';
@@ -154,7 +192,9 @@ function swg_crs_field( $key ) {
 add_action( 'admin_post_swg_crs', function () {
     global $wpdb;
     $table = swg_crs_table();
-    $agent = 'agent' === swg_crs_field( 'view' );
+    $portal = 'staff' === swg_crs_field( 'view' );
+    $agent = $portal || 'agent' === swg_crs_field( 'view' );
+    if ( $portal && ! swg_crs_staff_portal_access() ) wp_die( 'Ticket unavailable.', '', array( 'response'=>403 ) );
     $id = absint( swg_crs_field( 'ticket' ) );
     check_admin_referer( 'swg_crs_' . (int) $agent . '_' . $id );
     $uid = get_current_user_id();
@@ -203,26 +243,26 @@ add_action( 'admin_post_swg_crs', function () {
     if ( false === $saved ) {
         wp_die( 'Could not save your ticket.' );
     }
-    $url = $agent ? admin_url( 'admin.php?page=swg-crs' ) : ( wp_get_referer() ?: home_url( '/' ) );
+    $url = $agent ? ( $portal ? swg_crs_staff_url() : admin_url( 'admin.php?page=swg-crs' ) ) : ( wp_get_referer() ?: home_url( '/' ) );
     wp_safe_redirect( add_query_arg( 'crs_ticket', $id, $url ) );
     exit;
 } );
 
-function swg_crs_form( $agent, $id ) {
+function swg_crs_form( $agent, $id, $portal = false ) {
     echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
     wp_nonce_field( 'swg_crs_' . (int) $agent . '_' . $id );
     echo '<input type="hidden" name="action" value="swg_crs"><input type="hidden" name="ticket" value="' . absint( $id ) . '">';
-    echo '<input type="hidden" name="view" value="' . ( $agent ? 'agent' : 'player' ) . '">';
+    echo '<input type="hidden" name="view" value="' . ( $portal ? 'staff' : ( $agent ? 'agent' : 'player' ) ) . '">';
 }
 
-function swg_crs_render( $agent ) {
+function swg_crs_render( $agent, $portal = false ) {
     global $wpdb;
     if ( ! is_user_logged_in() || ( $agent && ! swg_crs_agent() ) ) {
         return '<p>Please sign in to access support.</p>';
     }
     $table = swg_crs_table();
     $id = isset( $_GET['crs_ticket'] ) ? absint( $_GET['crs_ticket'] ) : 0;
-    $base = $agent ? admin_url( 'admin.php?page=swg-crs' ) :
+    $base = $agent ? ( $portal ? swg_crs_staff_url() : admin_url( 'admin.php?page=swg-crs' ) ) :
         ( get_the_ID() > 0 ? get_permalink() : home_url( '/swg-support/' ) );
     ob_start();
     $categories = swg_crs_categories();
@@ -241,7 +281,7 @@ function swg_crs_render( $agent ) {
         if ( $agent ) {
             echo '<p>WordPress user #' . absint( $t->author ) . ( $t->station ? ' · Station ID ' . absint( $t->station ) . ' · Cluster ' . absint( $t->galaxy ) : '' ) . '</p>';
             if ( current_user_can( 'manage_options' ) ) {
-                swg_crs_form( true, $id );
+                swg_crs_form( true, $id, $portal );
                 swg_crs_category_select( $t->category ?? 'general', $categories );
                 echo ' <button class="button" name="op" value="route">Move ticket</button></form>';
             }
@@ -257,7 +297,7 @@ function swg_crs_render( $agent ) {
             echo '<article class="' . ( $staff ? 'crs-staff' : 'crs-player' ) . '"><strong>' . esc_html( $label ) . '</strong> · ' . esc_html( $m->created ) . ' UTC<p>' . nl2br( esc_html( $m->body ) ) . '</p></article>';
         }
         if ( $agent ) {
-            swg_crs_form( true, $id );
+            swg_crs_form( true, $id, $portal );
             echo 'open' === $t->state ? '<button name="op" value="close">Close ticket</button>' : '<button name="op" value="reopen">Reopen ticket</button>';
             echo '</form>';
         }
@@ -268,7 +308,7 @@ function swg_crs_render( $agent ) {
             $filter = is_string( $_GET['category'] ?? null ) ? $_GET['category'] : '';
             echo '<p>Replying as <strong>' . esc_html( swg_crs_alias( get_current_user_id() ) ) . '</strong></p>';
             if ( current_user_can( 'manage_options' ) ) echo '<p>Assign support groups under Users → Edit User → Support ticket groups.</p>';
-            echo '<nav aria-label="Ticket categories"><a class="button" href="' . esc_url( $base ) . '">All assigned</a> ';
+            echo '<nav class="crs-categories" aria-label="Ticket categories"><a class="button" href="' . esc_url( $base ) . '">All assigned</a> ';
             foreach ( $groups as $key => $label ) {
                 echo '<a class="button' . ( $filter === $key ? ' button-primary' : '' ) . '" href="' . esc_url( add_query_arg( 'category', $key, $base ) ) . '">' . esc_html( $label ) . '</a> ';
             }
@@ -283,11 +323,11 @@ function swg_crs_render( $agent ) {
         $offset = (int) ( ( $page - 1 ) * 25 );
         $rows = $wpdb->get_results( "SELECT t.*, (SELECT MAX(r.id) FROM $table r WHERE r.parent=t.id) AS latest
             FROM $table t WHERE t.parent=0 $where ORDER BY t.state DESC, COALESCE(latest,t.id) DESC LIMIT 26 OFFSET $offset" );
-        if ( ! $agent && $rows ) echo '<div class="crate-list">';
+        if ( ( ! $agent || $portal ) && $rows ) echo '<div class="crate-list">';
         foreach ( array_slice( $rows, 0, 25 ) as $row ) {
             $details = $categories[$row->category ?? 'general'] . ' · ' . ( $row->avatar ?: 'Website' );
             if ( ! empty( $row->location ) ) $details .= ' · ' . $row->location;
-            if ( ! $agent ) {
+            if ( ! $agent || $portal ) {
                 echo '<a class="crate-option" href="' . esc_url( add_query_arg( 'crs_ticket', $row->id, $base ) ) . '"><span class="crate-text">' .
                     esc_html( "#$row->id $row->subject" ) . '<small>' . esc_html( $details ) . '</small></span><span class="crs-state">' .
                     esc_html( ucfirst( $row->state ) ) . '</span></a>';
@@ -296,11 +336,11 @@ function swg_crs_render( $agent ) {
             echo '<p><a href="' . esc_url( add_query_arg( 'crs_ticket', $row->id, $base ) ) . '">' .
                 esc_html( "#$row->id $row->subject" ) . '</a> · ' . esc_html( "$details · $row->state" ) . '</p>';
         }
-        if ( ! $agent && $rows ) echo '</div>';
+        if ( ( ! $agent || $portal ) && $rows ) echo '</div>';
         if ( ! $rows ) {
             echo '<p>No tickets yet.</p>';
         }
-        $paginate = ! $agent && ( $page > 1 || count( $rows ) > 25 );
+        $paginate = ( ! $agent || $portal ) && ( $page > 1 || count( $rows ) > 25 );
         if ( $paginate ) echo '<nav class="crate-actions" aria-label="Ticket pages">';
         foreach ( array( -1 => 'Previous', 1 => 'Next' ) as $step => $label ) {
             if ( $page + $step > 0 && ( $step < 0 || count( $rows ) > 25 ) ) {
@@ -334,7 +374,7 @@ function swg_crs_render( $agent ) {
           c.addEventListener("change",sync);sync();})(document.currentScript.parentNode);</script>';
     } elseif ( $id && 'open' === $t->state ) {
         if ( ! $agent ) echo '<h3>Reply</h3>';
-        swg_crs_form( $agent, $id );
+        swg_crs_form( $agent, $id, $portal );
     } else {
         echo '</section>';
         return ob_get_clean();
@@ -359,10 +399,25 @@ function swg_crs_render( $agent ) {
 
 add_action( 'template_redirect', static function () {
     global $post;
-    if ( ! is_singular() || ! has_shortcode( $post->post_content ?? '', 'swg_support' ) ) return;
+    if ( ! is_singular() ) return;
+    $staff_page = has_shortcode( $post->post_content ?? '', 'swg_staff_tickets' );
+    if ( ! $staff_page && ! has_shortcode( $post->post_content ?? '', 'swg_support' ) ) return;
     nocache_headers();
+    if ( $staff_page && ! swg_crs_staff_portal_access() ) {
+        if ( ! is_user_logged_in() ) auth_redirect();
+        wp_die( 'This page is available to staff and administrators only.', '', array( 'response'=>403 ) );
+    }
     swg_auth_load_crate_style();
 }, 2 );
+
+add_shortcode( 'swg_staff_tickets', function () {
+    if ( ! swg_crs_staff_portal_access() ) return '';
+    swg_auth_load_crate_style();
+    $body = swg_crs_agent() ? swg_crs_render( true, true ) :
+        '<p>No ticket categories are assigned to you. Ask a site administrator to assign your support groups.</p>';
+    return '<div class="swg-profile"><section class="swg-crate swg-support" aria-label="Staff tickets">' .
+        '<div class="crate-bar">Staff tickets</div><div class="crate-body">' . $body . '</div></section></div>';
+} );
 
 add_shortcode( 'swg_support', function () {
     swg_auth_load_crate_style();
@@ -382,7 +437,7 @@ add_action( 'init', function () {
     }
 } );
 add_action( 'admin_menu', function () {
-    if ( ! swg_crs_agent() ) return;
+    if ( ! swg_crs_agent() || ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'swg_support_agent' ) ) ) return;
     $cap = current_user_can( 'manage_options' ) ? 'manage_options' : 'read';
     add_submenu_page( current_user_can( 'manage_options' ) ? 'swg-auth-settings' : 'index.php', 'Support tickets', 'Support tickets', $cap, 'swg-crs', function () {
         echo '<div class="wrap">' . swg_crs_render( true ) . '</div>';
