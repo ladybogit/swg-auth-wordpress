@@ -58,18 +58,12 @@ if ( $native_station_id > 0 ) :
     </td>
   </tr>
   <?php endif; ?>
-  <?php if ( ! empty( $native_account['extra_slots'] ) ) : ?>
   <tr>
     <th>Extra Character Slots</th>
     <td>
-      <?php foreach ( $native_account['extra_slots'] as $slot ) : ?>
-        Cluster <?php echo esc_html( $slot['CLUSTER_ID'] ); ?>,
-        Type <?php echo esc_html( $slot['CHARACTER_TYPE_ID'] ); ?>:
-        <?php echo esc_html( $slot['NUM_EXTRA_SLOTS'] ); ?><br>
-      <?php endforeach; ?>
+      <?php swg_auth_slot_field( $user->ID, $native_account ); ?>
     </td>
   </tr>
-  <?php endif; ?>
   <?php if ( ! empty( $native_account['reward_events'] ) ) : ?>
   <tr>
     <th>Claimed Reward Events</th>

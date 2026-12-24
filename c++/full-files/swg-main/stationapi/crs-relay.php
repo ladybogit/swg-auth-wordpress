@@ -36,7 +36,7 @@ function crs_tick( $clusters ) {
     // Upload player replies before asking WordPress for reminders due this tick.
     foreach ( array_slice( glob( 'incoming-*.reply' ) ?: array(), 0, 20 ) as $path ) {
         $lines = file( $path, FILE_IGNORE_NEW_LINES );
-        if ( count( $lines ) !== 4 || ! preg_match( '/^(?:#([1-9][0-9]{0,17}) +)?(.+)$/D', trim( $lines[3] ), $parts ) ||
+        if ( ! in_array( count( $lines ), array( 4, 5 ), true ) || ! preg_match( '/^(?:#([1-9][0-9]{0,17}) +)?(.+)$/D', trim( $lines[3] ), $parts ) ||
             strpos( $lines[1], 'SOE+SWG+' ) !== 0 ||
             false === ( $cluster = array_search( substr( $lines[1], 8 ), $clusters, true ) ) ) {
             rename( $path, "$path.rejected" );
@@ -44,7 +44,7 @@ function crs_tick( $clusters ) {
         }
         $ack = crs_request( array( 'event' => 'crs-' . substr( hash( 'sha256', $path . file_get_contents( $path ) ), 0, 24 ),
             'ticket' => (int) $parts[1], 'station' => (int) $lines[0], 'cluster' => (int) $cluster,
-            'avatar' => $lines[2], 'body' => $parts[2] ) );
+            'avatar' => $lines[2], 'body' => $parts[2], 'alias' => $lines[4] ?? 'CRS' ) );
         if ( ! isset( $ack['accepted'] ) ) throw new RuntimeException( 'Missing ticket receipt.' );
         if ( $ack['accepted'] ) unlink( $path );
         else rename( $path, "$path.rejected" );

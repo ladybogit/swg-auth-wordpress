@@ -23,26 +23,26 @@ struct Service {
         return name == u"SYSTEM" ? &system : name == u"pilot" ? &target : nullptr;
     }
     void SendInstantMessageUpdate(Avatar* src, Avatar* dest, const std::u16string& text, const std::u16string&) {
-        assert(src == &system && (dest == &target || dest == &alt) && text == u"[CRS #1] Hello");
+        assert(src == &system && (dest == &target || dest == &alt) && text == u"[CSR_Pilot] Hello");
         ++sent;
     }
     void StoreMessage(PersistentMessage& m) {
-        assert(m.header.avatarId == 45 && m.header.fromName == u"CRS");
+        assert(m.header.avatarId == 45 && m.header.fromName == u"CSR_Pilot");
         assert(m.header.subject == u"Support ticket reminder");
-        assert(m.message == u"[CRS #1] Hello");
+        assert(m.message == u"[CSR_Pilot] Hello");
         ++stored;
     }
 };
 
 int main(int argc, char**) {
-    assert(support::isSupportName(u"CRS_C3P0"));
-    assert(support::isSupportName(u"Crs_c3p0"));
+    assert(support::isSupportName(u"CSR_Pilot"));
+    assert(support::isSupportName(u"Csr_pilot"));
     assert(support::isSupportName(u"crs"));
     assert(!support::isSupportName(u"crs_player"));
     Service service;
     if (argc == 3) {
         assert(!support::reply(&service.target, service.target.GetAddress(), u"   "));
-        assert(support::reply(&service.target, service.target.GetAddress(), u"Testing reply"));
+        assert(support::reply(&service.target, service.target.GetAddress(), u"Testing reply", u"CSR_Pilot"));
         return 0;
     }
     if (argc == 2) {
@@ -52,7 +52,7 @@ int main(int argc, char**) {
         assert(service.sent == 1);
         return 0;
     }
-    support::Job job{42,u"SOE+SWG+Test",u"pilot",u"[CRS #1] Hello"};
+    support::Job job{42,u"SOE+SWG+Test",u"pilot",u"[CSR_Pilot] Hello"};
     auto send = [&](){return std::string(support::deliver(job, service, service, service));};
     assert(send() == "chat_sent" && service.sent == 1 && !service.stored);
     service.target.online = false;

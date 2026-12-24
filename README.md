@@ -2,7 +2,9 @@
 
 ### Empire Strikes Back anniversary
 
-Open **SWG Server Settings → Event Schedule** and select the weeks to offer. Each window starts at midnight UTC and includes its final day. Each character can collect each week's item and costume instructions once. Missed weeks return next year. The previous full-bundle claim covers all four weeks.
+Open **SWG Server Settings → Event Schedule** and select the weeks to offer. Each window starts at midnight UTC and includes its final day. Each character can collect each reward once. Missed weeks return next year. Previous anniversary and mail opt-in claims cover their respective rewards independently.
+
+With `grantMailOptInRewards=true`, the 11 mail opt-in collectibles now follow the anniversary schedule. Weeks 1–3 each grant three items and week 4 grants two. The separate year-round bundle is retired.
 
 | Week | Dates | Costume instructions |
 |---|---|---|
@@ -19,6 +21,7 @@ grantEsbAnniversaryRewardsWeek1=true
 grantEsbAnniversaryRewardsWeek2=true
 grantEsbAnniversaryRewardsWeek3=true
 grantEsbAnniversaryRewardsWeek4=true
+grantMailOptInRewards=true
 ```
 
 **PostgreSQL development branch** · Read [POSTGRESQL.md](POSTGRESQL.md) before installing. WordPress keeps its existing database. This package targets the unfinished PostgreSQL game server.
@@ -216,7 +219,7 @@ Installing the WordPress plugin alone does not deploy the following server compo
 
 | Feature | Behaviour and setup |
 | --- | --- |
-| [CRS support tickets](c++/full-files/swg-main/stationapi/CRS-SETUP.md) | Players choose a linked character at `/swg-support/` or through `[swg_support]`. Agents reply, close and reopen tickets under **Support tickets**. ChatServer delivers staff replies to online characters on the same Station ID in the ticket galaxy. Use `/tell CRS_C3P0 your message` for the most recently answered open ticket. StationChat sends one mail reminder after ten minutes without a reply. The full reply stays on the ticket. |
+| [Support tickets](c++/full-files/swg-main/stationapi/CRS-SETUP.md) | Players use `/swg-support/` or `[swg_support]`. Web and Account tickets stay on the website. Game tickets use a linked character. Missions and Space require a location. Assign staff under **Users → Edit User → Support ticket groups**. Staff can reply, close and reopen tickets in their categories. Players can reply with `/tell CSR_Pilot #42 your message`, using the staff alias and ticket number shown in chat. Unanswered game replies trigger one mail reminder after ten minutes. |
 | [Server Monitor](c++/full-files/swg-main/ops/SETUP.md) | **SWG Auth → Server monitor** groups Linux processes by galaxy, service and planet. Configured restart actions issue an in-game warning before a five-minute countdown. CentralServer initiates a graceful shutdown and save for the entire selected galaxy. The monitor requires a host agent, the CentralServer changes and appropriate local restart handlers. |
 | [Player rewards](c++/full-files/PLAYER-REWARDS.md) | Preserved 30 veteran milestones, reopened 18 historical events and added 52 once-per-account events. The tables contain 100 events and 149 items. The guide covers runtime files, eligibility, missing rewards and rollback. Existing claim history is preserved. |
 
