@@ -73,7 +73,16 @@ function swg_auth_server_settings_html() {
   if ( ! current_user_can( 'manage_options' ) ) {
     return;
   }
-  include( plugin_dir_path( __FILE__ ) . 'html/swg-auth-server-settings-html.php' );
+  $clusterNames = swg_cluster_names();
+  if (!$clusterNames) {
+    echo '<div class="wrap"><h1>SWG Server Settings</h1><p>Could not find unique galaxy names. Check the PostgreSQL connection and CLUSTER_LIST.NAME.</p></div>';
+    return;
+  }
+  $name = array_key_exists('galaxy',$_GET) ? wp_unslash($_GET['galaxy']) : $clusterNames[0];
+  if (!in_array($name,$clusterNames,true)) wp_die('Unknown galaxy. Reopen Server Settings.');
+  swg_with_cluster($name, static function () use ($clusterNames) {
+    include __DIR__.'/html/swg-auth-server-settings-html.php';
+  });
 }
 
 function swg_auth_server_config_html() {

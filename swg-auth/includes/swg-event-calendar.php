@@ -94,7 +94,7 @@ add_action('admin_init', static function () {
     ]);
 });
 
-function swg_event_form($values) {
+function swg_event_form($values, $galaxy='') {
     $rows = swg_event_validate(get_option('swg_event_calendar',[]));
     $flags = swg_event_current_flags($rows);
     ?>
@@ -166,6 +166,7 @@ function swg_event_form($values) {
     <?php endforeach; ?>
     </tbody></table>
     <p>Avoid defining scheduled switches in Custom CFG.</p>
+    <?php if ($galaxy!=='') swg_cluster_fields($galaxy,'swg-event-calendar'); ?>
     <?php submit_button('Save annual schedule'); ?>
     </form>
     <?php

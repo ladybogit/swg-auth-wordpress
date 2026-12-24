@@ -1092,6 +1092,29 @@ function swg_auth_loginserver_key_html( $args ) {
 
 function swg_auth_validate_ops( $input ) {
   $previous = get_option( 'swg-auth-ops', array() );
+  if (isset($input['keys']) && is_array($input['keys'])) {
+    $names = swg_cluster_names();
+    if (!$names) return $previous;
+    $keys = swg_ops_saved_keys();
+    $managed = defined('SWG_OPS_KEYS') && is_array(SWG_OPS_KEYS) ? SWG_OPS_KEYS : [];
+    foreach ($input['keys'] as $name=>$key) {
+      $name = (string)$name;
+      if (!in_array($name,$names,true) || isset($managed[$name])) continue;
+      if (!is_string($key) || ($key !== '' && !preg_match('/^[A-Za-z0-9_-]{32,}$/D',$key))) {
+        add_settings_error('swg-auth-ops','invalid_ops','Monitor keys unchanged. Each key needs at least 32 letters, digits, underscores or hyphens.');
+        return $previous;
+      }
+      if ($key === '') unset($keys[$name]);
+      else $keys[$name] = $key;
+    }
+    $effective = $managed + $keys;
+    if (count(array_unique($effective)) !== count($effective)) {
+      add_settings_error('swg-auth-ops','duplicate_ops','Monitor keys unchanged. Use a different key for each galaxy.');
+      return $previous;
+    }
+    return ['keys'=>$keys];
+  }
+  if (isset($previous['keys'])) return $previous;
   if ( ! is_string( $input['key'] ?? null ) || ! is_string( $input['galaxy'] ?? null ) ) {
     return $previous;
   }
@@ -1112,6 +1135,30 @@ function swg_auth_validate_ops( $input ) {
 
 function swg_auth_ops_key_html() {
   $ops = get_option( 'swg-auth-ops', array() );
+  $names = swg_cluster_names();
+  if ($names || isset($ops['keys'])) {
+    $keys = swg_ops_saved_keys();
+    if (!$names) echo '<p>Cluster list unavailable. Saved keys are unchanged.</p>';
+    foreach ($names as $index=>$name) {
+      $id = 'swg-auth-ops-key-'.$index;
+      if (defined('SWG_OPS_KEYS') && isset(SWG_OPS_KEYS[$name])) {
+        echo '<p>'.esc_html($name).' is managed in wp-config.php.</p>';
+        continue;
+      }
+      if (!preg_match('/^[A-Za-z0-9_.-]{1,64}$/D',$name)) {
+        echo '<p>'.esc_html($name).' has a name unsupported by the Linux monitor.</p>';
+        continue;
+      }
+      ?>
+      <p><label for="<?php echo esc_attr($id); ?>"><?php echo esc_html($name); ?></label><br>
+      <input type="text" name="swg-auth-ops[keys][<?php echo esc_attr($name); ?>]" id="<?php echo esc_attr($id); ?>"
+             size="40" autocomplete="off" spellcheck="false" value="<?php echo esc_attr($keys[$name] ?? ''); ?>">
+      <button type="button" onclick="swg_auth_generate_secret_key('<?php echo esc_attr($id); ?>')">Generate New Key</button></p>
+      <?php
+    }
+    echo '<p class="description">Set a unique SWG_OPS_KEY on each monitor and match its galaxy to the name shown here. Clear a key to disable that monitor.</p>';
+    return;
+  }
   ?>
   <input type="text" name="swg-auth-ops[key]" id="swg-auth-ops-key" size="40" autocomplete="off" spellcheck="false"
          value="<?php echo esc_attr( $ops['key'] ?? '' ); ?>">
