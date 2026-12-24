@@ -1,0 +1,13 @@
+# Merge these keys into the matching sections of localOptions.cfg.
+# Keep existing site settings and replace duplicate keys.
+[GameServer]
+atmosphericFlightEnabled=true
+atmosphericFlightPlanets=corellia,tatooine,naboo,rori,talus,dantooine,lok,dathomir,endor,yavin4
+
+[Custom]
+grantEsbAnniversaryRewards=true
+grantEsbAnniversaryRewardsWeek1=true
+grantEsbAnniversaryRewardsWeek2=true
+grantEsbAnniversaryRewardsWeek3=true
+grantEsbAnniversaryRewardsWeek4=true
+grantMailOptInRewards=true

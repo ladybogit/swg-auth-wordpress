@@ -18,7 +18,7 @@ define( 'SWG_CRS_KEY', 'replace-with-your-generated-64-hex-character-key' );
 
 ## StationChat host
 
-Use a staging galaxy first. Back up existing source, StationChat configuration and database. Merge the stationapi directory into swg-main/stationapi. The changed C++ files are src/stationapi/Node.hpp, src/stationchat/GatewayNode.cpp and src/stationchat/SupportQueue.hpp. In the VM's existing `src/stationchat/protocol/Protocol.cpp`, include `"SupportQueue.hpp"` and insert this block inside `SendInstantMessage::SendInstantMessage` after the source avatar check and before looking up the destination avatar.
+Use a staging galaxy first. Back up existing source, StationChat configuration and database. Merge the stationapi directory into swg-main/stationapi. The overlay includes the complete Protocol.cpp. Skip the following manual edit if you copied it. To merge into a customized `src/stationchat/protocol/Protocol.cpp`, include `"SupportQueue.hpp"` and insert this block inside `SendInstantMessage::SendInstantMessage` after the source avatar check and before looking up the destination avatar.
 
 ```cpp
     if (support::isSupportName(request.destName)) {
@@ -75,7 +75,7 @@ Ticket text is retained in WordPress. The relay temporarily stores the pending m
 
 On Shadhowfire the relay uses SWG_CRS_DIRECT=1. The game ChatServer handles support tells during login and normal play. StationChat still handles mail. Both services run as the same user and share the private ~/.swg-crs directory. Set this flag only after installing the ChatServer changes below and restarting ChatServer. Keep the relay stopped during the switch. A chat-ready file belongs to ChatServer and a ready file belongs to StationChat.
 
-For src revision 8279933 use `git apply --unidiff-zero` from swg-main/src if the changes are absent. Build ChatServer with the configured PostgreSQL environment and allow CentralServer to replace it. A chat_sent receipt records submission to a connected session. Verify delivery from the game client.
+The overlay includes both modified ChatServer files. Skip the diff below if you copied them. For src revision 8279933 use `git apply --unidiff-zero` from swg-main/src if the changes are absent. Build ChatServer with the configured PostgreSQL environment and allow CentralServer to replace it. A chat_sent receipt records submission to a connected session. Verify delivery from the game client.
 
 ```diff
 diff --git a/engine/server/application/ChatServer/src/shared/ChatServer.cpp b/engine/server/application/ChatServer/src/shared/ChatServer.cpp

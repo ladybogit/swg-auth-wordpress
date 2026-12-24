@@ -1,5 +1,11 @@
 # SWG Authentication for WordPress v1.0.0
 
+### Server changes
+
+The two plugin ZIPs contain WordPress files. The [server overlay](c++/full-files/swg-main) also includes the character and equipment save fix from [68e37718](https://github.com/SWG-Source/src/commit/68e37718402380a2961f21cb531b364ba0c095d0), the ChatServer and StationChat sources for named CSR replies, and the anniversary login script. Merge the source files for your branch and rebuild SwgDatabaseServer, SwgGameServer, ChatServer and stationchat. Follow the [relay setup](c++/full-files/swg-main/stationapi/CRS-SETUP.md) before restarting.
+
+Merge the [flight and reward settings](c++/full-files/swg-main/exe/linux/localOptions.cfg.example) into the existing sections of `exe/linux/localOptions.cfg`. The ten-planet flight list requires a supported ship and Jump to Lightspeed access. Keep your local database and network settings.
+
 ### Empire Strikes Back anniversary
 
 Open **SWG Server Settings → Event Schedule** and select the weeks to offer. Each window starts at midnight UTC and includes its final day. Each character can collect each reward once. Missed weeks return next year. Previous anniversary and mail opt-in claims cover their respective rewards independently.

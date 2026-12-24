@@ -143,10 +143,16 @@ function swg_event_form($values) {
     <label><input type="checkbox" name="swg_event_calendar[esb][enabled]" value="1" <?php checked($rows['esb']['enabled']); ?>>
     Enable annual login gifts</label> <code>grantEsbAnniversaryRewards</code>
     · Latest CFG <?php echo esc_html($values['Custom.grantEsbAnniversaryRewards'][0] ?? 'Unknown'); ?>
-    <p>Each character can claim each pair once. Missed weeks return next May. Characters who received the old bundle are already covered.</p>
+    <p>Each character can claim each reward once. Missed weeks return next May. Previous anniversary and delivery bundles count separately. Deliveries require grantMailOptInRewards=true.</p>
     <p>Install the weekly game script before enabling gifts. Apply switch changes in Live CFG once. The game selects the week at login without weekly restarts.</p>
     <table class="widefat striped"><thead><tr><th>Week</th><th>Annual dates (UTC)</th><th>Login gifts</th><th>Calendar now</th><th>Latest CFG</th></tr></thead><tbody>
     <?php $utc = current_datetime()->setTimezone(new DateTimeZone('UTC'));
+    $deliveries = [
+        1 => 'First Delivery — An Ewok Love Day Heart, A Key to the City, An Architects Rendition of a House',
+        2 => 'Second Delivery — Battlefield Diorama, Bobble-Head TK-555, Blueprints for an IG-100 Droid',
+        3 => 'Third Delivery — Jedi Library Mini-Shelf, Bobble-Head Death Trooper, Stuffed AT-AT Toy',
+        4 => 'Fourth Delivery — Model of Nym’s Ship, Huj Mat Rug',
+    ];
     foreach (swg_esb_weeks() as $week=>$costume) :
         $first = 4 + 7 * ($week - 1);
         $enabled = $rows['esb']['enabled'] && $rows['esb'][$week];
@@ -154,7 +160,7 @@ function swg_event_form($values) {
         ?>
         <tr><th scope="row"><label><input type="checkbox" name="swg_event_calendar[esb][<?php echo $week; ?>]" value="1" <?php checked($rows['esb'][$week]); ?>> Week <?php echo $week; ?></label></th>
         <td>May <?php echo $first; ?>–<?php echo $first+6; ?></td>
-        <td>Week <?php echo $week; ?> collection item + <?php echo esc_html($costume); ?> costume instructions</td>
+        <td>Week <?php echo $week; ?> collection item + <?php echo esc_html($costume); ?> costume instructions<br><?php echo esc_html($deliveries[$week]); ?></td>
         <td><?php echo !$enabled ? 'Disabled' : ($active ? 'Active' : 'Scheduled'); ?></td>
         <td><?php echo esc_html($values['Custom.grantEsbAnniversaryRewardsWeek'.$week][0] ?? 'Unknown'); ?></td></tr>
     <?php endforeach; ?>
