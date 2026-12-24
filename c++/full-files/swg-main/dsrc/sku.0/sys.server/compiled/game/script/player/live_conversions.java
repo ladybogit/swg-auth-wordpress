@@ -89,7 +89,6 @@ public class live_conversions extends script.base_script
         removeDeprecatedQuests(player);
         addPlayerScripts(player);
         handleEsbAnniversaryGifts(player);
-        handleMailOptInRewards(player);
     }
     public void runOncePerTravelConversions(obj_id player) throws InterruptedException
     {
@@ -977,54 +976,43 @@ public class live_conversions extends script.base_script
     }
 
     public void handleEsbAnniversaryGifts(obj_id player) throws InterruptedException {
-        if (!utils.checkConfigFlag("Custom", "grantEsbAnniversaryRewards")
-                || hasObjVar(player, "publish_gifts.has_esb_rewards")) return;
+        if (!utils.checkConfigFlag("Custom", "grantEsbAnniversaryRewards")) return;
         int week = esbWeek(java.time.Instant.ofEpochSecond(getCalendarTime()).atZone(java.time.ZoneOffset.UTC).toLocalDate());
         if (week == 0) return;
         String key = "grantEsbAnniversaryRewardsWeek" + week;
         if (getConfigSetting("Custom", key) != null && !utils.checkConfigFlag("Custom", key)) return;
 
-        // Preserve the original one-time entitlement. Retry only the missing half.
         String claim = "publish_gifts.esb_week_" + week;
-        boolean needItem = !hasObjVar(player, claim + "_item");
-        boolean needCostume = !hasObjVar(player, claim + "_costume");
-        if (!needItem && !needCostume) return;
+        boolean legacy = hasObjVar(player, "publish_gifts.has_esb_rewards");
+        boolean delivery = utils.checkConfigFlag("Custom", "grantMailOptInRewards")
+                && !hasObjVar(player, "publish_gifts.has_mail_opt_in_rewards");
         obj_id inv = utils.getInventoryContainer(player);
         if (!isIdValid(inv)) return;
-        obj_id item = null, costume = null;
-        if (needItem) {
-            item = createObjectInInventoryAllowOverload("object/tangible/collection/esb_week_" + week + ".iff", player);
-            if (isIdValid(item)) setObjVar(player, claim + "_item", 1);
+        java.util.List<obj_id> gifts = new java.util.ArrayList<>();
+        if (!legacy && !hasObjVar(player, claim + "_item")) {
+            obj_id item = createObjectInInventoryAllowOverload("object/tangible/collection/esb_week_" + week + ".iff", player);
+            if (isIdValid(item)) {
+                setObjVar(player, claim + "_item", 1);
+                gifts.add(item);
+            }
         }
-        if (needCostume) {
-            costume = static_item.createNewItemFunction(ESB_COSTUMES[week - 1], inv);
-            if (isIdValid(costume)) setObjVar(player, claim + "_costume", 1);
+        if (!legacy) grantEsbItem(player, inv, ESB_COSTUMES[week - 1], claim + "_costume", gifts);
+        if (delivery) {
+            // The fourth delivery has two slots. Each earlier delivery has three.
+            for (int slot = 1; slot <= (week == 4 ? 2 : 3); slot++) {
+                String name = "col_mail_opt_in_" + week + "_0" + slot;
+                grantEsbItem(player, inv, name, claim + "_delivery_" + slot, gifts);
+            }
         }
-        if (isIdValid(item) && isIdValid(costume)) showLootBox(player, new obj_id[] {item, costume});
-        else if (isIdValid(item)) showLootBox(player, new obj_id[] {item});
-        else if (isIdValid(costume)) showLootBox(player, new obj_id[] {costume});
+        if (!gifts.isEmpty()) showLootBox(player, gifts.toArray(new obj_id[0]));
     }
 
-    public void handleMailOptInRewards(obj_id player) throws InterruptedException {
-        if(!utils.checkConfigFlag("Custom", "grantMailOptInRewards")) {
-            return;
+    private void grantEsbItem(obj_id player, obj_id inv, String name, String key, java.util.List<obj_id> gifts) throws InterruptedException {
+        if (hasObjVar(player, key)) return;
+        obj_id item = static_item.createNewItemFunction(name, inv);
+        if (isIdValid(item)) {
+            setObjVar(player, key, 1);
+            gifts.add(item);
         }
-        if(hasObjVar(player, "publish_gifts.has_mail_opt_in_rewards")) {
-            return;
-        }
-        obj_id inv = utils.getInventoryContainer(player);
-        obj_id r1 = static_item.createNewItemFunction("col_mail_opt_in_1_01", inv);
-        obj_id r2 = static_item.createNewItemFunction("col_mail_opt_in_1_02", inv);
-        obj_id r3 = static_item.createNewItemFunction("col_mail_opt_in_1_03", inv);
-        obj_id r4 = static_item.createNewItemFunction("col_mail_opt_in_2_01", inv);
-        obj_id r5 = static_item.createNewItemFunction("col_mail_opt_in_2_02", inv);
-        obj_id r6 = static_item.createNewItemFunction("col_mail_opt_in_2_03", inv);
-        obj_id r7 = static_item.createNewItemFunction("col_mail_opt_in_3_01", inv);
-        obj_id r8 = static_item.createNewItemFunction("col_mail_opt_in_3_02", inv);
-        obj_id r9 = static_item.createNewItemFunction("col_mail_opt_in_3_03", inv);
-        obj_id r10 = static_item.createNewItemFunction("col_mail_opt_in_4_01", inv);
-        obj_id r11 = static_item.createNewItemFunction("col_mail_opt_in_4_02", inv);
-        showLootBox(player, new obj_id[] {r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11});
-        setObjVar(player, "publish_gifts.has_mail_opt_in_rewards", 1);
     }
 }

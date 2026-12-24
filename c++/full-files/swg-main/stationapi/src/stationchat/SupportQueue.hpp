@@ -22,14 +22,15 @@ struct Job {
 
 inline bool isSupportName(std::u16string name) {
     for (auto& c : name) if (c >= u'A' && c <= u'Z') c += u'a' - u'A';
-    return name == u"crs_c3p0" || name == u"crs";
+    return name == u"crs" || (name.size() >= 5 && name.size() <= 64 && name.compare(0,4,u"csr_")==0 &&
+        name.find_first_not_of(u"abcdefghijklmnopqrstuvwxyz0123456789_-")==std::u16string::npos);
 }
 
 // Only the authenticated gateway avatar supplies the station and galaxy.
 template<class Avatar>
-bool reply(Avatar* sender, const std::u16string& address, const std::u16string& body) {
+bool reply(Avatar* sender, const std::u16string& address, const std::u16string& body, const std::u16string& alias = u"CRS") {
     const char* dir = std::getenv("SWG_CRS_DIR");
-    if (!dir || !*dir || !sender || !sender->IsOnline() || !sender->GetUserId() ||
+    if (!isSupportName(alias) || !dir || !*dir || !sender || !sender->IsOnline() || !sender->GetUserId() ||
         address != sender->GetAddress() || body.empty() || body.size() > 512) return false;
     try {
         std::wstring_convert<std::codecvt_utf8_utf16<char16_t>, char16_t> utf;
@@ -43,7 +44,7 @@ bool reply(Avatar* sender, const std::u16string& address, const std::u16string& 
         close(fd);
         std::ofstream file(path);
         file << sender->GetUserId() << '\n' << utf.to_bytes(address) << '\n'
-             << utf.to_bytes(sender->GetName()) << '\n' << text << '\n';
+             << utf.to_bytes(sender->GetName()) << '\n' << text << '\n' << utf.to_bytes(alias) << '\n';
         file.close();
         if (file && std::rename(path.c_str(), (path+".reply").c_str()) == 0) return true;
         std::remove(path.c_str());
@@ -74,7 +75,9 @@ const char* deliver(const Job& job, Avatars& avatars, Mail& mail, Client& client
     PersistentMessage message{};
     message.header.avatarId = target->GetAvatarId();
     message.header.sentTime = static_cast<uint32_t>(std::time(nullptr));
-    message.header.fromName = u"CRS";
+    const auto end = job.text.find(u']');
+    auto alias = job.text.substr(1,end-1);
+    message.header.fromName = end != std::u16string::npos && isSupportName(alias) ? alias : u"CSR_Support";
     message.header.fromAddress = target->GetAddress();
     message.header.subject = u"Support ticket reminder";
     message.message = job.text;

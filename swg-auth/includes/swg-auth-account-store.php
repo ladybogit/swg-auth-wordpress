@@ -394,6 +394,7 @@ function swg_auth_get_native_account_data( $station_id ) {
 		'characters' => array(),
 		'characters_loaded' => false,
 		'extra_slots' => array(),
+		'extra_slots_loaded' => false,
 		'account_map' => array(),
 		'feature_transactions' => array(),
 	);
@@ -465,12 +466,12 @@ function swg_auth_get_native_account_data( $station_id ) {
 			while ( $row = oci_fetch_array( $statement, OCI_ASSOC + OCI_RETURN_NULLS ) ) {
 				$rows[] = $row;
 			}
-			if ( 'characters' === $key ) {
+			if ( in_array( $key, array( 'characters', 'extra_slots' ), true ) ) {
 				if ( oci_error( $statement ) ) {
 					oci_free_statement( $statement );
 					continue;
 				}
-				$data['characters_loaded'] = true;
+				$data[ $key . '_loaded' ] = true;
 			}
 			$data[ $key ] = $rows;
 		} else {

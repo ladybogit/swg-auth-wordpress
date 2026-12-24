@@ -9,7 +9,7 @@ function swg_crs_table() {
 
 add_action( 'init', function () {
     global $wpdb;
-    if ( '2' === get_option( 'swg_crs_schema' ) ) {
+    if ( '3' === get_option( 'swg_crs_schema' ) ) {
         return;
     }
     require_once ABSPATH . 'wp-admin/includes/upgrade.php';
@@ -23,6 +23,8 @@ add_action( 'init', function () {
         avatar varchar(127) NOT NULL DEFAULT '',
         object_id varchar(32) NOT NULL DEFAULT '',
         subject varchar(160) NOT NULL DEFAULT '',
+        category varchar(32) NOT NULL DEFAULT 'general',
+        location varchar(160) NOT NULL DEFAULT '',
         body text NOT NULL,
         state varchar(24) NOT NULL DEFAULT '',
         created datetime NOT NULL,
@@ -30,15 +32,79 @@ add_action( 'init', function () {
         PRIMARY KEY  (id),
         KEY thread (parent,id),
         KEY queue (state,id),
+        KEY category_queue (parent,category,state,id),
         KEY owner (author,parent)
     ) " . $wpdb->get_charset_collate() . ';' );
     if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) === $table ) {
-        if ( $wpdb->get_var( "SHOW COLUMNS FROM $table LIKE 'mail_due'" ) ) update_option( 'swg_crs_schema', '2' );
+        foreach ( array( 'mail_due', 'category', 'location' ) as $column ) {
+            if ( ! $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM $table LIKE %s", $column ) ) ) return;
+        }
+        update_option( 'swg_crs_schema', '3' );
     }
 } );
 
+function swg_crs_categories() {
+    return array( 'general'=>'General', 'web'=>'Web', 'account'=>'Account & login',
+        'mission'=>'Missions & quests', 'space'=>'Space & ships', 'character'=>'Characters & items',
+        'housing'=>'Housing & cities', 'crafting'=>'Crafting & trade', 'technical'=>'Technical issues',
+        'bug'=>'Bug reports', 'conduct'=>'Player reports' );
+}
+
+function swg_crs_groups( $uid ) {
+    $groups = get_user_meta( $uid, 'swg_crs_groups', true );
+    return is_array( $groups ) ? array_intersect_key( swg_crs_categories(), array_flip( $groups ) ) : null;
+}
+
+function swg_crs_access() {
+    if ( current_user_can( 'manage_options' ) ) return swg_crs_categories();
+    $groups = swg_crs_groups( get_current_user_id() );
+    if ( null !== $groups ) return $groups;
+    return current_user_can( 'swg_support_agent' ) ? swg_crs_categories() : array();
+}
+
 function swg_crs_agent() {
-    return current_user_can( 'manage_options' ) || current_user_can( 'swg_support_agent' );
+    return (bool) swg_crs_access();
+}
+
+function swg_crs_alias( $uid ) {
+    $user = get_userdata( $uid );
+    $login = $user ? $user->user_login : '';
+    // Keep chat commands one token and avoid publishing email addresses.
+    return 'CSR_' . ( preg_match( '/^[a-zA-Z0-9_-]{1,60}$/D', $login ) ? $login : 'Agent_' . (int) $uid );
+}
+
+add_action( 'edit_user_profile', function ( $user ) {
+    if ( ! current_user_can( 'manage_options' ) || ! current_user_can( 'promote_user', $user->ID ) ) return;
+    echo '<h2>Support ticket groups</h2>';
+    if ( user_can( $user, 'manage_options' ) ) {
+        echo '<p>Site administrators can manage all categories.</p>';
+        return;
+    }
+    $groups = swg_crs_groups( $user->ID );
+    if ( null === $groups ) $groups = user_can( $user, 'swg_support_agent' ) ? swg_crs_categories() : array();
+    wp_nonce_field( 'swg_groups_' . $user->ID, 'swg_groups_nonce', false );
+    echo '<p>Each selected group grants access to read, reply, close and reopen tickets in that category under Dashboard → Support tickets. Leave all unchecked to remove staff access.</p><fieldset>';
+    foreach ( swg_crs_categories() as $key => $label ) {
+        echo '<label style="display:inline-block;min-width:210px;margin-bottom:10px"><input type="checkbox" name="swg_groups[]" value="' .
+            esc_attr( $key ) . '" ' . checked( isset( $groups[$key] ), true, false ) . '> ' . esc_html( $label ) . '</label>';
+    }
+    echo '</fieldset>';
+} );
+
+add_action( 'profile_update', function ( $uid ) {
+    $nonce = $_POST['swg_groups_nonce'] ?? null;
+    if ( ! is_string( $nonce ) || ! current_user_can( 'manage_options' ) || ! current_user_can( 'promote_user', $uid )
+        || ! wp_verify_nonce( $nonce, 'swg_groups_' . $uid ) || user_can( $uid, 'manage_options' ) ) return;
+    $groups = array_intersect( array_keys( swg_crs_categories() ), array_filter( (array) ( $_POST['swg_groups'] ?? array() ), 'is_string' ) );
+    update_user_meta( $uid, 'swg_crs_groups', array_values( $groups ) );
+} );
+
+function swg_crs_category_select( $selected, $options ) {
+    echo '<label>Category <select name="category" required>';
+    foreach ( $options as $key => $label ) {
+        echo '<option value="' . esc_attr( $key ) . '"' . ( $key === $selected ? ' selected' : '' ) . '>' . esc_html( $label ) . '</option>';
+    }
+    echo '</select></label>';
 }
 
 function swg_crs_station( $user ) {
@@ -75,7 +141,7 @@ function swg_crs_thread( $id, $agent ) {
     global $wpdb;
     $table = swg_crs_table();
     $ticket = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $table WHERE parent=0 AND id=%d", $id ) );
-    if ( ! $ticket || ( $agent ? ! swg_crs_agent() : (int) $ticket->author !== get_current_user_id() ) ) {
+    if ( ! $ticket || ( $agent ? ! isset( swg_crs_access()[ $ticket->category ?? 'general' ] ) : (int) $ticket->author !== get_current_user_id() ) ) {
         return null;
     }
     return $ticket;
@@ -97,27 +163,37 @@ add_action( 'admin_post_swg_crs', function () {
     if ( ! $uid || ( $id && ! $ticket ) || ( ! $id && $agent ) ) {
         wp_die( 'Ticket unavailable.', '', array( 'response' => 403 ) );
     }
-    if ( $ticket && $agent && in_array( $op, array( 'close', 'reopen' ), true ) ) {
+    if ( $ticket && $agent && 'route' === $op ) {
+        $category = swg_crs_field( 'category' );
+        if ( ! current_user_can( 'manage_options' ) || ! isset( swg_crs_categories()[$category] ) ) wp_die( 'Cannot move this ticket.' );
+        $saved = $wpdb->update( $table, array( 'category'=>$category ), array( 'id'=>$id, 'parent'=>0 ) );
+    } elseif ( $ticket && $agent && in_array( $op, array( 'close', 'reopen' ), true ) ) {
         $saved = $wpdb->update( $table, array( 'state' => 'close' === $op ? 'closed' : 'open' ), array( 'id' => $id ) );
     } else {
         $body = sanitize_textarea_field( swg_crs_field( 'body' ) );
-        if ( '' === $body || strlen( $body ) > ( $agent ? 240 : 4000 ) || ( $ticket && 'open' !== $ticket->state ) ) {
+        if ( '' === $body || strlen( $body ) > ( $agent && ! empty( $ticket->object_id ) ? 240 : 4000 ) || ( $ticket && 'open' !== $ticket->state ) ) {
             wp_die( 'Check the message length and ticket status.' );
         }
         $data = array( 'parent' => $id, 'author' => $uid, 'body' => $body, 'created' => current_time( 'mysql', true ) );
         if ( ! $id ) {
             $station = swg_crs_station( $uid );
-            $chars = swg_crs_characters( $station );
+            $category = swg_crs_field( 'category' );
+            $location = sanitize_text_field( swg_crs_field( 'location' ) );
+            if ( ! isset( swg_crs_categories()[$category] ) || strlen( $location ) > 160 ) wp_die( 'Check the category and location.' );
+            if ( '' === $location && in_array( $category, array( 'mission', 'space' ), true ) ) wp_die( 'Enter a planet or space sector and the nearest waypoint.' );
             $key = swg_crs_field( 'character' );
             $subject = sanitize_text_field( swg_crs_field( 'subject' ) );
-            if ( ! isset( $chars[ $key ] ) || '' === $subject || strlen( $subject ) > 160 ) {
-                wp_die( 'Choose a linked character and enter a subject.' );
+            if ( '' === $subject || strlen( $subject ) > 160 ) wp_die( 'Enter a subject.' );
+            $data += array( 'category'=>$category, 'location'=>$location, 'subject'=>$subject, 'state'=>'open' );
+            if ( ! in_array( $category, array( 'web', 'account' ), true ) ) {
+                $chars = swg_crs_characters( $station );
+                if ( ! isset( $chars[ $key ] ) ) wp_die( 'Choose a linked character.' );
+                $row = $chars[ $key ];
+                $data += array( 'station'=>$station, 'galaxy'=>$row['CLUSTER_ID'], 'avatar'=>$row['CHARACTER_NAME'], 'object_id'=>$row['OBJECT_ID'] );
             }
-            $row = $chars[ $key ];
-            $data += array( 'station' => $station, 'galaxy' => $row['CLUSTER_ID'], 'avatar' => $row['CHARACTER_NAME'],
-                'object_id' => $row['OBJECT_ID'], 'subject' => $subject, 'state' => 'open' );
         } elseif ( $agent ) {
-            $data['state'] = 'queued';
+            $data['state'] = empty( $ticket->object_id ) ? 'website' : 'queued';
+            $data['avatar'] = swg_crs_alias( $uid );
         }
         $saved = $wpdb->insert( $table, $data );
         if ( ! $id ) {
@@ -149,6 +225,7 @@ function swg_crs_render( $agent ) {
     $base = $agent ? admin_url( 'admin.php?page=swg-crs' ) :
         ( get_the_ID() > 0 ? get_permalink() : home_url( '/swg-support/' ) );
     ob_start();
+    $categories = swg_crs_categories();
     echo '<section class="swg-crs">';
     if ( $agent ) echo '<h2>Support tickets</h2>';
     elseif ( ! $id ) echo '<h2>My tickets</h2>';
@@ -159,15 +236,21 @@ function swg_crs_render( $agent ) {
             echo '<p>Ticket unavailable.</p></section>';
             return ob_get_clean();
         }
-        echo '<h3>#' . $id . ' ' . esc_html( $t->subject ) . '</h3><p>' . esc_html( $t->avatar . ' · ' . $t->state ) . '</p>';
+        echo '<h3>#' . $id . ' ' . esc_html( $t->subject ) . '</h3><p>' . esc_html( $categories[$t->category ?? 'general'] . ' · ' . ( $t->avatar ?: 'Website' ) . ' · ' . $t->state ) . '</p>';
+        if ( ! empty( $t->location ) ) echo '<p><strong>Location</strong> ' . esc_html( $t->location ) . '</p>';
         if ( $agent ) {
-            echo '<p>Station ID ' . absint( $t->station ) . ' · Cluster ' . absint( $t->galaxy ) . '</p>';
+            echo '<p>WordPress user #' . absint( $t->author ) . ( $t->station ? ' · Station ID ' . absint( $t->station ) . ' · Cluster ' . absint( $t->galaxy ) : '' ) . '</p>';
+            if ( current_user_can( 'manage_options' ) ) {
+                swg_crs_form( true, $id );
+                swg_crs_category_select( $t->category ?? 'general', $categories );
+                echo ' <button class="button" name="op" value="route">Move ticket</button></form>';
+            }
         }
         $messages = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $table WHERE parent=%d ORDER BY id", $id ) );
         array_unshift( $messages, $t );
         foreach ( $messages as $m ) {
             $staff = $m->parent && $m->state;
-            $label = $staff ? 'CRS' : ( $m->parent && ! empty( $m->avatar ) ? 'Player · ' . $m->avatar : 'Player' );
+            $label = $staff ? ( ( $m->avatar ?? '' ) ?: swg_crs_alias( $m->author ) ) : ( $m->parent && ! empty( $m->avatar ) ? 'Player · ' . $m->avatar : 'Player' );
             if ( $staff && $agent ) {
                 $label .= ' #' . $m->author . ' · ' . $m->state;
             }
@@ -180,20 +263,38 @@ function swg_crs_render( $agent ) {
         }
     } else {
         $where = $agent ? '' : $wpdb->prepare( ' AND t.author=%d', get_current_user_id() );
+        if ( $agent ) {
+            $groups = swg_crs_access();
+            $filter = is_string( $_GET['category'] ?? null ) ? $_GET['category'] : '';
+            echo '<p>Replying as <strong>' . esc_html( swg_crs_alias( get_current_user_id() ) ) . '</strong></p>';
+            if ( current_user_can( 'manage_options' ) ) echo '<p>Assign support groups under Users → Edit User → Support ticket groups.</p>';
+            echo '<nav aria-label="Ticket categories"><a class="button" href="' . esc_url( $base ) . '">All assigned</a> ';
+            foreach ( $groups as $key => $label ) {
+                echo '<a class="button' . ( $filter === $key ? ' button-primary' : '' ) . '" href="' . esc_url( add_query_arg( 'category', $key, $base ) ) . '">' . esc_html( $label ) . '</a> ';
+            }
+            echo '</nav>';
+            if ( isset( $groups[$filter] ) ) {
+                $base = add_query_arg( 'category', $filter, $base );
+                $groups = array( $filter=>$groups[$filter] );
+            }
+            $where = $wpdb->prepare( ' AND t.category IN (' . implode( ',', array_fill( 0, count( $groups ), '%s' ) ) . ')', array_keys( $groups ) );
+        }
         $page = max( 1, absint( $_GET['crs_page'] ?? 1 ) );
         $offset = (int) ( ( $page - 1 ) * 25 );
         $rows = $wpdb->get_results( "SELECT t.*, (SELECT MAX(r.id) FROM $table r WHERE r.parent=t.id) AS latest
             FROM $table t WHERE t.parent=0 $where ORDER BY t.state DESC, COALESCE(latest,t.id) DESC LIMIT 26 OFFSET $offset" );
         if ( ! $agent && $rows ) echo '<div class="crate-list">';
         foreach ( array_slice( $rows, 0, 25 ) as $row ) {
+            $details = $categories[$row->category ?? 'general'] . ' · ' . ( $row->avatar ?: 'Website' );
+            if ( ! empty( $row->location ) ) $details .= ' · ' . $row->location;
             if ( ! $agent ) {
                 echo '<a class="crate-option" href="' . esc_url( add_query_arg( 'crs_ticket', $row->id, $base ) ) . '"><span class="crate-text">' .
-                    esc_html( "#$row->id $row->subject" ) . '<small>' . esc_html( $row->avatar ) . '</small></span><span class="crs-state">' .
+                    esc_html( "#$row->id $row->subject" ) . '<small>' . esc_html( $details ) . '</small></span><span class="crs-state">' .
                     esc_html( ucfirst( $row->state ) ) . '</span></a>';
                 continue;
             }
             echo '<p><a href="' . esc_url( add_query_arg( 'crs_ticket', $row->id, $base ) ) . '">' .
-                esc_html( "#$row->id $row->subject" ) . '</a> · ' . esc_html( "$row->avatar · $row->state" ) . '</p>';
+                esc_html( "#$row->id $row->subject" ) . '</a> · ' . esc_html( "$details · $row->state" ) . '</p>';
         }
         if ( ! $agent && $rows ) echo '</div>';
         if ( ! $rows ) {
@@ -211,16 +312,26 @@ function swg_crs_render( $agent ) {
     if ( ! $id && ! $agent ) {
         $chars = swg_crs_characters( swg_crs_station( get_current_user_id() ), $message );
         if ( ! $chars ) {
-            echo '<p>' . esc_html( $message ) . '</p></section>';
-            return ob_get_clean();
+            echo '<p>' . esc_html( $message ) . ' Web and Account tickets are still available.</p>';
+            $categories = array_intersect_key( $categories, array( 'web'=>1, 'account'=>1 ) );
         }
         echo '<h3>New ticket</h3>';
         swg_crs_form( false, 0 );
+        swg_crs_category_select( $chars ? 'general' : 'web', $categories );
+        if ( $chars ) {
         echo '<label>Character <select name="character" required>';
         foreach ( $chars as $key => $row ) {
             echo '<option value="' . esc_attr( $key ) . '">' . esc_html( $row['CHARACTER_NAME'] . ' · Cluster ' . $row['CLUSTER_ID'] ) . '</option>';
         }
-        echo '</select></label><label>Subject <input type="text" required name="subject" maxlength="160"></label>';
+        echo '</select></label>';
+        }
+        echo '<p>Web and Account replies stay on this website. For missions and space, include your planet or sector and waypoint.</p>
+          <label>Location <input name="location" maxlength="160" placeholder="Tatooine, Mos Eisley, 3520 -4800"></label>
+          <label>Subject <input type="text" required name="subject" maxlength="160"></label>
+          <script>(function(f){var c=f.elements.category,l=f.elements.location,a=f.elements.character;
+          function sync(){l.required=c.value==="mission"||c.value==="space";
+          if(a){a.disabled=c.value==="web"||c.value==="account";a.parentNode.hidden=a.disabled;}}
+          c.addEventListener("change",sync);sync();})(document.currentScript.parentNode);</script>';
     } elseif ( $id && 'open' === $t->state ) {
         if ( ! $agent ) echo '<h3>Reply</h3>';
         swg_crs_form( $agent, $id );
@@ -228,15 +339,17 @@ function swg_crs_render( $agent ) {
         echo '</section>';
         return ob_get_clean();
     }
-    echo '<p><label>Message<br><textarea rows="5" cols="55" style="max-width:100%" required name="body" maxlength="' . ( $agent ? 240 : 4000 ) . '"></textarea></label></p>';
-    if ( $agent ) {
+    $chat = $agent && ! empty( $t->object_id );
+    echo '<p><label>Message<br><textarea rows="5" cols="55" style="max-width:100%" required name="body" maxlength="' . ( $chat ? 240 : 4000 ) . '"></textarea></label></p>';
+    if ( $agent ) echo '<p>Replying as <strong>' . esc_html( swg_crs_alias( get_current_user_id() ) ) . '</strong></p>';
+    if ( $chat ) {
         echo '<p>StationChat sends your reply (240 UTF-8 bytes maximum) to online characters on this Station ID. If the player hasn’t replied in game or here after 10 minutes, one reminder goes to the ticket character by in-game mail.</p>';
         if ( ! defined( 'SWG_CRS_KEY' ) || strlen( SWG_CRS_KEY ) < 32 ) {
             echo '<p><strong>Relay key missing. Replies will remain queued until the relay is configured.</strong></p>';
         }
     }
     if ( $agent ) {
-        echo '<button class="button button-primary">Reply and queue StationChat</button>';
+        echo '<button class="button button-primary">' . ( $chat ? 'Reply and queue StationChat' : 'Post website reply' ) . '</button>';
     } else {
         echo '<div class="crate-actions"><button type="submit">' . ( $id ? 'Update ticket' : 'Open ticket' ) . '</button></div>';
     }
@@ -269,7 +382,8 @@ add_action( 'init', function () {
     }
 } );
 add_action( 'admin_menu', function () {
-    $cap = current_user_can( 'manage_options' ) ? 'manage_options' : 'swg_support_agent';
+    if ( ! swg_crs_agent() ) return;
+    $cap = current_user_can( 'manage_options' ) ? 'manage_options' : 'read';
     add_submenu_page( current_user_can( 'manage_options' ) ? 'swg-auth-settings' : 'index.php', 'Support tickets', 'Support tickets', $cap, 'swg-crs', function () {
         echo '<div class="wrap">' . swg_crs_render( true ) . '</div>';
     } );
@@ -297,12 +411,16 @@ function swg_crs_player_reply( $request ) {
     if ( $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $table WHERE parent<>0 AND object_id=%s LIMIT 1", $event ) ) ) {
         return array( 'accepted' => true );
     }
-    if ( ! $id ) {
+    $alias = strtolower( (string) $request->get_param( 'alias' ) );
+    if ( $alias && 'crs' !== $alias && ! preg_match( '/^csr_[a-z0-9_-]{1,60}$/D', $alias ) ) return $reject;
+    if ( ! $id || ( $alias && 'crs' !== $alias ) ) {
+        $match = $id ? $wpdb->prepare( ' AND t.id=%d', $id ) : '';
+        if ( $alias && 'crs' !== $alias ) $match .= $wpdb->prepare( ' AND LOWER(m.avatar)=%s', $alias );
         $id = (int) $wpdb->get_var( $wpdb->prepare(
             "SELECT t.id FROM $table t JOIN $table m ON m.parent=t.id
              WHERE t.parent=0 AND t.state='open' AND t.station=%d AND t.galaxy=%d
              AND m.state IN ('chat_sent','waiting','offline_mail','dispatch')
-             ORDER BY m.id DESC LIMIT 1", $station, $cluster ) );
+             $match ORDER BY m.id DESC LIMIT 1", $station, $cluster ) );
         if ( ! $id ) return $reject;
     }
     $ticket = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $table WHERE id=%d AND parent=0 AND state='open' AND station=%d AND galaxy=%d", $id, $station, $cluster ) );
@@ -354,17 +472,19 @@ function swg_crs_dispatch( $request ) {
         if ( ! $target || (string) $char['OBJECT_ID'] === (string) $t->object_id ) $target = $char;
     }
     $state = $target ? 'dispatch' : 'unverified';
+    // Older queued replies predate the stored sender. Persist it on claim for /tell routing.
+    $alias = $row->avatar ?: swg_crs_alias( $row->author );
     $latest = $reminder ? ' AND n.id IS NULL' : '';
     $claimed = $wpdb->query( $wpdb->prepare(
         "UPDATE $table m JOIN $table t ON t.id=m.parent AND t.state='open'
          LEFT JOIN $table n ON n.parent=m.parent AND n.id>m.id
-         SET m.state=%s, m.mail_due=NULL WHERE m.id=%d AND m.state=%s $latest", $state, $row->id, $row->state ) );
+         SET m.state=%s, m.avatar=%s, m.mail_due=NULL WHERE m.id=%d AND m.state=%s $latest", $state, $alias, $row->id, $row->state ) );
     if ( ! $target || 1 !== $claimed ) return $none;
-    $hint = "Reply with /tell CRS_C3P0 your message";
+    $hint = "/tell $alias #$t->id your message";
     return array( 'id' => (int) $row->id, 'station' => (int) $t->station, 'cluster' => (int) $t->galaxy,
         'name' => explode( ' ', trim( $target['CHARACTER_NAME'] ) )[0], 'reminder' => $reminder,
-        'message' => $reminder ? "Support replied to ticket #$t->id. $hint or visit My tickets on the website."
-            : "[CRS_C3P0] $row->body | $hint" );
+        'message' => $reminder ? "[$alias] Support replied to ticket #$t->id. $hint or visit My tickets on the website."
+            : "[$alias] $row->body | $hint" );
 }
 
 add_action( 'rest_api_init', function () {

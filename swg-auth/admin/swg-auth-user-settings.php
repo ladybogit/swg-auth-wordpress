@@ -6,6 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Add the User Settings HTML
+require_once __DIR__ . '/swg-character-slots.php';
 add_action( 'show_user_profile', 'swg_auth_user_settings' );
 add_action( 'edit_user_profile', 'swg_auth_user_settings' );
 function swg_auth_user_settings( $user ) {

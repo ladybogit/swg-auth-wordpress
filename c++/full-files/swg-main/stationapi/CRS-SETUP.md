@@ -4,7 +4,11 @@
 
 Install the updated swg-auth plugin. The first WordPress request creates a private database table with the site prefix and the suffix swg_crs. Existing SWG Auth Oracle settings and linked Station IDs are required. Players use /swg-support/ or the [swg_support] shortcode. If you already have a page with that slug, add the shortcode there. Exclude ticket pages from shared page caches.
 
-Administrators use SWG Auth → Support tickets. Staff with the swg_support_agent capability can use Dashboard → Support tickets. Grant this capability only to support staff. A player chooses one enabled character. Online characters in the ticket galaxy with the same Station ID receive the message. Any enabled character on that account in the same galaxy can reply with `/tell CRS_C3P0 your message`. This selects the open ticket with the latest staff delivery for the account and galaxy. Use `/tell CRS_C3P0 #42 your message` for a specific ticket. Reserve CRS_C3P0 and the legacy alias CRS for support.
+Administrators use SWG Auth → Support tickets. Assign staff in Users → Edit User → Support ticket groups. Staff use Dashboard → Support tickets and see the union of their assigned categories. Administrators can move a ticket between groups. Site administrators always see all categories. Existing swg_support_agent accounts keep access to all categories until their assignments are saved. Clear all boxes to revoke support access.
+
+Web and Account tickets stay on the website and require only a signed-in WordPress account. Other tickets require a linked game character. Missions and Space require a location. The original delivery channel stays with the thread when an administrator moves it.
+
+Staff replies use CSR_ followed by the WordPress login. Email addresses and names containing characters outside letters, digits, underscores and hyphens use CSR_Agent_ followed by the user ID. For a staff member named Pilot, use /tell CSR_Pilot #42 your message. Omitting the ticket number selects the most recent open conversation with that staff alias on the same account and galaxy. The short CRS command still selects the latest conversation across staff. Reserve the CSR_ prefix for support.
 
 Generate a private key with openssl rand -hex 32. In wp-config.php before WordPress loads, set the following with that value.
 
@@ -18,7 +22,7 @@ Use a staging galaxy first. Back up existing source, StationChat configuration a
 
 ```cpp
     if (support::isSupportName(request.destName)) {
-        if (!support::reply(srcAvatar, request.destAddress, request.message))
+        if (!support::reply(srcAvatar, request.destAddress, request.message, request.destName))
             throw ChatResultException(ChatResultCode::DESTAVATARDOESNTEXIST);
         return;
     }
@@ -53,8 +57,8 @@ Keep the relay running under a service manager. It makes outbound HTTPS requests
 
 ## Check delivery
 
-1. Open a ticket as one character and sign in as another on the same account. Post a staff reply. Check for `chat_sent` and a CRS_C3P0 tell prefixed with `[CRS_C3P0]`. This records submission to chat, not a read receipt.
-2. Reply with `/tell CRS_C3P0 your message`. Check the thread for the responding character. A reply in game or on the website cancels the reminder. Closed tickets cannot accept replies or dispatch reminders.
+1. Open a ticket as one character and sign in as another on the same account. Post a staff reply. Check for `chat_sent` and a CSR_Pilot tell prefixed with `[CSR_Pilot]`. This records submission to chat, not a read receipt.
+2. Reply with `/tell CSR_Pilot your message`. Check the thread for the responding character. A reply in game or on the website cancels the reminder. Closed tickets cannot accept replies or dispatch reminders.
 3. Leave another reply unanswered. After ten minutes from chat delivery or the offline check (`waiting`), one generic mail goes to the ticket character. If that character is no longer enabled, the first enabled character in the same galaxy is used. Only the most recent unanswered staff reply schedules a reminder. The full reply remains on the website.
 4. Check the private spool for rejected inbound messages (`*.reply.rejected`). These are retained for staff review. Remove them after review.
 
@@ -75,10 +79,10 @@ For src revision f4823da4 use `git apply --unidiff-zero` from swg-main/src if th
 
 ```diff
 diff --git a/engine/server/application/ChatServer/src/shared/ChatServer.cpp b/engine/server/application/ChatServer/src/shared/ChatServer.cpp
-index 578206de..a41bfe99 100755
+index 578206de..8ea0223e 100755
 --- a/engine/server/application/ChatServer/src/shared/ChatServer.cpp
 +++ b/engine/server/application/ChatServer/src/shared/ChatServer.cpp
-@@ -201,0 +202,83 @@ std::string toUpper(const std::string & source)
+@@ -201,0 +202,89 @@ std::string toUpper(const std::string & source)
 +#include <fstream>
 +#include <codecvt>
 +#include <locale>
@@ -112,7 +116,12 @@ index 578206de..a41bfe99 100755
 +            std::wstring_convert<std::codecvt_utf8_utf16<char16_t>,char16_t> utf;
 +            auto wide=utf.from_bytes(body);
 +            Unicode::String text(wide.begin(),wide.end());
-+            ChatAvatarId sender("SWG",ConfigChatServer::getClusterName(),"CRS_C3P0");
++            const auto end=body.find(']');
++            std::string alias="CSR_Support";
++            if(body.compare(0,5,"[CSR_")==0 && end>5 && end<=65 &&
++                body.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-",1)==end)
++                alias=body.substr(1,end-1);
++            ChatAvatarId sender("SWG",ConfigChatServer::getClusterName(),alias);
 +            ChatInstantMessageToClient message(sender,text,Unicode::String());
 +            status="waiting";
 +            for (auto const &entry:crsUsers) {
@@ -128,7 +137,7 @@ index 578206de..a41bfe99 100755
 +    receipt.close();
 +    if(receipt) std::rename((dir+"result.tmp").c_str(),(dir+"result").c_str());
 +}
-+bool crsQueue(NetworkId const &id, Unicode::String const &msg) {
++bool crsQueue(NetworkId const &id, Unicode::String const &msg, std::string const &alias) {
 +    auto user=crsUsers.find(id);
 +    const auto dir=crsDir();
 +    if(dir.empty() || user==crsUsers.end() || !user->second.station || msg.empty() || msg.size()>=512) return false;
@@ -142,7 +151,7 @@ index 578206de..a41bfe99 100755
 +        if(fd<0) return false;
 +        close(fd);
 +        std::ofstream out(path);
-+        out<<user->second.station<<"\nSOE+SWG+"<<ConfigChatServer::getClusterName()<<'\n'<<user->second.name<<'\n'<<text<<'\n';
++        out<<user->second.station<<"\nSOE+SWG+"<<ConfigChatServer::getClusterName()<<'\n'<<user->second.name<<'\n'<<text<<'\n'<<alias<<'\n';
 +        out.close();
 +        if(out && std::rename(path.c_str(),(path+".reply").c_str())==0) return true;
 +        std::remove(path.c_str());
@@ -154,21 +163,22 @@ index 578206de..a41bfe99 100755
 +bool queueSupportTell(NetworkId const &id, unsigned sequence, ChatAvatarId const &target, Unicode::String const &message)
 +{
 +    const auto name=toLower(target.name);
-+    if ((name!="crs_c3p0" && name!="crs") || toLower(target.cluster)!=toLower(ConfigChatServer::getClusterName()) ||
++    if ((name!="crs" && (name.compare(0,4,"csr_")!=0 || name.size()<5 || name.size()>64 ||
++        name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-")!=std::string::npos)) || toLower(target.cluster)!=toLower(ConfigChatServer::getClusterName()) ||
 +        toLower(target.gameCode)!="swg") return false;
-+    bool queued=crsQueue(id,message);
++    bool queued=crsQueue(id,message,name);
 +    ChatOnSendInstantMessage ack(sequence,queued ? 0 : 1);
 +    ChatServer::sendToClient(id,ack);
 +    return true;
 +}
 +
-@@ -210,0 +294 @@ uint64_t t2 = Clock::timeMs();
+@@ -210,0 +300 @@ uint64_t t2 = Clock::timeMs();
 +	crsPoll();
-@@ -1036,0 +1121 @@ void ChatServer::connectPlayer(ConnectionServerConnection * connection, const un
+@@ -1036,0 +1127 @@ void ChatServer::connectPlayer(ConnectionServerConnection * connection, const un
 +	crsUsers[networkId] = {suid,toLower(characterName)};
-@@ -1370,0 +1456 @@ void ChatServer::disconnectPlayer(const NetworkId & id)
+@@ -1370,0 +1462 @@ void ChatServer::disconnectPlayer(const NetworkId & id)
 +		crsUsers.erase(id);
-@@ -2074 +2160,2 @@ void ChatServer::sendInstantMessage(const NetworkId & fromId, const unsigned int
+@@ -2074 +2166,2 @@ void ChatServer::sendInstantMessage(const NetworkId & fromId, const unsigned int
 -			const ChatAvatar * from = &(aed->chatAvatar);
 +			if (queueSupportTell(fromId,sequence,n,message)) return;
 +            const ChatAvatar * from = &(aed->chatAvatar);

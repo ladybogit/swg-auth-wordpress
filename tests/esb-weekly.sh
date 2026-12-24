@@ -1,6 +1,6 @@
 #!/bin/bash
 set -eu
-src="$(dirname "$0")/../c++/full-files/swg-main/dsrc/sku.0/sys.server/compiled/game/script/player/live_conversions.java"
+src=${1:-"$(dirname "$0")/../c++/full-files/swg-main/dsrc/sku.0/sys.server/compiled/game/script/player/live_conversions.java"}
 dir=$(mktemp -d)
 trap 'rm -f "$dir/Weekly.java"; rmdir "$dir"' EXIT
 cat > "$dir/Weekly.java" <<'JAVA'
@@ -28,7 +28,7 @@ class Weekly {
         static obj_id createNewItemFunction(String name,obj_id inv){if(fail)return null;items.add(name);return inv;}
     }
 JAVA
-sed -n '/private static final String\[\] ESB_COSTUMES/,/^    public void handleMailOptInRewards/{ /public void handleMailOptInRewards/!p; }' "$src" >>"$dir/Weekly.java"
+sed -n '/private static final String\[\] ESB_COSTUMES/,/^}/{ /^}/!p; }' "$src" >>"$dir/Weekly.java"
 cat >> "$dir/Weekly.java" <<'JAVA'
     public static void main(String[] args) throws Exception {
         Weekly game = new Weekly();
@@ -40,22 +40,27 @@ cat >> "$dir/Weekly.java" <<'JAVA'
                 time=(int)date.atStartOfDay(ZoneOffset.UTC).toEpochSecond();
                 game.handleEsbAnniversaryGifts(player);
                 game.handleEsbAnniversaryGifts(player);
-                assert items.size()==(year==2028||date.getMonthValue()>5?8:2*week);
+                assert items.size()==(year==2028||date.getMonthValue()>5||week==4?19:5*week);
             }
         }
         String[] names={"lando","han_solo","leia","luke"};
         for(int i=0;i<4;i++){
-            assert items.get(2*i).endsWith("esb_week_"+(i+1)+".iff");
-            assert items.get(2*i+1).equals("item_esb_"+names[i]+"_costume");
+            assert items.get(5*i).endsWith("esb_week_"+(i+1)+".iff");
+            assert items.get(5*i+1).equals("item_esb_"+names[i]+"_costume");
+            for(int j=1;j<=(i==3?2:3);j++)
+                assert items.get(5*i+1+j).equals("col_mail_opt_in_"+(i+1)+"_0"+j);
         }
         time=(int)Instant.parse("2027-05-11T00:00:00Z").getEpochSecond();
         items.clear();claimed.clear();claimed.add("publish_gifts.has_esb_rewards");
-        game.handleEsbAnniversaryGifts(player);claimed.clear();
+        game.handleEsbAnniversaryGifts(player);assert items.size()==3;
+        items.clear();claimed.clear();claimed.add("publish_gifts.has_mail_opt_in_rewards");
+        game.handleEsbAnniversaryGifts(player);assert items.size()==2;
+        items.clear();claimed.clear();
         enabled=false;game.handleEsbAnniversaryGifts(player);enabled=true;
         disabledWeek=2;game.handleEsbAnniversaryGifts(player);disabledWeek=0;
         assert items.isEmpty();
         fail=true;game.handleEsbAnniversaryGifts(player);fail=false;
-        game.handleEsbAnniversaryGifts(player);assert items.size()==2;
+        game.handleEsbAnniversaryGifts(player);assert items.size()==5;
         System.out.println("ESB date, item, switch, legacy claim, duplicate and partial retry checks passed.");
     }
 }
