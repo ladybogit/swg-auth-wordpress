@@ -7185,7 +7185,8 @@ function swg_auth_server_settings_section_html( $args ) {
 
 function swg_auth_cluster_name_html( $args ) {
   ?>
-  <input type="text" name="swg-auth-cluster-name" value="<?php echo esc_attr( get_option( 'swg-auth-cluster-name' ) ); ?>">
+  <input type="text" readonly name="swg-auth-cluster-name" value="<?php echo esc_attr( get_option( 'swg-auth-cluster-name' ) ); ?>">
+  <p class="description">From Oracle CLUSTER_LIST.NAME</p>
   <?php
 }
 
@@ -8995,6 +8996,6 @@ function swg_auth_custom_server_settings_html( $args ) {
 function swg_auth_custom_server_setting_html( $args ) {
   ?>
   Arbitraty text entered here will be appended to the generated config file. Please be careful.<hr />
-  <textarea rows="10" name="swg-auth-custom-server-setting"><?php echo get_option( 'swg-auth-custom-server-setting' ); ?></textarea>
+  <textarea rows="10" name="swg-auth-custom-server-setting"><?php echo esc_textarea( get_option( 'swg-auth-custom-server-setting' ) ); ?></textarea>
   <?php
 }

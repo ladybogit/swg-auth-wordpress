@@ -98,6 +98,16 @@ Signed-in players can copy an invitation link or code from **My profile** at `/u
 
 Use **SWG Auth → User Defaults** to set expansion flags, subscription, tutorial skipping, track, buddy points, extra account age and starting feature IDs. Saving affects future registrations and WordPress accounts created by administrators. Existing players keep their settings. Edit individual accounts under Users.
 
+## Multiple galaxies
+
+Server Settings reads NAME from Oracle CLUSTER_LIST. A single galaxy loads automatically. With multiple rows, select a galaxy before editing. Each name has independent General, Zones, Events, Event Schedule, Advanced and Custom settings. Unsaved tabs read the original WordPress settings. Renaming a cluster creates a new configuration identity. Restoring the exact name restores its saved tabs.
+
+For WebCFG, use /?action=swg-auth-webcfg&galaxy=Shadhowfire with the exact URL-encoded NAME. Requests without a name work only with a single cluster. Exports contain credentials. Sign in as a WordPress administrator or use HTTPS with the selected galaxy's monitor key in the X-SWG-Ops request header. Anonymous WebCFG downloads now return HTTP 403. Keep keys out of URLs.
+
+Under Secret Keys, assign each galaxy a unique monitor key matching its monitor environment. Existing monitor entries and SWG_OPS_KEYS in wp-config.php continue to work. Oracle connection details, WordPress authentication and account settings remain site-wide. Saving a tab never restarts a galaxy. Use Live CFG to review and apply selected differences.
+
+**Upgrade check.** Before adding a second cluster, update each WebCFG consumer to use its own galaxy URL and credentials. In **Server Config**, select the same galaxy and compare its name with the monitor configuration. If the selector is empty, verify the database connection and check for blank or duplicate names.
+
 ## Live server settings
 
 Under **SWG Server Settings → Event Schedule**, enable Auto for each event you want to manage and save. April Fools' Day Auto sets oolsDay on April 1 only, in WordPress time. Other events repeat annually for the selected months, inclusive. Life Day crosses New Year. With Life Day Auto enabled, grantGift turns on at midnight on December 26 in WordPress time and turns off when the scheduled event ends. Spring Cleaning (House Demolition Program) schedules both `enableAbandonedHousePackup` and `allowPlayersToPackAbandonedStructures` for May by default. With Auto off, the game host keeps its existing values. Apply both differences together in Live CFG when the schedule changes. WebCFG calculates the switches on request. A running server needs to load the updated configuration for changes to take effect.
@@ -172,7 +182,7 @@ Open **SWG Auth → Errors & Warnings** to see current service problems and rece
 
 The [ops folder](c++/full-files/swg-main/ops/README.md) contains the restart-button fixes, unpacked WordPress plugin, CentralServer hook and openSUSE launcher. Copy the folder to `~/ops` and run `bash ~/ops/install.sh`. The private monitor key stays on the game host.
 
-In **SWG Auth → Settings → Secret Keys**, find **SWG_OPS_KEY** below **LoginServer Key**. Enter the exact galaxy name from `monitor.json`, choose **Generate New Key** and **Save Settings**. Copy the saved value to the monitor's private `SWG_OPS_KEY` environment variable and restart the monitor. Keep it separate from LoginServer and ticket keys. See [monitor setup](c++/full-files/swg-main/ops/SETUP.md) for service configuration and additional galaxies.
+In **SWG Auth → Settings → Secret Keys**, find **SWG_OPS_KEY** below **LoginServer Key**. Find the row matching the galaxy in `monitor.json`, choose **Generate New Key** and **Save Settings**. Copy the saved value to the monitor's private `SWG_OPS_KEY` environment variable and restart the monitor. Keep it separate from LoginServer and ticket keys. See [monitor setup](c++/full-files/swg-main/ops/SETUP.md) for service configuration and additional galaxies.
 
 ### Database Settings
 
