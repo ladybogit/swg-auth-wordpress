@@ -172,6 +172,26 @@ function swg_browser_login() {
     }
     swg_browser_cookie($cookie, $now+600);
     $proof = swg_browser_proof($cookie, $now, $target, $interim);
+    // Let the active theme render its normal page around the form. Keep the
+    // editor's session renewal dialog compact and independent of navigation.
+    if (!$interim && defined('WP_USE_THEMES') && WP_USE_THEMES && !is_admin()) {
+        unset($_POST['pwd'], $_REQUEST['pwd']);
+        $status = http_response_code() ?: 200;
+        add_action('template_redirect', static function() use ($message, $target, $now, $proof, $status) {
+            global $wp;
+            swg_auth_account_page($wp->request, 'Sign in', 'swg_browser_form');
+            swg_auth_account_styles();
+            status_header($status);
+            add_shortcode('swg_browser_form', static function() use ($message, $target, $now, $proof) {
+                ob_start();
+                echo '<div class="login swg-signin swg-themed"><div id="login">';
+                swg_browser_render_form($message, $target, $now, $proof, false);
+                echo '</div></div>';
+                return ob_get_clean();
+            });
+        }, -100);
+        return;
+    }
     $site = get_bloginfo('name');
     $css = plugins_url('public/css/swg-account.css', dirname(__DIR__).'/swg-auth.php');
     ?>
@@ -187,6 +207,15 @@ function swg_browser_login() {
       <main id="login" aria-labelledby="swg-heading">
         <h1><a href="<?php echo esc_url(home_url('/','https')); ?>"><?php echo esc_html($site); ?></a></h1>
         <h2 id="swg-heading">Sign in</h2>
+        <?php swg_browser_render_form($message, $target, $now, $proof, $interim); ?>
+      </main>
+    </body></html>
+    <?php
+    exit;
+}
+
+function swg_browser_render_form($message, $target, $now, $proof, $interim) {
+    ?>
         <?php if ($message!=='') : ?><p class="message" role="alert"><?php echo esc_html($message); ?></p><?php endif; ?>
         <form id="loginform" method="post" action="<?php echo esc_url(swg_browser_login_url()); ?>">
           <label for="user_login">Username or email address</label>
@@ -207,9 +236,6 @@ function swg_browser_login() {
           <a href="<?php echo esc_url(set_url_scheme(wp_registration_url(),'https')); ?>">Create account</a>
           <?php endif; ?>
         </nav>
-      </main>
-    </body></html>
     <?php
-    exit;
 }
 add_action('wp_loaded', 'swg_browser_login', 1);

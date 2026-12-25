@@ -64,6 +64,9 @@ body.login {
 .login #login .submit { overflow: visible; }
 .swg-signin { margin:0; min-height:100vh; font-family:system-ui,sans-serif; }
 .swg-signin #login { margin:auto; }
+.swg-signin.swg-themed { min-height:0; padding:1rem 0 2rem; font:inherit; color:#eef9f8; }
+.swg-signin.swg-themed #login { padding-top:1rem; }
+.swg-signin.swg-themed #login label { color:inherit; }
 .swg-signin #login h1 { margin:0; }
 .swg-signin #login h1 a { display:block; color:#03191d; text-decoration:none; }
 .swg-signin #login .input { display:block; width:100%; box-sizing:border-box; margin-bottom:18px; }
