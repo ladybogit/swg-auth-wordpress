@@ -166,11 +166,13 @@ Under **Appearance → Menus → Custom Links**, add the following links. Use pr
 
 Visitors who open a profile link return to that page after signing in. Players can edit only their own profile. Username, email and Station ID are read-only.
 
-With pretty permalinks, account pages use the active theme layout, including its header, sidebar and footer. Use `/login/`, `/register/`, `/lostpassword/`, `/user/` and `/user-edit/`. The aliases `/swg-login/` and `/swg-register/` use the same layout. Existing pages keep their routes. WordPress handles form submissions, password reset links and authentication challenges on its core screens.
+With pretty permalinks, /login/ and /swg-login/ open the secure form unless a published page owns the route. Existing pages keep their routes.
+
+Enable HTTPS before activating SWG Auth. Exclude /?swg-signin=1 and its query variants from shared caches. While active, the plugin redirects the native login screen to SWG and rejects native password submissions. Widgets and shortcodes link to the new form. WordPress still verifies credentials, manages sessions, and handles logout, registration and password recovery. Deactivating SWG Auth restores native login. If locked out, run wp plugin deactivate swg-auth from the WordPress directory with WP-CLI. This also disables the other SWG Auth features.
 
 To open registration, check that the default role is Subscriber and enable **Anyone can register** under **Settings → General**. WordPress emails new users a password setup link. When registration is disabled, visitors see a closed notice.
 
-Use HTTPS before accepting public logins. Web login failures and registration submissions have separate limits of ten per client IP, with a ten-minute cooldown. Clients behind the same proxy share a limit unless the web server restores trusted client IPs. Game authentication uses the LoginServer-provided IP, falling back to the username. Game access still requires the existing SWG approval and ban checks for non-administrators.
+Forms expire after ten minutes and are tied to the browser and return URL. Five failures for a username and IP combination or ten across one IP pause sign-in for ten minutes from the last counted failure. Registration has a separate ten-submission IP limit. New administrator sessions last up to eight hours. Test third-party MFA flows before deployment. Game and API authentication are unchanged. Clients behind the same proxy share a limit unless the web server restores trusted client IPs. Game authentication uses the LoginServer-provided IP, falling back to the username. Game access still requires the existing SWG approval and ban checks for non-administrators.
 
 ## Requirements
 - **WordPress:** 5.0 or higher
