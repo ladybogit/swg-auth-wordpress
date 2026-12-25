@@ -92,7 +92,7 @@ Configure both `accountBitsURL` and `accountBitsSecretKey` under ConnectionServe
 
 Kashyyyk space requires both Jump to Lightspeed and Rage of the Wookiees. The new-player tutorial scenes and npe_ quests are exempt from the new restrictions. Characters logging into a restricted scene return to Mos Eisley. Quest progress is retained. Custom scenes and quests outside these naming patterns need explicit rules.
 
-Build ConnectionServer and SwgGameServer and compile the server Java scripts together. From the VM's swg-main directory, run `bash check-expansion-access.sh` to check the quest table and compiled scene rules.
+Build ConnectionServer and SwgGameServer and compile the server Java scripts together. From the VM's swg-main directory, run `bash ops/check-expansion-access.sh` to check the quest table and compiled scene rules.
 
 ### Refer a friend
 
@@ -182,7 +182,7 @@ Install the [VM recovery timer](c++/full-files/swg-main/ops/README.md#wordpress-
 
 Open **SWG Auth → Errors & Warnings** to see current service problems and recent events. The page refreshes every 30 seconds. The updated monitor watches new lines in the game root's `output.log` and sends matching lines and counts. Expand each row to view details. Refresh pauses while open. Install the updated monitor.php and restart the monitor to capture new lines. See [Ops setup](c++/full-files/swg-main/ops/README.md) for installation and log coverage.
 
-The [ops folder](c++/full-files/swg-main/ops/README.md) contains the restart-button fixes, unpacked WordPress plugin, CentralServer hook and openSUSE launcher. Copy the folder to `~/ops` and run `bash ~/ops/install.sh`. The private monitor key stays on the game host.
+The [ops folder](c++/full-files/swg-main/ops/README.md) contains the restart-button fixes, unpacked WordPress plugin, CentralServer hook and openSUSE launcher. Copy the folder to `~/ops` and run `bash ~/ops/install.sh`. Skip OCI8 on PostgreSQL hosts. The installer checks local PHP for OCI8, then opens nano for the private environment, monitor.json and startup choice. Leave `START_GAME=no` for a running galaxy. See the [interactive setup](c++/full-files/swg-main/ops/README.md#existing-opensuse-server) and [uninstall instructions](c++/full-files/swg-main/ops/README.md#uninstall).
 
 In **SWG Auth → Settings → Secret Keys**, find **SWG_OPS_KEY** below **LoginServer Key**. Find the row matching the galaxy in `monitor.json`, choose **Generate New Key** and **Save Settings**. Copy the saved value to the monitor's private `SWG_OPS_KEY` environment variable and restart the monitor. Keep it separate from LoginServer and ticket keys. See [monitor setup](c++/full-files/swg-main/ops/SETUP.md) for service configuration and additional galaxies.
 
