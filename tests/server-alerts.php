@@ -109,7 +109,7 @@ try {
     check_alert(strpos($html,'privatevalue')===false);
     check_alert(strpos($html,'PostgreSQL connection failed:  original message')!==false);
     check_alert(strpos($html,'WARN message &lt;script&gt; &amp;amp;')!==false);
-    check_alert(substr_count($html,'<details>')===5 && strpos($html,'Confirm Clear Log')!==false);
+    check_alert(substr_count($html,'<details>')===6 && strpos($html,'Resolved · Connection failed')!==false && strpos($html,'Confirm Clear Log')!==false);
     check_alert(strpos($html,'<td>Demo</td>')!==false);
     $opts[$prefix.'alerts'][]=[time(),'Error','output.log','Legacy event',1];
     check_alert(strpos(render_alerts(),'No original line was captured')!==false);

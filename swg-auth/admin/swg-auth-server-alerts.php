@@ -23,7 +23,7 @@ function swg_ops_record_alerts( $prefix, &$snapshot, $report ) {
     $now = $snapshot['time'];
     $new = array();
     if ( isset( $previous['time'] ) && $now - $previous['time'] > 20 ) {
-        $new[] = array( $now, 'Warning', 'Monitor', 'Heartbeat resumed after a gap of ' . ( $now - $previous['time'] ) . ' seconds.', 1 );
+        $new[] = ['session'=>$snapshot['session']??''] + array( $now, 'Warning', 'Monitor', 'Heartbeat resumed after a gap of ' . ( $now - $previous['time'] ) . ' seconds.', 1 );
     }
     if ( is_array( $report ) && is_string( $report['id'] ?? null ) && preg_match( '/^[a-f0-9]{24}$/D', $report['id'] ) ) {
         $snapshot['logState'] = ( $report['state'] ?? '' ) === 'watching' ? 'watching' : 'unavailable';
@@ -49,7 +49,12 @@ function swg_ops_record_alerts( $prefix, &$snapshot, $report ) {
                         $row['lines'][] = $line;
                     }
                 }
-                if (!empty($row['lines'])) $snapshot['lastLogText'] = $now;
+                if (!empty($row['lines'])) {
+                    $snapshot['lastLogText']=$now;
+                    $row['lines']=array_values(array_unique($row['lines']));
+                }
+                $row['signature']=hash('sha256',implode("\n",array_unique($row['lines']??[])));
+                $row['session']=empty($row['recent'])?($snapshot['session']??''):'';
                 $new[] = $row;
             }
         }
@@ -110,6 +115,8 @@ function swg_ops_clear_alert_history($galaxy, $severity) {
             return $row[1] !== $severity;
         }));
         update_option($prefix.'alerts', $keep, false);
+        $resolved=get_option($prefix.'resolved',[]);
+        update_option($prefix.'resolved',$severity===''?[]:array_values(array_filter($resolved,static function($r)use($severity){return $r[1]!==$severity;})),false);
         // Hide prior restart notices here without deleting the monitor's restart audit trail.
         $cutoff = get_option($prefix.'alerts_cleared', array());
         foreach (array('Error','Warning') as $level) {
@@ -139,7 +146,8 @@ function swg_ops_alerts_page() {
     $requested = is_string( $_GET['galaxy'] ?? null ) ? wp_unslash( $_GET['galaxy'] ) : '';
     $filter = in_array( $requested, array_map( 'strval', $galaxies ), true ) ? $requested : '';
     $severity = in_array( $_GET['severity'] ?? '', array( 'Error', 'Warning' ), true ) ? $_GET['severity'] : '';
-    $live = $history = $states = array();
+    $live = $history = $states = $sessions = $silenced = $inventories = array();
+    $scope=in_array($_GET['scope']??'',['current','older'],true)?$_GET['scope']:'';
     foreach ( $galaxies as $galaxy ) {
         if ( $filter !== '' && $filter !== (string) $galaxy ) continue;
         $prefix = swg_ops_prefix( $galaxy );
@@ -157,22 +165,40 @@ function swg_ops_alerts_page() {
             }
         }
         $states[] = $galaxy . ' · ' . ( $fresh ? 'Online' : 'Offline' ) . ' · output.log — ' . $reader;
+        $sessions[$galaxy]=$snap['session']??'';
+        $inventories[$galaxy]=$snap['nodes']??[];
+        $rules=get_option($prefix.'rules',[]);
+        $maintenance=get_option($prefix.'maintenance',0)>$now;
+        if ($maintenance) $states[]=$galaxy.' · Maintenance active';
         foreach ( swg_ops_live_alerts( $snap, $now ) as $row ) {
             $row[] = $galaxy;
-            $live[] = $row;
+            $rule=$rules[swg_health_issue_id($row)]??[];
+            if (!empty($rule['until']) && $rule['until']<=$now) $rule=[];
+            $row['rule']=$rule;
+            $downtime=$row[2]==='Galaxy' || strpos($row[3],'offline')!==false || strpos($row[3],'heartbeat')!==false || strpos($row[3],'Pulse')!==false;
+            if (($maintenance && $downtime) || ($rule['until']??0)>$now) $silenced[]=$row;
+            else $live[]=$row;
         }
-        foreach ( get_option( $prefix . 'alerts', array() ) as $row ) {
+        foreach (array_merge(get_option($prefix.'alerts',[]),get_option($prefix.'resolved',[])) as $row ) {
             $row[] = $galaxy;
-            $history[] = $row;
+            $row['rule']=$rules[swg_health_issue_id($row)]??[];
+            if (!empty($row['rule']['until']) && $row['rule']['until']<=$now) $row['rule']=[];
+            if (($row['rule']['until']??0)>$now) $silenced[]=$row;
+            else $history[] = $row;
         }
         $cutoff = get_option($prefix.'alerts_cleared', array());
         foreach ( get_option( $prefix . 'log', array() ) as $entry ) {
             if ( $entry['result'] === 'complete' ) continue;
             $level = in_array( $entry['result'], array( 'failed', 'warning_failed' ), true ) ? 'Error' : 'Warning';
             if ($entry['finished'] <= ($cutoff[$level] ?? 0)) continue;
-            $history[] = array( $entry['finished'], $level, 'Restart', $entry['label'] . ' — ' . str_replace( '_', ' ', $entry['result'] ), 1, $galaxy );
+            $history[] = ['session'=>$entry['session']??''] + array( $entry['finished'], $level, 'Restart', $entry['label'] . ' — ' . str_replace( '_', ' ', $entry['result'] ), 1, $galaxy );
         }
     }
+    $history=swg_health_history($history);
+    $history=array_values(array_filter($history,static function($row) use ($sessions,$scope) {
+        $current=!empty($row['session']) && $row['session']===($sessions[$row[5]]??'');
+        return !$scope || ($scope==='current')===$current;
+    }));
     $counts = array_count_values( array_column( $live, 1 ) );
     ?>
     <div class="wrap" id="swg-alerts">
@@ -211,18 +237,22 @@ function swg_ops_alerts_page() {
             <option value="Error" <?php selected( $severity, 'Error' ); ?>>Errors</option>
             <option value="Warning" <?php selected( $severity, 'Warning' ); ?>>Warnings</option>
           </select></label>
+          <label>History <select name="scope"><option value="">All sessions</option>
+            <option value="current" <?php selected($scope,'current'); ?>>Current startup</option>
+            <option value="older" <?php selected($scope,'older'); ?>>Older or unverified</option>
+          </select></label>
           <button class="button button-primary">Apply / Refresh</button>
         </form>
         <div class="summary"><strong class="error-count"><?php echo (int) ( $counts['Error'] ?? 0 ); ?> active errors</strong>
         <strong class="warning-count"><?php echo (int) ( $counts['Warning'] ?? 0 ); ?> active warnings</strong></div>
         <?php foreach ( $states as $state ) echo '<p>' . esc_html( $state ) . '</p>'; ?>
-        <?php foreach ( array( 'Current issues'=>$live, 'Recent events'=>$history ) as $title=>$rows ) :
+        <?php foreach ( array( 'Current issues'=>$live, 'Muted or in maintenance'=>$silenced, 'Recent events'=>$history ) as $title=>$rows ) :
             if ( $severity ) $rows = array_filter( $rows, static function ( $row ) use ( $severity ) { return $row[1] === $severity; } );
             usort( $rows, static function ( $a, $b ) { return $b[0] <=> $a[0]; } );
             ?>
             <h2><?php echo esc_html( $title ); ?></h2>
             <?php if ( $title === 'Recent events' ) : ?>
-              <?php if ($rows) : ?>
+              <?php if ($rows && !$scope) : ?>
               <details class="clear-log">
                 <summary class="button">Clear Log</summary>
                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
@@ -237,7 +267,7 @@ function swg_ops_alerts_page() {
                 </form>
               </details>
               <?php endif; ?>
-              <p>Expand an entry to read matching output.log lines. Counts group matches per update. The monitor withholds likely credentials and limits each group to 32 lines or 8 KiB.</p>
+              <p>Expand an entry to read matching output.log lines. Repeated reports are grouped by galaxy, session and matching text. Clear Log applies to all sessions. The monitor withholds likely credentials and limits each group to 32 lines or 8 KiB.</p>
             <?php endif; ?>
             <?php if ( !$rows ) : ?><p>No matching entries.</p><?php else : ?>
             <div class="scroll"><table class="widefat striped"><thead><tr>
@@ -248,6 +278,8 @@ function swg_ops_alerts_page() {
             <td><strong class="flag <?php echo esc_attr( $row[1] ); ?>"><?php echo esc_html( $row[1] ); ?></strong></td>
             <td><?php echo esc_html( $row[5] ); ?></td><td><?php echo esc_html( $row[2] ); ?></td>
             <td><details><summary><?php
+                if (!empty($row['rule'])) echo ($row['rule']['until']??0)>$now?'Muted · ':(!$row['rule']['until']?'Acknowledged · ':'');
+                if ($title==='Recent events') echo !empty($row['session']) && $row['session']===($sessions[$row[5]]??'')?'Current startup · ':'Earlier / unknown · ';
                 if (!empty($row['recent'])) echo 'Recent log scan · ';
                 echo esc_html( $row[3] );
                 if (!empty($row['lines'])) echo ' · '.count($row['lines']).' captured';
@@ -264,6 +296,17 @@ function swg_ops_alerts_page() {
                 <pre><?php echo esc_html($row[2].' · '.$row[1].' · '.$row[3]); ?></pre>
                 <small>Generated by the monitor. There is no corresponding log line in this report.</small>
             <?php endif; ?>
+            <?php $advice=swg_health_advice($row,$inventories[$row[5]]??[]);
+            if ($advice!=='') echo '<p>'.esc_html($advice).'</p>';
+            if ($title!=='Recent events' || $row[2]==='output.log') {
+                $field='<input type="hidden" name="issue" value="'.esc_attr(swg_health_issue_id($row)).'">';
+                if (!empty($row['rule'])) {
+                    echo '<p>'.esc_html(($row['rule']['until']?'Muted until '.gmdate('H:i',$row['rule']['until']).' UTC':'Acknowledged').' by '.$row['rule']['by']).'</p>';
+                    swg_health_form($row[5],'reset','Reset',$field);
+                }
+                swg_health_form($row[5],'ack','Acknowledge',$field);
+                swg_health_form($row[5],'mute','Mute 1 hour',$field);
+            } ?>
             </details></td><td><?php echo (int) $row[4]; ?></td></tr>
             <?php endforeach; ?>
             </tbody></table></div>

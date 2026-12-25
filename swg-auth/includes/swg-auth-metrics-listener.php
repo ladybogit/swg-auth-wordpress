@@ -37,6 +37,7 @@ if ( isset( $_GET['action'] ) && $_GET['action'] === 'swg-auth-metrics' ) {
   // Keep only the readiness fields for each configured galaxy.
   foreach ( swg_ops_galaxies() as $galaxy => $unused ) {
     if ( is_string( $data['clusterName'] ?? null ) && 0 === strcasecmp( trim( $data['clusterName'] ), trim( $galaxy ) ) ) {
+      swg_health_population(swg_ops_prefix($galaxy),$data['timestamp'],$data['totalPlayerCount']);
       $fields = array( 'timestamp', 'clusterName', 'webUpdateIntervalSeconds', 'clusterStartupTime',
         'timeClusterWentIntoLoadingState', 'preloadFinished', 'readyPlanetScenes', 'readyGameScenes', 'connectedServices' );
       update_option( swg_ops_prefix( $galaxy ) . 'readiness', array_intersect_key( $data, array_flip( $fields ) ), false );

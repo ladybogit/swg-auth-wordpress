@@ -40,7 +40,7 @@ if [[ -e "$units/$unit" ]] && ! cmp -s "$units/$unit" "logging-units/$unit" && !
     ! cmp -s "$units/$unit" <(sed '/^EnvironmentFile=-.*swg-logging.env$/d' "logging-units/$unit"); then
     fail "Review the custom monitor unit before migration. Compare it to logging-units/$unit."
 fi
-for f in monitor.php pg-health.php check.php logging-profile.php swg-live-cfg.php cfg-write.php; do /usr/bin/php -l "$f"; done
+for f in monitor.php host-health.php pg-health.php check.php logging-profile.php swg-live-cfg.php cfg-write.php; do /usr/bin/php -l "$f"; done
 config=monitor.shadhowfire.json
 if [[ -f "$ops/monitor.json" ]]; then config="$ops/monitor.json"; fi
 install -m 600 "$config" "$stage/monitor.json"

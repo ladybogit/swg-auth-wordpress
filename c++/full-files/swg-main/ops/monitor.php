@@ -291,6 +291,10 @@ function ops_heartbeat( $cfg, $nodes, $job, $timeout ) {
     $data = array( 'nodes'=>$nodes, 'status'=>array_intersect_key( $job, array_flip( array( 'id','phase','due' ) ) ) );
     $data['logReport'] = $batch;
     $data['postgresql'] = ops_pg_health($cfg['root']);
+    if (is_file(__DIR__.'/host-health.php')) {
+        require_once __DIR__.'/host-health.php';
+        $data['host']=ops_host_health($cfg,$nodes);
+    }
     $data['cfgWrite'] = empty($cfg['monitorOnly']) && is_file(__DIR__.'/cfg-write.php')
         && !is_file($cfg['root'].'/webcfg.properties');
     static $nextConfig = 0;
@@ -316,6 +320,10 @@ function ops_heartbeat( $cfg, $nodes, $job, $timeout ) {
         ops_atomic('log-tail-imported-v1', (string)time());
     }
     $batch = null;
+    if (!$job && empty($response['job']) && !empty($response['upgrade']) &&
+        is_string($response['upgrade']) && ($data['host']['candidate']??'')===$response['upgrade']) {
+        return ['upgrade'=>$response['upgrade']];
+    }
     return $response['job'];
 }
 
@@ -347,6 +355,10 @@ function ops_begin( $request, $nodes, $now ) {
     $job = array( 'id'=>$request['id'], 'target'=>$target, 'phase'=>'changed', 'due'=>0 );
     if ( empty( $nodes[ $target ]['restart'] ) || $request['expires'] < $now || $request['expires'] > $now+60 ) return $job;
     $job['node'] = $nodes[ $target ];
+    if (isset($request['minutes'])) {
+        if ($job['node']['name']!=='CentralServer' || !in_array($request['minutes'],[5,10,15,30],true)) return $job;
+        $job['minutes']=$request['minutes'];
+    }
     if (isset($request['edits'])) {
         if ($job['node']['name']!=='CentralServer' || !$request['edits']) return $job;
         $job['edits']=$request['edits'];
@@ -411,9 +423,10 @@ function ops_advance( &$job, $cfg, $nodes, $now, $native = 'ops_native', $execut
     }
     switch ( $job['phase'] ) {
         case 'warning':
-            $sent = $native( $job, 'warn' );
+            $minutes=$job['minutes']??5;
+            $sent = $native( $job, $minutes===5 ? 'warn' : 'warn'.$minutes );
             $job['phase'] = $sent ? 'countdown' : 'warning_failed';
-            $job['due'] = $sent ? $sent + 300 : 0;
+            $job['due'] = $sent ? $sent + 60*$minutes : 0;
             break;
         case 'countdown':
             if ( $now < $job['due'] ) return;
@@ -614,6 +627,16 @@ function ops_run( $path ) {
             if ( ops_terminal( $job ) && ( $request['id'] ?? '' ) !== $job['id'] ) {
                 $job = array();
                 ops_save( $job );
+            }
+            if (isset($request['upgrade'])) {
+                if (!$job && flock($control, LOCK_EX | LOCK_NB)) {
+                    try {
+                        if (!ops_install_candidate($cfg,$request['upgrade'])) throw new RuntimeException('Update refused.');
+                    } catch (Throwable $e) {
+                        fwrite(STDERR,"Monitor update failed. Check staged files and backups.\n");
+                    } finally { flock($control,LOCK_UN); }
+                }
+                continue;
             }
             if ( $request && ! $job && flock($control, LOCK_SH | LOCK_NB) ) {
                 $job = ops_begin( $request, $nodes, time() );

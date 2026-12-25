@@ -100,6 +100,33 @@ Signed-in players can copy an invitation link or code from **My profile** at `/u
 
 Use **SWG Auth → User Defaults** to set expansion flags, subscription, tutorial skipping, track, buddy points, extra account age and starting feature IDs. Saving affects future registrations and WordPress accounts created by administrators. Existing players keep their settings. Edit individual accounts under Users.
 
+## Health and operations
+
+Open **SWG Auth → Health & operations** as an administrator. The page refreshes every 30 seconds while idle. Monitor uptime reflects the current CentralServer process. The last completed Ops restart record includes the operator and, for a scheduled restart, its reason. External starts may have no matching record.
+
+* Green means a process is running, amber means it needs attention or is unverified, and red means offline. Scene progress uses CentralServer readiness metrics when available. Otherwise it reports connections. A connection alone cannot confirm a successful login.
+* Host percentages show CPU use between reports, RAM in use and space used on the game volume. Network rates sum non-loopback interfaces in KiB/s. The host checks Java, Ant, PHP and its extensions. Oracle uses OCI8 on WordPress. PostgreSQL uses PDO PostgreSQL on WordPress and pgsql on the game host. Only the selected database driver is relevant.
+* Player graphs use peaks from authenticated cluster metrics in 15-minute buckets. Choose 24 hours, 7 days or 30 days. Gaps mean no samples were received. History starts with this release.
+* The diagnostic JSON download omits raw log lines, credentials, configuration values, environment variables and IP addresses. Treat archive downloads as private because they contain saved settings and log history.
+
+### Alerts and maintenance
+
+In **Errors & Warnings**, filter history to the current startup or older and unverified events. Matching reports are grouped by galaxy, session and text. Live service issues move to resolved history when the next heartbeat reports recovery. A log line alone cannot establish recovery. Expand a row for captured text, suggested checks and any process or scene matched in the inventory. Acknowledge a report, mute it for an hour or reset its status.
+
+Maintenance pauses expected downtime alerts for a chosen duration. It skips scheduled restarts that fall in the window and leaves jobs already in progress alone. Recovery timers and manual controls remain independent. Set maintenance to Off to end it early.
+
+### Restart scheduling and archives
+
+Schedule a single UTC **warning time** at least one minute ahead. A fresh heartbeat dispatches the warning, then the server starts the countdown. The operator reason is recorded in the restart log. The warning uses a fixed game message. A warning more than 45 seconds late is skipped. Cancel before dispatch. If the target changes or PostgreSQL readiness fails, review the job result before rescheduling. The legacy hook supports five minutes. Rebuild CentralServer with the updated SwgOps.hpp to enable 10, 15 and 30 minutes.
+
+Download an archived galaxy or restore its visibility without changing the game database. Hide it again to resume automatic filtering. Delete backup keeps the source settings. Forget galaxy permanently removes this galaxy’s saved WordPress key, settings, history and backup. It requires the exact name, a working cluster query proving absence, five minutes without a heartbeat and no pending work. Keys managed by wp-config.php are excluded.
+
+### Settings history and profiles
+
+In **Server Settings**, expand **Search all tabs · Profiles · Change history**. Search by setting name or description. Changed controls are highlighted and the editor warns before leaving unsaved changes. Download and import JSON profiles for mapped fields. Identity, credentials, custom text and calendar schedules stay local. Import and save create a revision before changing saved tabs. Restore a previous tab state from the last 20 revisions.
+
+Use **Live CFG** to compare the saved and reported values side by side. Saving tabs alone does not restart the game. Applying supported differences or undoing the last completed live edit uses the warning, file backup and full restart workflow. Undo checks that the live values still match the last edit. Saved WordPress values are separate and can be restored from history.
+
 ## Multiple galaxies
 
 Server Settings reads NAME from PostgreSQL CLUSTER_LIST. A single galaxy loads automatically. With multiple rows, select a galaxy before editing. Each name has independent General, Zones, Events, Event Schedule, Advanced and Custom settings. Unsaved tabs read the original WordPress settings. Renaming a cluster creates a new configuration identity. Restoring the exact name restores its saved tabs.
