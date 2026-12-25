@@ -21,7 +21,12 @@ function get_option($key,$default=false){
     $fn=$GLOBALS['hooks']['pre_option_'.$key]??null;
     return $fn ? $fn() : ($GLOBALS['data'][$key]??$default);
 }
-function update_option($key,$value,$autoload){$GLOBALS['data'][$key]=$value;return true;}
+function update_option($key,$value,$autoload){
+    if ($key===($GLOBALS['failWrite']??null)) return false;
+    $GLOBALS['data'][$key]=$value;
+    return true;
+}
+function esc_html($text){return htmlspecialchars($text);}
 function get_registered_settings(){return $GLOBALS['registered'];}
 function register_setting($group,$key,$args){$GLOBALS['registered'][$key]=['group'=>$group]+$args;}
 function add_settings_section(...$args){}
@@ -67,6 +72,27 @@ foreach (['Alpha'=>'2','Beta'=>'3'] as $name=>$xp) {
 verify_cluster(empty($hooks) && get_option('swg-auth-xpMultiplier')==='1');
 $data['swg-auth-ops']=swg_auth_validate_ops(['keys'=>['Beta'=>str_repeat('b',32)]]);
 verify_cluster(count(swg_ops_galaxies())===2 && swg_ops_galaxies()['Alpha']===str_repeat('a',32));
+$configured=swg_ops_galaxies();
+$prefix=swg_ops_prefix('Beta');
+$archive=$prefix.'live_archive';
+$data[$prefix.'alerts']=['old'];
+verify_cluster(swg_ops_filter_live($configured,[])===$configured && !isset($data[$archive]));
+$failWrite=$archive;
+ob_start();
+verify_cluster(swg_ops_filter_live($configured,['Alpha'])===$configured);
+verify_cluster(strpos(ob_get_clean(),'remains visible')!==false);
+unset($failWrite);
+verify_cluster(array_keys(swg_ops_filter_live($configured,['Alpha']))===['Alpha']);
+verify_cluster($data[$archive]['alerts']===['old'] && $data[$archive]['settings']['general']['swg-auth-xpMultiplier']==='3');
+verify_cluster(strpos(serialize($data[$archive]),$configured['Beta'])===false);
+$data[$prefix.'alerts']=['new'];
+verify_cluster(array_keys(swg_ops_filter_live($configured,[]))===['Alpha']);
+verify_cluster(array_keys(swg_ops_filter_live($configured,['Alpha']))===['Alpha'] && $data[$archive]['alerts']===['old']);
+verify_cluster(swg_ops_live_galaxies()===$configured && !$data[$archive]['hidden']);
+verify_cluster(swg_ops_filter_live($configured,[])===$configured && swg_ops_galaxies()===$configured);
+swg_ops_filter_live($configured,['Alpha']);
+verify_cluster($data[$archive]['alerts']===['new']);
+verify_cluster(swg_ops_live_galaxies()===$configured);
 verify_cluster(swg_auth_validate_ops(['keys'=>['Beta'=>str_repeat('a',32)]])===$data['swg-auth-ops']);
 $_GET=['action'=>'swg-auth-webcfg','galaxy'=>'Beta'];
 verify_cluster(!swg_cluster_can_export('Beta'));

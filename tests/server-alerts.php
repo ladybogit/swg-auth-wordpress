@@ -3,6 +3,8 @@ if ( PHP_SAPI !== 'cli' ) exit;
 define('ABSPATH', __DIR__);
 define('SWG_OPS_KEYS',array('Demo'=>str_repeat('x',32)));
 function add_action(...$args){}
+function swg_cluster_names(){return ['Demo'];}
+function swg_cluster_groups(){return [];}
 function wp_nonce_field($action){}
 function current_user_can($cap){return $cap==='manage_options' && !empty($GLOBALS['admin']);}
 function get_option($key,$default=false){return $GLOBALS['opts'][$key]??$default;}
@@ -150,6 +152,14 @@ try {
     $request->data['config']=['values'=>[], 'files'=>['exe/linux/localOptions.cfg']];
     swg_ops_heartbeat($request);
     check_alert($writes[$prefix.'live_cfg']===2);
+    $old=swg_ops_prefix('Retired');
+    $opts['swg-auth-ops']=['keys'=>['Retired'=>str_repeat('r',32)]];
+    $opts[$old.'alerts']=[[time(),'Warning','Monitor','Archived warning',1]];
+    $html=render_alerts();
+    check_alert(strpos($html,'Retired')===false && strpos($html,'Archived warning')===false);
+    check_alert(get_option($old.'live_archive')['alerts']===$opts[$old.'alerts']);
+    check_alert(swg_ops_clear_alert_history('','') && count($opts[$old.'alerts'])===1);
+    check_alert($writes[$old.'live_archive']===1);
     echo "Server alert and configuration heartbeat checks passed\n";
 } finally {
     foreach([$file,$file.'.old'] as $path)if(is_file($path))unlink($path);

@@ -95,9 +95,9 @@ function swg_ops_live_alerts( $snap, $now ) {
 }
 
 function swg_ops_clear_alert_history($galaxy, $severity) {
-    $names = array_map('strval', array_keys(swg_ops_galaxies()));
-    if (!current_user_can('manage_options') || !in_array($severity, array('', 'Error', 'Warning'), true)
-        || ($galaxy !== '' && !in_array($galaxy, $names, true))) return false;
+    if (!current_user_can('manage_options') || !in_array($severity, array('', 'Error', 'Warning'), true)) return false;
+    $names = array_map('strval', array_keys(swg_ops_live_galaxies()));
+    if ($galaxy !== '' && !in_array($galaxy, $names, true)) return false;
     foreach ($names as $name) {
         if ($galaxy !== '' && $name !== $galaxy) continue;
         $prefix = swg_ops_prefix($name);
@@ -130,7 +130,7 @@ add_action('admin_post_swg_clear_alerts', static function () {
 
 function swg_ops_alerts_page() {
     if ( !current_user_can( 'manage_options' ) ) return;
-    $galaxies = array_keys( swg_ops_galaxies() );
+    $galaxies = array_keys( swg_ops_live_galaxies() );
     $now = time();
     $requested = is_string( $_GET['galaxy'] ?? null ) ? wp_unslash( $_GET['galaxy'] ) : '';
     $filter = in_array( $requested, array_map( 'strval', $galaxies ), true ) ? $requested : '';
