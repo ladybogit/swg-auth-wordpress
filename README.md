@@ -40,6 +40,12 @@ Successful game logins reset the subscription to 30 days and sync account featur
 
 Resource lists show up to 50 entries per page. Stat sorting applies to the current page.
 
+### WordPress security
+
+Open SWG Auth → WordPress security to review WordPress update offers. Use Dashboard → Updates to install vendor releases after a backup. Review custom plugins, must-use plugins and themes manually. The list uses cached WordPress checks and does not match CVEs. SWG Auth declares its own Update URI to prevent replacement by a similarly named directory plugin.
+
+While active, SWG Auth disables XML-RPC authentication, pingbacks and dashboard source editing. It restricts cross-site framing, embedded objects and executable, HTML and SVG media uploads. Check integrations that need these features before activation. Deactivation removes the filters and also disables SWG sign-in and game authentication.
+
 ### SWG Login widget
 
 Go to Appearance → Widgets and add SWG Login to the sidebar. Guests can sign in, recover a password or register when registration is open. Signed-in players see their display name, View Profile, Edit Profile when permitted, and Sign Out. Keep signed-in pages out of shared caches.
