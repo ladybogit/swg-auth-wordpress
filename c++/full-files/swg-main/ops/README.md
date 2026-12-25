@@ -8,6 +8,23 @@ Update WordPress and place `monitor.php`, `swg-live-cfg.php` and `cfg-write.php`
 
 To apply selected differences, the monitor user needs write access to the affected Linux CFG files, their parent directory and the backup location under `cfg-backups/`. The monitor checks the old values after the warning countdown, backs up and updates the files, verifies the result and then drains the galaxy. Keep `monitorOnly` enabled for reporting alone. Hosts using `webcfg.properties` cannot apply direct edits.
 
+## Health dashboard and staged monitor updates
+
+Install the matching WordPress plugin and run the interactive installer once to add host-health.php. Keep START_GAME=no on a running server. The dashboard reports host dependencies and resource usage after two successful heartbeats. Before a cold start, logging-control.sh checks the runtime, game files, spool and disk space. The PostgreSQL branch also checks database readiness.
+
+For later PHP monitor updates, copy the trusted Ops release for the installed database branch to ~/ops. As swg create a private staging folder and copy only the runtime files.
+
+```bash
+cd ~/ops
+install -d -m 700 ~/swg-monitor-next
+install -m 600 monitor.php host-health.php cfg-write.php swg-live-cfg.php ~/swg-monitor-next/
+if test -f pg-health.php; then install -m 600 pg-health.php ~/swg-monitor-next/; fi
+```
+
+Use a fresh staging folder when changing database branches. WordPress can only activate a release already staged on the VM. Review the fingerprint in **SWG Auth → Health & operations**, then choose **Install staged update**. The monitor verifies the fingerprint, takes the control lock, checks for pending work, backs up the running files and monitor.json under ~/swg-monitor-backup.*, lints the new files and requests a monitor restart. A fresh heartbeat confirms the installed release. Check the user journal if confirmation fails. To recover, stop the recovery timer and monitor, restore the previous runtime files from the private backup and start both services. The game stays running.
+
+This control does not update compiled binaries, service units or shell scripts. Use the full installer for launcher changes. For extended player warnings deploy the matching CentralServer build during maintenance. The regular five-minute warning works with the older hook.
+
 ## Existing openSUSE server
 
 Copy this entire ops folder to /home/swg/ops on openSUSE. Use the swg account. Keep the monitor running and do not queue restarts during setup. Keep the incoming folder separate from ~/swg-main/ops so the installer can back up the live files. No extraction step is needed.

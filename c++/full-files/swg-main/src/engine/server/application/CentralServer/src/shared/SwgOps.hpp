@@ -22,6 +22,8 @@ void tick(Alert alert, Stop stop, Start start, Drain drain)
     if (now % 5 == 0) {
         std::ofstream pulse(root + "pulse");
         pulse << now;
+        std::ofstream capability(root + "warning-v2");
+        capability << now;
     }
     if (!pending.empty()) {
         if (now > until || start(pending)) pending.clear();
@@ -37,7 +39,9 @@ void tick(Alert alert, Stop stop, Start start, Drain drain)
         name.size() <= 64 && scene.size() <= 128 &&
         name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") == std::string::npos &&
         scene.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") == std::string::npos) {
-        if (action == "warn") {
+        if ((action == "warn10" || action == "warn15" || action == "warn30") && name == "CentralServer" && scene == "-") {
+            ok = alert("Galaxy restart in " + action.substr(4) + " minutes. Please log out safely.");
+        } else if (action == "warn") {
             std::string const message = name == "CentralServer" ? "restart 5 min all servers" :
                 scene != "-" ? "Restart this planet 5 mins" : "Restart " + name + " in 5 mins";
             ok = alert(message);

@@ -92,6 +92,7 @@ settings_errors();
   <a class="button" href="<?php echo esc_url(admin_url('admin.php?page=swg-ops')); ?>">Server Monitor</a>
  </form>
 </div>
+<?php if (isset($clusterNames)) swg_profile_tools($galaxy); ?>
 <nav class="nav-tab-wrapper" aria-label="Server settings">
 <?php foreach ($tabs as $slug=>$definition) : ?>
  <a class="nav-tab <?php echo $tab===$slug ? 'nav-tab-active' : ''; ?>" href="<?php echo esc_url(add_query_arg(array('tab'=>$slug,'source'=>'saved'),$base)); ?>"><?php echo esc_html($definition[0]); ?></a>
@@ -143,7 +144,7 @@ settings_errors();
  <div class="cfg-scroll"><table class="widefat striped"><thead><tr><th>Section / setting</th><th>CFG value</th><th>WordPress</th><th>Comparison</th><th>Source file</th></tr></thead><tbody>
  <?php foreach ($rows as list($section,$name,$value,$saved,$file,$changed,$option,$key)) : ?>
  <tr data-section="<?php echo esc_attr($section); ?>" data-diff="<?php echo (int)$changed; ?>" data-conflict="<?php echo (int)isset($conflicts[$option]); ?>">
- <td><small><?php echo esc_html($section); ?></small><strong><?php echo esc_html($name); ?></strong></td>
+ <td><small><?php echo esc_html($section); ?></small><strong><?php echo esc_html($name); ?></strong><?php if ($changed) echo '<small>Restart required for live CFG changes</small>'; ?></td>
  <td><?php echo esc_html($value); ?></td><td><?php echo $saved===''?'—':esc_html($saved); ?><?php if (isset($scheduled[$key])) : ?> <small>Scheduled</small><?php endif; ?></td>
  <td><?php if ($canApply && isset($proposals[$key])) : ?>
  <label><input type="checkbox" name="changes[]" value="<?php echo esc_attr(wp_json_encode([$key,$proposals[$key]])); ?>"> Apply <?php echo esc_html($name); ?></label>

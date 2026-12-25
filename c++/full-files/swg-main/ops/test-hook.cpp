@@ -35,6 +35,8 @@ int main() {
     };
     assert(run("warn PlanetServer naboo")=="ok" && warning=="Restart this planet 5 mins");
     assert(run("warn CentralServer -")=="ok" && warning=="restart 5 min all servers");
+    assert(run("warn15 CentralServer -")=="ok" && warning.find("15 minutes")!=std::string::npos);
+    assert(run("warn10 LoginServer -")=="failed");
     assert(run("warn LoginServer -")=="ok" && warning=="Restart LoginServer in 5 mins");
     assert(run("planet PlanetServer naboo")=="ok" && stopped=="naboo");
     assert(run("drain CentralServer -",-10)=="failed" && !draining && started=="naboo");

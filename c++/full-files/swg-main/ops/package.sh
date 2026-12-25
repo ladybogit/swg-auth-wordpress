@@ -1,5 +1,5 @@
 # Shared by install.sh and uninstall.sh
-files=(monitor.php swg-live-cfg.php cfg-write.php logging-control.sh logging-profile.php check.php
+files=(monitor.php host-health.php swg-live-cfg.php cfg-write.php logging-control.sh logging-profile.php check.php
        install.sh uninstall.sh package.sh oci8.sh recover-monitor.php check-expansion-access.sh check-script-alerts.sh
        monitor.shadhowfire.json monitor.example.json swg-monitor.env.example
        README.md LOGGING-SETUP.md SETUP.md test-control.php test-hook.cpp

@@ -81,6 +81,8 @@ function swg_cluster_save_tab($name, $group, $input) {
         $values[$key] = is_scalar($value) ? (string)$value : $value;
     }
     if (!$values) return false;
+    if (function_exists('swg_profile_commit') && function_exists('wp_get_current_user'))
+        return swg_profile_commit($name,[$groups[$group]=>$values],'Save tab');
     $option = swg_cluster_option($name, $groups[$group]);
     return get_option($option) === $values || update_option($option, $values, false);
 }

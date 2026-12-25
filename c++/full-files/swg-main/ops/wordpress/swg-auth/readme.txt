@@ -14,6 +14,10 @@ Star Wars Galaxies Authentication for WordPress with Oracle database integration
 
 If you're running a Star Wars Galaxies server, now you can use WordPress to manage your users.
 
+== Health and operations ==
+
+Review service health, uptime, player peaks and host usage. Schedule a warned restart, use timed maintenance, manage archives and activate a trusted monitor release staged on the game host. Server Settings includes cross-tab search, profile transfer and change history. See the repository README for review and rollback instructions.
+
 == Multiple galaxies ==
 
 Server Settings reads NAME from Oracle CLUSTER_LIST. A single galaxy loads automatically. With multiple rows, select a galaxy before editing. Each name has independent General, Zones, Events, Event Schedule, Advanced and Custom settings. Unsaved tabs read the original WordPress settings. Renaming a cluster creates a new configuration identity. Restoring the exact name restores its saved tabs.

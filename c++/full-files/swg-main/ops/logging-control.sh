@@ -118,6 +118,18 @@ if [[ "$mode" != start ]]; then
     exit 0
 fi
 
+# Check the runtime before changing units or launching any game process.
+php -r '
+require "host-health.php";
+$d=ops_dependencies();
+foreach (["java","openssl"] as $name)
+    if (!$d[$name]) { fwrite(STDERR,"Missing dependency: $name\n"); exit(1); }
+if ($d["postgres"] && !$d["pgsql"]) exit(1);
+if (!is_readable($argv[1]."/exe/linux/servercommon.cfg") || !is_writable($argv[1]) ||
+    disk_free_space($argv[1]) < 1048576) exit(1);
+' "$root" || fail "Check Java, PHP modules, disk space and servercommon.cfg."
+systemctl --user is-active --quiet swg-monitor.service || echo "Monitor offline. Launch will attempt recovery."
+php "$ops/check.php" "$ops/monitor.json" || echo "WordPress route unavailable. Check the monitor after launch."
 # Start only after a normal full stop. Do not use ant start (it invokes stop).
 command -v ant >/dev/null || fail "Ant missing from the launch environment."
 php -r '$c=json_decode(file_get_contents($argv[1])); exit(empty($c->requireUnitOwnership)?1:0);' "$ops/monitor.json" || fail "Install the monitor profile first."

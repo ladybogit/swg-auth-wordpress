@@ -192,6 +192,10 @@ ant compile_java</code></pre>
 /usr/bin/php -m | grep -Ei 'json|openssl|posix'
 systemctl --user status swg-monitor.service --no-pager</code></pre>
 <p>On a first installation the unit may be missing. The installer creates it. If the Linux user must run services after logout, an administrator can enable lingering with <code>sudo loginctl enable-linger swg</code>.</p>
+<h3>Health &amp; operations</h3>
+<p>Open <strong>SWG Auth → Health &amp; operations</strong> to review service status, startup progress, resource use, dependencies and player peaks. Download redacted diagnostics here. Use <strong>Errors &amp; Warnings</strong> for grouped reports, current startup filters, acknowledgements, temporary mutes and recovery history.</p>
+<p>Schedule the UTC warning time before a planned restart. The normal warning lasts five minutes. Longer warnings require the new CentralServer hook. Maintenance suppresses expected downtime alerts and skips scheduled restarts. It leaves jobs already underway alone.</p>
+<p>Stage a trusted release in <code>~/swg-monitor-next</code> before using the monitor update button. See the Ops README for staging and recovery. Download private archives before permanent deletion. In Server Settings, open the search and history panel to transfer profiles or restore saved tabs. Live CFG rollback starts a separate warned restart.</p>
 <h3>2 &nbsp; Prepare the files</h3>
 <p>Copy the whole <code>ops</code> folder from <code>c++/full-files/swg-main/</code> to <code>/home/swg/</code>. Keep it separate from the live <code>~/swg-main/ops</code> directory. Confirm <code>~/ops/install.sh</code> exists.</p>
 <p>On Windows, back up the existing plugin and copy <code>ops/wordpress/swg-auth</code> into <code>wp-content/plugins/</code> if you need to update the dashboard. Activate SWG Auth in WordPress.</p><details><summary>First installation or missing operations key</summary>

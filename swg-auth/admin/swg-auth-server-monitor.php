@@ -1,5 +1,7 @@
 <?php
 defined( 'ABSPATH' ) || exit;
+require_once __DIR__.'/swg-ops-health.php';
+require_once __DIR__.'/swg-ops-console.php';
 require_once __DIR__ . '/swg-auth-server-alerts.php';
 require_once __DIR__ . '/swg-ops-recovery.php';
 require_once __DIR__ . '/swg-live-cfg.php';
@@ -38,15 +40,17 @@ function swg_ops_filter_live($configured, $names) {
             continue;
         }
         if (in_array($galaxy, $names, true)) {
-            if ($hidden) {
+            if ($hidden || !empty($archive['restored'])) {
+                unset($archive['restored']);
                 $archive['hidden'] = false;
                 update_option($option, $archive, false);
             }
             continue;
         }
+        if (!empty($archive['restored'])) continue;
         if (!$hidden) {
             $backup = ['galaxy'=>$galaxy, 'time'=>time(), 'hidden'=>true];
-            foreach (['snapshot','readiness','live_cfg','alerts','alerts_cleared','log','job'] as $field) {
+            foreach (['snapshot','readiness','live_cfg','alerts','alerts_cleared','log','job','resolved','population','revisions'] as $field) {
                 $backup[$field] = get_option($prefix.$field, null);
             }
             foreach (swg_cluster_groups() as $tab) {
@@ -77,6 +81,7 @@ function swg_ops_prefix( $galaxy ) {
 function swg_ops_finish( $prefix, $job, $result ) {
     $job['result'] = $result;
     $job['finished'] = time();
+    $job['session']=get_option($prefix.'snapshot',[])['session']??'';
     $log = get_option( $prefix . 'log', array() );
     array_unshift( $log, $job );
     update_option( $prefix . 'log', array_slice( $log, 0, 20 ), false );
@@ -121,8 +126,13 @@ function swg_ops_heartbeat( $request ) {
             }
         }
     }
+    if (isset($data['logReport']['state'])) $snapshot['logState']=$data['logReport']['state']==='watching'?'watching':'unavailable';
+    swg_health_collect($prefix,$snapshot,$previous,$data['host']??[]);
     swg_ops_record_alerts( $prefix, $snapshot, $data['logReport'] ?? null );
     update_option( $prefix . 'snapshot', $snapshot, false );
+    swg_health_tick($prefix,$snapshot);
+    $upgrade=swg_health_upgrade($prefix,$snapshot);
+    if ($upgrade) return ['job'=>null,'upgrade'=>$upgrade];
     $job = get_option( $prefix . 'job' );
     if ( ! $job ) {
         return array( 'job' => null );
@@ -150,7 +160,7 @@ function swg_ops_heartbeat( $request ) {
     }
     return array( 'job' => 'queued' === $job['phase'] ? array(
         'id' => $job['id'], 'target' => $job['target'], 'expires' => $job['requested'] + 45,
-    ) + array_intersect_key($job,['edits'=>true]) : null );
+    ) + array_intersect_key($job,['edits'=>true,'minutes'=>true]) : null );
 }
 
 function swg_cfg_scheduled_values() {
@@ -316,6 +326,7 @@ function swg_ops_page() {
     echo '<div class="wrap"><h1>Server monitor</h1><p>Refreshes every 10 seconds. Restarting CentralServer restarts the entire selected galaxy. Warnings are broadcast galaxy-wide.</p>';
     echo '<p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=swg-ops-alerts' ) ) . '">Server Errors &amp; Warnings</a></p>';
     $galaxies = swg_ops_live_galaxies();
+    echo '<p><a class="button button-primary" href="'.esc_url(admin_url('admin.php?page=swg-health')).'">Health &amp; operations</a></p>';
     if ( ! $galaxies ) {
         echo '<div class="notice notice-warning inline"><p>Configure SWG_OPS_KEY under <a href="' . esc_url( admin_url( 'admin.php?page=swg-auth-settings&tab=keys' ) ) . '">Secret Keys</a> and start the galaxy monitor.</p></div></div>';
         return;
@@ -335,6 +346,7 @@ function swg_ops_page() {
         }
         ksort( $groups, SORT_NATURAL );
         echo '<h2>' . esc_html( $galaxy ) . ' · ' . ( $fresh ? $running . ' processes running' : 'Monitor offline · last known inventory' ) . '</h2>';
+        swg_health_cards((string)$galaxy,$snap?:[]);
         swg_ops_recovery_form( $galaxy, $prefix, $job );
         if ( $snap ) {
             echo '<p>Last update ' . esc_html( gmdate( 'Y-m-d H:i:s', $snap['time'] ) ) . ' UTC</p>';
