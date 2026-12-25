@@ -104,6 +104,8 @@ Use **SWG Auth → User Defaults** to set expansion flags, subscription, tutoria
 
 Server Settings reads NAME from PostgreSQL CLUSTER_LIST. A single galaxy loads automatically. With multiple rows, select a galaxy before editing. Each name has independent General, Zones, Events, Event Schedule, Advanced and Custom settings. Unsaved tabs read the original WordPress settings. Renaming a cluster creates a new configuration identity. Restoring the exact name restores its saved tabs.
 
+Server Monitor and Errors & Warnings check CLUSTER_LIST on refresh. Before hiding a missing galaxy, WordPress saves its latest monitor data, history and per-galaxy settings in a private, non-autoloaded option named swg_ops_<md5 of exact name>_live_archive. The latest backup replaces the previous one only when the galaxy disappears again. Authentication keys remain in their original location. An empty or unavailable list preserves visibility. Restoring the exact name brings the galaxy back automatically.
+
 For WebCFG, use /?action=swg-auth-webcfg&galaxy=Shadhowfire with the exact URL-encoded NAME. Requests without a name work only with a single cluster. Exports contain credentials. Sign in as a WordPress administrator or use HTTPS with the selected galaxy's monitor key in the X-SWG-Ops request header. Anonymous WebCFG downloads now return HTTP 403. Keep keys out of URLs.
 
 Under Secret Keys, assign each galaxy a unique monitor key matching its monitor environment. Existing monitor entries and SWG_OPS_KEYS in wp-config.php continue to work. PostgreSQL connection details, WordPress authentication and account settings remain site-wide. Saving a tab never restarts a galaxy. Use Live CFG to review and apply selected differences.

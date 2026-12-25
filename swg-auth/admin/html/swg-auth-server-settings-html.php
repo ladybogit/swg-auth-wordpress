@@ -22,6 +22,16 @@ if ($config) $config['time'] = $snapshot['cfgTime'] ?? $config['time'] ?? 0;
 $online = time() - ($snapshot['time'] ?? 0) <= 20;
 $fresh = $online && time() - ($config['time'] ?? 0) <= 75;
 $values = $config['values'] ?? array();
+$clusterTitle = $galaxy;
+if ($fresh && $galaxy !== '') {
+    foreach (['CentralServer', 'TaskManager', 'ChatServer'] as $service) {
+        $reportedName = $values[$service.'.clusterName'][0] ?? null;
+        if (is_string($reportedName) && trim($reportedName) !== '') {
+            $clusterTitle = trim($reportedName);
+            break;
+        }
+    }
+}
 $map = swg_cfg_map();
 $scheduled = swg_cfg_scheduled_values();
 $proposals = $fresh && swg_ops_pg_state($snapshot)==='ready' && !empty($snapshot['cfgWrite']) ? swg_cfg_proposals($values,$scheduled) : array();
@@ -65,7 +75,10 @@ settings_errors();
 <?php endif; ?>
 <div class="cfg-head">
  <div><span class="cfg-status <?php echo $fresh ? 'current' : ''; ?>"><?php echo esc_html(!$galaxies ? 'Setup required' : (!$online ? 'Monitor offline' : ($fresh ? 'Monitor online' : 'Waiting for CFG'))); ?></span>
- <h2><?php echo esc_html($galaxy !== '' ? $galaxy : 'No galaxy configured'); ?></h2>
+ <h2><?php echo esc_html($clusterTitle !== '' ? $clusterTitle : 'No galaxy configured'); ?></h2>
+ <?php if ($clusterTitle !== $galaxy) : ?>
+ <div>Settings apply to <?php echo esc_html($galaxy); ?>.</div>
+ <?php endif; ?>
  <span><?php echo !empty($config['time']) ? 'CFG received '.esc_html(gmdate('Y-m-d H:i:s',$config['time'])).' UTC' : 'No configuration received yet'; ?></span></div>
  <form method="get">
   <input type="hidden" name="page" value="swg-auth-server-settings">

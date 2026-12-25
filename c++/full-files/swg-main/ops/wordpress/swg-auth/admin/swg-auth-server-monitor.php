@@ -19,6 +19,52 @@ function swg_ops_galaxies() {
     return $managed + swg_ops_saved_keys();
 }
 
+// Reconcile only on admin views. Authentication and heartbeats must not depend on PostgreSQL.
+function swg_ops_live_galaxies() {
+    return swg_ops_filter_live(swg_ops_galaxies(), swg_cluster_names());
+}
+
+function swg_ops_filter_live($configured, $names) {
+    foreach (array_keys($configured) as $galaxy) {
+        $galaxy = (string)$galaxy;
+        $prefix = swg_ops_prefix($galaxy);
+        $option = $prefix.'live_archive';
+        $archive = get_option($option, []);
+        $hidden = ($archive['galaxy'] ?? null) === $galaxy && !empty($archive['hidden']);
+
+        // A failed, invalid or empty cluster query cannot establish a disappearance.
+        if (!$names) {
+            if ($hidden) unset($configured[$galaxy]);
+            continue;
+        }
+        if (in_array($galaxy, $names, true)) {
+            if ($hidden) {
+                $archive['hidden'] = false;
+                update_option($option, $archive, false);
+            }
+            continue;
+        }
+        if (!$hidden) {
+            $backup = ['galaxy'=>$galaxy, 'time'=>time(), 'hidden'=>true];
+            foreach (['snapshot','readiness','live_cfg','alerts','alerts_cleared','log','job'] as $field) {
+                $backup[$field] = get_option($prefix.$field, null);
+            }
+            foreach (swg_cluster_groups() as $tab) {
+                $backup['settings'][$tab] = get_option(swg_cluster_option($galaxy, $tab), null);
+            }
+            // Keep one private backup per galaxy, without duplicating authentication keys.
+            update_option($option, $backup, false);
+            if (get_option($option) !== $backup) {
+                if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') wp_die('Galaxy backup failed. No history cleared.');
+                echo '<div class="notice notice-error inline"><p>Could not back up '.esc_html($galaxy).'. It remains visible.</p></div>';
+                continue;
+            }
+        }
+        unset($configured[$galaxy]);
+    }
+    return $configured;
+}
+
 function swg_ops_auth( $request ) {
     $key = swg_ops_galaxies()[ (string) $request->get_header( 'X-SWG-Galaxy' ) ] ?? '';
     return is_string( $key ) && strlen( $key ) >= 32 && hash_equals( $key, (string) $request->get_header( 'X-SWG-Ops' ) );
@@ -307,11 +353,12 @@ function swg_ops_page() {
     }
     echo '<div class="wrap"><h1>Server monitor</h1><p>Refreshes every 10 seconds. Restarting CentralServer restarts the entire selected galaxy. Warnings are broadcast galaxy-wide.</p>';
     echo '<p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=swg-ops-alerts' ) ) . '">Server Errors &amp; Warnings</a></p>';
-    if ( ! swg_ops_galaxies() ) {
+    $galaxies = swg_ops_live_galaxies();
+    if ( ! $galaxies ) {
         echo '<div class="notice notice-warning inline"><p>Configure SWG_OPS_KEY under <a href="' . esc_url( admin_url( 'admin.php?page=swg-auth-settings&tab=keys' ) ) . '">Secret Keys</a> and start the galaxy monitor.</p></div></div>';
         return;
     }
-    foreach ( swg_ops_galaxies() as $galaxy => $unused ) {
+    foreach ( $galaxies as $galaxy => $unused ) {
         $prefix = swg_ops_prefix( $galaxy );
         $snap = get_option( $prefix . 'snapshot', array() );
         $job = get_option( $prefix . 'job' );
