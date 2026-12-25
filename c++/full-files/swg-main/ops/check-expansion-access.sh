@@ -1,6 +1,7 @@
 #!/bin/bash
 # Run from the SWGSource tree after compiling the server scripts.
 set -eu
+cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -f "$tmp/check.cpp" "$tmp/check" "$tmp/Scenes.java" "$tmp/Scenes.class"; rmdir "$tmp"' EXIT
 p=src/engine/server/library/serverGame/src/shared/object/PlayerObject.cpp

@@ -15,7 +15,27 @@ Copy this entire ops folder to /home/swg/ops on openSUSE. Use the swg account. K
     cd ~/ops
     bash install.sh
 
-The installer checks the existing monitor.json, HTTPS route and stock launch commands. It keeps the existing galaxy, URL, bins and certificate, enables the logging profile, backs up files under ~/swg-ops-backup.* and restarts the monitor only. It supports installation with the galaxy stopped. If you already copied ops into ~/swg-main/ops, you can run bash install.sh there, but the backup cannot recover files overwritten before installation.
+Install nano first with `sudo zypper install nano` if needed. The installer scans /usr/bin/php for OCI8. To scan separately, use `bash oci8.sh --scan`. A missing extension returns status 1. WordPress needs OCI8 on its own host. Skip installation on a monitor-only VM. If you opt in, the helper checks for a disabled module, tries the openSUSE package and offers a [PECL source build](https://pecl.php.net/package/oci8). For compilation, install matching PHP development tools, GCC, make, autoconf, curl, tar and Oracle Instant Client Basic and SDK together. Configure the system library loader for the client. Verify the web PHP runtime separately in WordPress. System dependency changes persist even if you cancel later.
+
+For each screen save with Ctrl+O, Enter, then exit with Ctrl+X. Press Enter at the prompt to accept or type q to cancel. Changes stay in a temporary directory until all three steps pass.
+
+### Monitor environment
+
+Set SWG_OPS_KEY to the saved galaxy key from SWG Auth → Settings → Secret Keys. The installer starts with your existing ~/.config/swg-monitor.env or the example and installs it with mode 600.
+
+### ops/monitor.json
+
+Review the exact galaxy name, HTTPS heartbeat URL, certificate, root and bins. Installation checks the WordPress route and stock launcher, then applies the managed logging profile with monitorOnly disabled.
+
+### Game server and monitor
+
+Leave START_GAME=no to install and start only the monitor. Choose START_GAME=yes only during a cold start with all game processes stopped. Game launch runs separately after monitor verification. A launch failure leaves the monitor installed. Backups under ~/swg-ops-backup.* include private settings. They cannot recover files overwritten before installation.
+
+### Uninstall
+
+During maintenance, shut down the galaxy with `bash ~/swg-main/ops/logging-control.sh shutdown`. Wait for shutdown and pending jobs to finish. Run `bash ~/swg-main/ops/uninstall.sh` or `bash ~/ops/install.sh uninstall` and type UNINSTALL. This stops monitoring and recovery, removes matching user units and archives the runtime scripts and units under ~/swg-ops-uninstall.*. Review custom units manually. The private environment, monitor.json, certificate, spool, backups, game sources, WordPress and shared dependencies remain. Restore previous launch units from your backups before using an older service setup.
+
+Run the build checks with `bash ~/swg-main/ops/check-expansion-access.sh` and `bash ~/swg-main/ops/check-script-alerts.sh`.
 
 ## Server errors and warnings
 
@@ -61,7 +81,7 @@ Wait for the game to initialize. Confirm ~/swg-main/swg-ops/pulse updates and ch
 
 - Windows WordPress administrator — back up the installed plugin, then copy the wordpress/swg-auth folder into wp-content/plugins/ and activate SWG Auth. The nested restart buttons are included. The Linux installer leaves the WordPress and CentralServer source folders in ~/ops.
 - Linux — requires the existing stock swg-main build with its start scripts, Ant, a systemd user session, Bash and PHP CLI with JSON, OpenSSL and HTTPS streams. PHP POSIX is needed for supervised child actions. Confirm supervisor respawn on staging before using these actions.
-- First installation — copy swg-monitor.env.example to ~/.config/swg-monitor.env only if that file does not already exist. Set permissions to 600 and replace the placeholder using SWG Auth → Server Config. Never share the saved key. The public XAMPP certificate is included. No private keys are bundled.
+- First installation — enter your key in the installer. Never share the saved key. The public XAMPP certificate is included. No private keys are bundled.
 - Without an existing monitor.json, the installer uses monitor.shadhowfire.json. Verify the galaxy, LAN address and binary paths before installing. The generic monitor.example.json is reference material.
 - The server hook is already installed if CentralServer regularly updates pulse. Otherwise merge centralserver/CentralServer.cpp and SwgOps.hpp into src/engine/server/application/CentralServer/src/shared/ in your compatible checkout, compile with ant compile_src and deploy the rebuilt CentralServer during maintenance. The installer does not overwrite game sources.
 - systemd contains the original reference units for migration checks. logging-units contains the new launch units. Leave both folders intact.

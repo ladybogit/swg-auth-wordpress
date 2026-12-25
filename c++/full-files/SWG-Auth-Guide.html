@@ -193,26 +193,33 @@ ant compile_java</code></pre>
 systemctl --user status swg-monitor.service --no-pager</code></pre>
 <p>On a first installation the unit may be missing. The installer creates it. If the Linux user must run services after logout, an administrator can enable lingering with <code>sudo loginctl enable-linger swg</code>.</p>
 <h3>2 &nbsp; Prepare the files</h3>
-<p>Copy the whole <code>ops</code> folder from <code>C:&#92;Users&#92;goron&#92;SWG-Monitor-Transfer</code> or <code>c++/full-files/swg-main/</code> to <code>/home/swg/</code>. Keep it separate from the live <code>~/swg-main/ops</code> directory. Confirm <code>~/ops/install.sh</code> exists.</p>
+<p>Copy the whole <code>ops</code> folder from <code>c++/full-files/swg-main/</code> to <code>/home/swg/</code>. Keep it separate from the live <code>~/swg-main/ops</code> directory. Confirm <code>~/ops/install.sh</code> exists.</p>
 <p>On Windows, back up the existing plugin and copy <code>ops/wordpress/swg-auth</code> into <code>wp-content/plugins/</code> if you need to update the dashboard. Activate SWG Auth in WordPress.</p><details><summary>First installation or missing operations key</summary>
 <p>In <strong>SWG Auth &rarr; Settings &rarr; Secret Keys</strong> find the row matching the galaxy in <code>monitor.json</code>. Generate and save a distinct <code>SWG_OPS_KEY</code> for each monitor. A galaxy configured in <code>SWG_OPS_KEYS</code> in wp-config.php takes precedence. Keep existing working keys.</p>
-<pre><code>mkdir -p ~/.config
-umask 077
-touch ~/.config/swg-monitor.env
-chmod 600 ~/.config/swg-monitor.env
-nano ~/.config/swg-monitor.env</code></pre>
-<p>Paste the saved <code>SWG_OPS_KEY=</code> line from <strong>SWG Auth &rarr; Server Config</strong>. Save using Ctrl+O, Enter and Ctrl+X. Keep the file private.</p>
+<p>Enter the key in the first nano screen. The installer creates the private environment file with mode 600.</p>
 </details>
 <details><summary>CentralServer hook and HTTPS configuration</summary>
 <p>If <code>~/swg-main/swg-ops/pulse</code> updates regularly while the galaxy runs, the hook is active. Otherwise verify the launch environment first. For a fresh build, merge the two files from <code>centralserver/</code> into <code>src/engine/server/application/CentralServer/src/shared/</code>, run <code>ant compile_src</code> from the checkout and deploy the rebuilt binary during maintenance.</p>
 <p>The installer uses the existing <code>~/swg-main/ops/monitor.json</code> when present. Otherwise it reads <code>monitor.shadhowfire.json</code>. The supplied profile expects Shadhowfire, XAMPP at <code>192.168.1.152</code> on port 443 and the supplied public certificate. Check the URL, galaxy and executable directories if your environment differs.</p>
 </details>
 <h3>3 &nbsp; Install the monitor</h3>
+<p>Run as <code>swg</code>. Install nano with <code>sudo zypper install nano</code> if needed. The installer checks local PHP CLI for OCI8. Skip it on a monitor-only host. For Oracle, check PHP on the WordPress host separately. Use <code>bash ~/ops/oci8.sh --scan</code> for detection alone. If you opt in, setup tries an installed module or openSUSE package before offering a PECL build. Compilation requires PHP development tools and Oracle Instant Client Basic and SDK.</p>
+<p>In each nano screen save with Ctrl+O, Enter, then exit with Ctrl+X. At each pause press Enter to accept or type q to cancel. Dependency changes persist after cancellation.</p>
+<ol>
+<li><strong>Monitor environment</strong> &mdash; set <code>SWG_OPS_KEY</code> for this galaxy.</li>
+<li><strong>ops/monitor.json</strong> &mdash; check the galaxy, HTTPS URL, certificate, root and binary paths.</li>
+<li><strong>Game server and monitor</strong> &mdash; leave <code>START_GAME=no</code> to start only the monitor. Choose <code>yes</code> only when fully stopped. If the game starts here, skip the manual start below.</li>
+</ol>
 <p>Wait for pending restarts to finish. Verify supervised services can respawn on a staging galaxy before enabling these actions.</p>
 <pre><code>cd ~/ops
 bash install.sh
 systemctl --user status swg-monitor.service --no-pager --full</code></pre>
-<p>The installer validates HTTPS and the stock launch scripts, backs up monitor files under <code>~/swg-ops-backup.*</code> and starts the monitor. It leaves the game running. Open <strong>SWG Auth &rarr; Server monitor</strong> and check for fresh updates. The monitor reports every eight seconds when idle and every four seconds during active jobs or retries. WordPress refreshes every ten seconds and marks data stale after twenty seconds.</p>
+<p>The installer validates HTTPS and the stock launch scripts, backs up monitor files under <code>~/swg-ops-backup.*</code> and starts the monitor. Open <strong>SWG Auth &rarr; Server monitor</strong> and check for fresh updates. The monitor reports every eight seconds when idle and every four seconds during active jobs or retries. WordPress refreshes every ten seconds and marks data stale after twenty seconds.</p>
+<details><summary>Uninstall Ops</summary>
+<p>Wait for outstanding jobs, shut down the managed galaxy and verify it has stopped. Then run the uninstaller and type <code>UNINSTALL</code>.</p>
+<pre><code>bash ~/swg-main/ops/logging-control.sh shutdown
+bash ~/swg-main/ops/uninstall.sh</code></pre>
+<p>Matching user units and installed scripts are archived under <code>~/swg-ops-uninstall.*</code>. Custom units require manual review. Configuration, keys, certificates, state, game files, WordPress and shared dependencies remain.</p></details>
 <h3>Optional &nbsp; Recover the monitor from WordPress</h3>
 <p>Update the WordPress plugin first. The ZIP contains only the plugin. On the logging VM, run these commands as <code>swg</code> from the updated transfer folder. The helper uses the same HTTPS settings and key as the monitor. Check that both services use the same <code>SWG_OPS_DIR</code>.</p>
 <pre><code>cd ~/ops

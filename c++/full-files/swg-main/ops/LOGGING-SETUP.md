@@ -7,7 +7,7 @@ Start with [README.md](README.md). Copy the entire ops directory into /home/swg/
 After installation, run the read-only check as swg.
 
     bash ~/swg-main/ops/logging-control.sh check
-The installer backs up monitor.json and monitor.php and restarts the monitor alone. Existing HTTPS and key settings are retained. Monitor settings require a fresh pulse. PlanetServer keeps its native handler. The monitor can schedule a five-minute warning and then request termination of an eligible TaskManager child via SIGTERM. TaskManager, CentralServer or PlanetServer must replace it. The monitor checks for a new process and reports unconfirmed if it cannot verify replacement.
+Leave `START_GAME=no` on the final nano screen while the galaxy is running. The installer backs up the existing environment and monitor files before deploying your edits and restarting the monitor. If you chose `START_GAME=yes` during downtime, verify the running units before attempting another start. Monitor settings require a fresh pulse. PlanetServer keeps its native handler. The monitor can schedule a five-minute warning and then request termination of an eligible TaskManager child via SIGTERM. TaskManager, CentralServer or PlanetServer must replace it. The monitor checks for a new process and reports unconfirmed if it cannot verify replacement.
 
 The profile covers named SwgGameServer scenes, ChatServer, ConnectionServer, CommoditiesServer, CommodityServer, LogServer, TransferServer and MetricsServer. A direct TaskManager parent, PHP POSIX and absence of exe/linux/.norestart are required. Keep SwgDatabaseServer under database-specific maintenance. The managed launcher starts ~/swg-main/chat/stationchat first. Stop any manual copy before a cold start.
 
@@ -28,3 +28,7 @@ LoginServer and TaskManager controls require their active owning units. TaskMana
 Use systemctl --user status swg-monitor.service swg-login.service swg-taskmanager.service to check the services. If an individual service fails during startup, inspect output.log before attempting another launch. Do not start the original launcher over active units.
 
 To return to the previous setup, finish all pending jobs, shut down the game normally and stop the remaining target during downtime with systemctl --user stop swg-galaxy.target. Confirm processes have stopped. Stop swg-monitor.service, restore monitor.php and monitor.json from the backup directory printed at installation, then start swg-monitor.service. Export SWG_OPS_DIR=/home/swg/swg-main/swg-ops before using the original launcher again.
+
+## Removal
+
+Follow [Uninstall](README.md#uninstall) after a full shutdown. Restore older launch units from your backups if needed.

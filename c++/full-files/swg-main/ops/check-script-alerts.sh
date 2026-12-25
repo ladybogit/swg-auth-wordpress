@@ -1,6 +1,7 @@
 #!/bin/bash
 # Run from the VM's swg-main directory after compiling the server scripts.
 set -eu
+cd "$(dirname "$0")/.."
 src=dsrc/sku.0/sys.server/compiled/game
 out=data/sku.0/sys.server/compiled/game
 b=$(mktemp -d)

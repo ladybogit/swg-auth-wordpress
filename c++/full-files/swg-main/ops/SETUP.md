@@ -1,6 +1,6 @@
 # SWG server monitor
 
-For the combined openSUSE restart-button package, follow [README.md](README.md) first. The reference setup below uses a different example directory. Keep the monitor and CentralServer on the same SWG_OPS_DIR.
+For the combined openSUSE restart-button package, follow [README.md](README.md) first. Run `bash ~/ops/install.sh` as swg for the managed profile. Review the [environment](README.md#monitor-environment), [monitor settings](README.md#opsmonitorjson) and [startup choice](README.md#game-server-and-monitor) in nano. For removal, follow [Uninstall](README.md#uninstall). The manual setup below uses a different example directory. Keep the monitor and CentralServer on the same SWG_OPS_DIR.
 
 SWG Auth → Server monitor is available to administrators with manage_options. This package targets Linux SWG-Source with one monitored host per galaxy. Use a separate monitor, key, working directory and executable tree for each galaxy. It tracks processes, not network health. Another host's processes are not discovered automatically.
 
