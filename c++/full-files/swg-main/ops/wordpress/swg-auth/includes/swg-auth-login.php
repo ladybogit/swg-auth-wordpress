@@ -1,5 +1,6 @@
 <?php
 defined( 'ABSPATH' ) || exit;
+require_once __DIR__.'/swg-browser-login.php';
 
 // Keep core styles for recovery links, reauthentication and MFA challenges.
 add_action( 'login_enqueue_scripts', function () {
@@ -16,7 +17,7 @@ add_filter( 'login_message', function ( $message ) {
     return '<h2>' . esc_html( $titles[ $action ] ?? 'Account' ) . '</h2>' . $message;
 } );
 
-// Keep real pages with the same slugs and leave core POST endpoints intact.
+// Keep published pages and send virtual sign-in routes to the uncached form.
 add_action( 'template_redirect', function () {
     global $wp;
     if ( ! is_404() || 'GET' !== $_SERVER['REQUEST_METHOD'] ) return;
@@ -24,6 +25,11 @@ add_action( 'template_redirect', function () {
     $route = array( 'swg-login' => 'login', 'swg-register' => 'register' )[ $slug ] ?? $slug;
     $titles = array( 'login' => 'Sign in', 'register' => 'Create account', 'lostpassword' => 'Recover account' );
     if ( ! isset( $titles[ $route ] ) ) return;
+    if ( 'login' === $route ) {
+        $target = swg_browser_destination( swg_browser_field( $_GET, 'redirect_to' ), home_url( '/user/', 'https' ) );
+        wp_safe_redirect( swg_browser_login_url( $target ) );
+        exit;
+    }
     if ( 'register' === $route && is_multisite() ) {
         wp_safe_redirect( wp_registration_url() );
         exit;
@@ -38,18 +44,10 @@ function swg_auth_account_styles() {
 }
 
 function swg_auth_render_login_form( $args ) {
-    // Keep fields added by login extensions inside the submitted form.
-    $fields = static function ( $markup ) {
-        ob_start();
-        do_action( 'login_form' );
-        return $markup . ob_get_clean();
-    };
-    add_filter( 'login_form_middle', $fields );
-    try {
-        wp_login_form( $args );
-    } finally {
-        remove_filter( 'login_form_middle', $fields );
-    }
+    // Widgets and shortcodes can be served from shared caches. Never embed
+    // credentials or a browser-specific challenge in the cached HTML.
+    $url = swg_browser_login_url( swg_browser_destination( $args['redirect'] ?? '' ) );
+    echo '<p><a class="swg-login-link" href="' . esc_url( $url ) . '">Sign in securely</a></p>';
 }
 
 function swg_auth_account_form( $attributes, $content, $tag ) {
@@ -125,19 +123,6 @@ function swg_auth_check_web_limit( $scope ) {
     if ( 'register' === $scope ) swg_auth_record_attempt( $key );
     return $key;
 }
-
-add_action( 'login_form_login', function () {
-    if ( 'POST' !== $_SERVER['REQUEST_METHOD'] ) return;
-    $key = swg_auth_check_web_limit( 'login' );
-    add_filter( 'authenticate', function ( $result ) use ( $key ) {
-        if ( is_wp_error( $result ) && array_intersect( $result->get_error_codes(),
-            array( 'invalid_username', 'invalid_email', 'incorrect_password', 'authentication_failed' ) ) ) {
-            swg_auth_record_attempt( $key );
-            return new WP_Error( 'swg_credentials', 'The username or password was incorrect.' );
-        }
-        return $result;
-    }, PHP_INT_MAX );
-} );
 
 add_action( 'login_form_register', function () {
     if ( is_multisite() ) return;

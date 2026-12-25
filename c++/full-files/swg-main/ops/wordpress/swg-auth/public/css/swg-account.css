@@ -62,3 +62,14 @@ body.login {
 .login #login .wp-hide-pw { top: 6px; }
 .login #login .forgetmenot { padding: 6px 0; }
 .login #login .submit { overflow: visible; }
+.swg-signin { margin:0; min-height:100vh; font-family:system-ui,sans-serif; }
+.swg-signin #login { margin:auto; }
+.swg-signin #login h1 { margin:0; }
+.swg-signin #login h1 a { display:block; color:#03191d; text-decoration:none; }
+.swg-signin #login .input { display:block; width:100%; box-sizing:border-box; margin-bottom:18px; }
+.swg-signin #login .button-primary { display:block; width:100%; padding:12px; font-size:16px; cursor:pointer; }
+.swg-signin .swg-remember { display:flex; gap:8px; align-items:center; margin:0 0 20px; }
+.swg-signin .swg-remember input { width:18px; height:18px; margin:0; accent-color:#75ded2; }
+.swg-signin #login nav { display:flex; flex-wrap:wrap; justify-content:space-between; padding:0 24px; gap:12px; }
+.swg-signin #login .message { padding:12px; border-left:3px solid #ffb57a; }
+.login #login .swg-login-link { display:inline-block; margin:0 24px; padding:10px 16px; border:1px solid #7bc6c5; border-radius:5px; }

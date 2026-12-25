@@ -4,7 +4,7 @@ defined( 'ABSPATH' ) || exit;
 class SWG_AUTH_LOGIN_WIDGET extends WP_Widget {
     public function __construct() {
         parent::__construct( 'swg-auth-login', 'SWG Login', array(
-            'description' => 'Show a login form or profile links for signed-in players.',
+            'description' => 'Open secure sign-in or show profile links for signed-in players.',
         ) );
     }
 
@@ -40,15 +40,7 @@ class SWG_AUTH_LOGIN_WIDGET extends WP_Widget {
                 <?php endif; ?>
                 <a href="<?php echo esc_url( wp_logout_url( home_url( '/' ) ) ); ?>">Sign Out</a>
             <?php else : ?>
-                <?php
-                $id = wp_unique_id( 'swg-login-' );
-                swg_auth_render_login_form( array(
-                    'redirect' => home_url( '/user/' ),
-                    'form_id' => $id, 'id_username' => $id . '-username',
-                    'id_password' => $id . '-password', 'id_remember' => $id . '-remember',
-                    'id_submit' => $id . '-submit', 'label_log_in' => 'Sign In',
-                ) );
-                ?>
+                <?php swg_auth_render_login_form( array( 'redirect' => home_url( '/user/', 'https' ) ) ); ?>
                 <a href="<?php echo esc_url( home_url( '/lostpassword/' ) ); ?>">Forgot password?</a>
                 <?php if ( get_option( 'users_can_register' ) ) : ?>
                     <a href="<?php echo esc_url( home_url( '/register/' ) ); ?>">Create Account</a>

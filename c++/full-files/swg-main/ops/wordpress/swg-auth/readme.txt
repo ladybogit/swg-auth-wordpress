@@ -28,6 +28,12 @@ For WebCFG, use /?action=swg-auth-webcfg&galaxy=Shadhowfire with the exact URL-e
 
 Under Secret Keys, assign each galaxy a unique monitor key matching its monitor environment. Existing monitor entries and SWG_OPS_KEYS in wp-config.php continue to work. Oracle connection details, WordPress authentication and account settings remain site-wide. Saving a tab never restarts a galaxy. Use Live CFG to review and apply selected differences.
 
+== Browser sign-in ==
+
+Enable HTTPS before activating SWG Auth. Exclude /?swg-signin=1 and its query variants from shared caches. While active, the plugin redirects the native login screen to SWG and rejects native password submissions. Widgets and shortcodes link to the new form. WordPress still verifies credentials, manages sessions, and handles logout, registration and password recovery. Deactivating SWG Auth restores native login. If locked out, run wp plugin deactivate swg-auth from the WordPress directory with WP-CLI. This also disables the other SWG Auth features.
+
+Forms expire after ten minutes and are tied to the browser and return URL. Five failures for a username and IP combination or ten across one IP pause sign-in for ten minutes from the last counted failure. Registration has a separate ten-submission IP limit. New administrator sessions last up to eight hours. Test third-party MFA flows before deployment. Game and API authentication are unchanged.
+
 == SWG Login widget ==
 
 Go to Appearance → Widgets and add SWG Login to the sidebar. Guests can sign in, recover a password or register when registration is open. Signed-in players see their display name, View Profile, Edit Profile when permitted, and Sign Out. Keep signed-in pages out of shared caches.
